@@ -10,6 +10,7 @@
     "server": "node src/server.cjs",
     "test": "node --test test/*.test.cjs",
     "check:campaign": "node scripts/check-campaign.cjs",
+    "check:clans": "node scripts/check-clans.cjs",
     "package": "node scripts/godot/package.cjs",
     "stress": "node scripts/godot/stress.cjs",
     "model-viewer": "node scripts/godot/start.cjs --viewer",

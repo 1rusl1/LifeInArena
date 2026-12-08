@@ -145,6 +145,11 @@ class Match {
       (u) => !u.dead && !u.hidden && u.stockItems.size > 0,
     );
   }
+  tactician() {
+    const e = this.e;
+    const seller = e.units.get(e.g.jB);
+    if (e.obj(e.g.lb).enabled && seller?.type === "u00O" && !seller.dead && !seller.hidden) return seller;
+  }
   abilityInfo(u) {
     const e = this.e;
     const result = [];
@@ -170,6 +175,7 @@ class Match {
         desc: desc(a, level),
         passive,
         mp: field(a, "Cost", level),
+        cooldown: field(a, "Cool", level),
         cd: Math.max(0, (u.cooldowns[id] || 0) - e.time),
         range: field(a, "Rng", level),
         order: a.Order || "",
@@ -253,6 +259,17 @@ class Match {
     if (m.kind === "draft") return this.draftChoice(i, m.id);
     if (this.drafting && m.kind !== "chat") return;
     if (!u && m.kind !== "chat") return;
+    if (m.kind === "tactic") {
+      const seller = this.tactician();
+      if (!seller || seller.id !== m.target || !seller.stockUnits.has(m.id)) return "Область тактика недоступна";
+      const token = e.api.CreateUnit(p.id, four(m.id), seller.x, seller.y, seller.facing);
+      // This shop issues tactic tokens. The generic tavern sale handler removes non-hero tokens.
+      e.process(e.g.lb, {
+        GetTriggerUnit:seller.id, GetTriggerPlayer:seller.owner, GetTriggerEventId:e.g.EVENT_PLAYER_UNIT_SELL,
+        GetSellingUnit:seller.id, GetSoldUnit:token, GetBuyingUnit:u.id,
+      });
+      return;
+    }
     if (m.kind === "skip") {
       if (!this.prep()) return;
       this.ready.add(i);
@@ -757,6 +774,26 @@ class Match {
     const safeRect = e.g.sd
       ? e.obj(e.g[["", "zE", "ZE", "vX", "eX"][e.g.Qd]])
       : null;
+    const props = [...e.destructibles.values()]
+        .filter(
+          (d) =>
+            !d.dead && !d.hidden && propForms[d.type] && nearPlayers(d, 1600),
+        )
+        .map((d) => ({
+          id: d.id,
+          t: d.type,
+          x: n(d.x),
+          y: n(d.y),
+          f: n(d.facing),
+          form: propForms[d.type],
+          size: d.scale,
+        }));
+    const seller = this.tactician();
+    if (seller) props.push({
+      id:seller.id, t:seller.type, x:n(seller.x), y:n(seller.y), f:n(seller.facing),
+      size:seller.scale, form:"tactician",
+      areas:[...seller.stockUnits].map(id => ({id, name:ru(data.units[id].Tip)})),
+    });
     return {
       wave: clamp(e.g.Vr || 1, 1, 30),
       waveName: ru(data.waveNames[clamp((e.g.Vr || 1) - 1, 0, 29)]),
@@ -814,20 +851,7 @@ class Match {
             ),
           }
         : null,
-      props: [...e.destructibles.values()]
-        .filter(
-          (d) =>
-            !d.dead && !d.hidden && propForms[d.type] && nearPlayers(d, 1600),
-        )
-        .map((d) => ({
-          id: d.id,
-          t: d.type,
-          x: n(d.x),
-          y: n(d.y),
-          f: n(d.facing),
-          form: propForms[d.type],
-          size: d.scale,
-        })),
+      props,
       ...(erebRay.length && { erebRay }),
       beams: [...e.lightnings.values()]
         .filter((l) => l.alpha > 0)

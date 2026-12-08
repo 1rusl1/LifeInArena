@@ -1,5 +1,6 @@
 shader_type particles;
 
+uniform bool planar_fan = false;
 uniform float radius = 0.15;
 uniform float spread_degrees = 90.0;
 uniform float speed_min = 0.7;
@@ -17,6 +18,10 @@ void start() {
 	float elevation = mix(cos(radians(spread_degrees)), 1.0, random_value(seed));
 	float radial = sqrt(max(0.0, 1.0 - elevation * elevation));
 	vec3 direction = vec3(radial * cos(azimuth), elevation, radial * sin(azimuth));
+	if (planar_fan) {
+		float angle = (random_value(seed) * 2.0 - 1.0) * radians(spread_degrees);
+		direction = normalize(vec3(cos(angle), 0.06 + 0.14 * random_value(seed), sin(angle)));
+	}
 	float size = mix(0.55, 1.3, random_value(seed));
 	float distance_from_origin = radius * pow(random_value(seed), 1.0 / 3.0);
 	mat4 pose = mat4(vec4(size, 0.0, 0.0, 0.0), vec4(0.0, size, 0.0, 0.0),

@@ -45,6 +45,15 @@ func mouse(which: MouseButton, point: Vector2, down: bool, double:=false, shift:
 	event.shift_pressed=shift
 	arena._unhandled_input(event)
 
+func capture_dialog(name: String) -> void:
+	var directory:=OS.get_environment("ARENA_UI_EVIDENCE")
+	if directory.is_empty(): return
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame: Image=arena.dialog.get_texture().get_image()
+	if frame.is_empty() or frame.save_jpg(directory.path_join(name+".jpg"),0.88)!=OK:
+		verify(false,"Снимок "+name)
+
 func slot_is(id: String) -> bool:
 	var slot = arena.person().inv[0]
 	return slot is Dictionary and slot.id==id
@@ -60,25 +69,57 @@ func run() -> void:
 	if not await until(func():return arena.mode=="lobby" and not arena.catalog.is_empty()):
 		verify(false,"Лобби");quit(1);return
 	click(arena.body,"Выбрать героя")
-	verify(click(arena.dialog_body,"Адмирал"),"Выбор героя")
+	var pick=arena.picker
+	pick.reach.select(2); pick.reach.item_selected.emit(2)
+	verify(pick.choices.get_child_count()>0 and pick.choices.get_children().all(func(b):return b.text!="Адмирал"),"Фильтр дальнего боя")
+	pick.reach.select(1); pick.reach.item_selected.emit(1)
+	pick.query.text="Эмилио"; pick.query.text_changed.emit("Эмилио")
+	verify(pick.choices.get_child_count()==1 and click(pick.choices,"Адмирал"),"Поиск героя по собственному имени и типу боя")
+	var card_text: Array=[]
+	for line in pick.card.find_children("*","Label",true,false): card_text.append(line.text)
+	verify("Сила 20   Ловкость 10   Разум 5" in card_text and "Здоровье 590   Мана 140   Дальность 120" in card_text and card_text.find("Гарпун")<card_text.find("Прибой") and card_text.has("Гарпун"),"Характеристики и порядок навыков в карточке Адмирала")
+	await capture_dialog("godot-hero-card")
+	verify(arena.active_dialog=="Герои" and click(pick.card,"Выбрать героя"),"Подтверждение выбора героя")
 	if not await until(func():return arena.lobby.slots[0].hero=="H01Z"): quit(1);return
+	click(arena.body,"+ Добавить союзника")
+	if not await until(func():return arena.lobby.slots.any(func(seat):return seat is Dictionary and seat.bot)):
+		verify(false,"Союзник ИИ в лобби");quit(1);return
 	click(arena.body,"Готов")
 	await until(func():return arena.lobby.slots[0].ready)
 	click(arena.body,"Начать игру")
 	if not await until(func():return arena.mode=="match" and arena.person().has("uid")): quit(1);return
 	verify(true,"Главное меню → лобби → матч")
 	arena._close_dialog()
+	arena.hud.wave_info.pressed.emit()
+	var wave_description: String=arena.catalog.waveDescriptions[int(arena.state.wave)-1]
+	verify(arena.dialog_body.find_children("*","Label",true,false).any(func(l):return l.text==wave_description),"Панель волны открывает описание из каталога")
+	arena._close_dialog()
+	verify(arena.hud.tactic_button.visible,"Тактик доступен в отряде с ИИ")
+	arena.hud.tactic_button.pressed.emit()
+	await capture_dialog("godot-tactician")
+	click(arena.dialog_body,"Выбрать область 'Кузница'")
+	verify(await until(func():return arena.tactician.is_empty() and not arena.hud.tactic_button.visible),"Выбор области ИИ через тактика")
 	key(KEY_B)
 	var quick_was: bool=arena.person().quick
 	click(arena.dialog_body,"Быстрая сборка")
 	verify(await until(func():return arena.person().quick!=quick_was),"Переключение быстрой сборки")
 	click(arena.dialog_body,"Быстрая сборка")
 	await until(func():return arena.person().quick==quick_was)
+	var recipes=arena.dialog_body.find_children("*","Button",true,false).filter(func(b):return b.text.begins_with("Оружейная 1 · Рунные Перчатки"))
+	verify(not recipes.is_empty() and recipes[0].tooltip_text.contains("Требуется"),"Состав рецепта в лавке")
 	click(arena.dialog_body,"Оружейная 1 · Рунные Перчатки")
 	verify(await until(func():return slot_is("I003")),"Покупка рецепта")
+	var claws: Button
 	for b in arena.dialog_body.find_children("*","Button",true,false):
-		if b.text.contains(" · Когти (65)"): b.pressed.emit();break
-	verify(await until(func():return arena.person().inv[1]!=null),"Покупка компонента")
+		if b.text.contains(" · Когти (65)"): claws=b; break
+	if claws:
+		claws.pressed.emit()
+		# The allied bot buys from the same stock. Retry once after a restock notice.
+		await until(func():return arena.person().inv[1]!=null or arena.dialog_notice.text=="Товар пополняется")
+		if arena.person().inv[1]==null and arena.dialog_notice.text=="Товар пополняется":
+			await create_timer(1.2).timeout
+			claws.pressed.emit()
+	verify(claws!=null and await until(func():return arena.person().inv[1]!=null),"Покупка компонента")
 	arena._close_dialog()
 	key(KEY_1)
 	verify(await until(func():return slot_is("I001")),"Быстрая сборка в инвентаре")
@@ -98,6 +139,7 @@ func run() -> void:
 	for b in arena.dialog_body.find_children("*","Button",true,false):
 		if b.text.contains("изучить"): b.pressed.emit();learned=true;break
 	verify(learned and await until(func():return not arena.person().skills.is_empty()),"Изучение навыка")
+	verify(arena.hud.spells.get_children().any(func(b):return b.tooltip_text.contains("Мана 50") and b.tooltip_text.contains("Дальность 500")),"Мана и дальность изученного Гарпуна")
 	var skill: Dictionary=arena.person().skills[0]
 	if not skill.passive:
 		key(OS.find_keycode_from_string(skill.key))
@@ -140,10 +182,29 @@ func run() -> void:
 	arena._packet({"t":"state","s":wager})
 	arena._close_dialog()
 	verify(arena.journal.text.contains("Ставка"),"Дуэль и выбор ставки")
+	for side in [0,1,2]:
+		wager.players[arena.me].bet.side=side
+		arena._packet({"t":"state","s":wager})
+		var choice: String="Боец не выбран" if side==0 else wager.fighters[side-1]
+		verify(arena.journal.text.contains(" · "+choice+" · "),"Показ стороны ставки %d"%side)
 	key(KEY_UP);key(KEY_UP,[],false)
 	arena.me=0
 	arena._packet({"t":"state","s":recorded.end})
 	verify(arena.active_dialog=="Итоги" and arena.state.result=="victory","Победа после волны 30")
+	var clan_file:=ProjectSettings.globalize_path("res://../test/evidence/clans-seed11.json")
+	var clan_reports: Array=JSON.parse_string(FileAccess.get_file_as_string(clan_file)).matches
+	# Both victories use final scores from completed clan matches. Include a tied score as an edge case.
+	for report in [{"clans":[50,50],"winningClan":0,"finalWave":10},clan_reports[1],clan_reports[2]]:
+		var final_state: Dictionary=recorded.end.duplicate()
+		final_state.wave=report.finalWave
+		final_state.waveName=capture.catalog.waves[int(report.finalWave)-1]
+		final_state.clans=report.clans
+		final_state.winningClan=report.winningClan
+		arena._close_dialog()
+		arena._packet({"t":"state","s":final_state})
+		var headline: String=["Ничья","Победа клана Света","Победа клана Тьмы"][int(report.winningClan)]
+		var labels: Array=arena.dialog_body.find_children("*","Label",true,false)
+		verify(labels.any(func(l):return l.text==headline) and labels.any(func(l):return l.text=="Волна %d · %s"%[final_state.wave,final_state.waveName]),"Итоги кланов · "+headline)
 	await create_timer(0.15).timeout
 	arena.net.leave()
 	arena._close_dialog()

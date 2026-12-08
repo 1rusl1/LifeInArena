@@ -1118,7 +1118,9 @@ module.exports = function combat(e) {
         asNum(data.abilities[shield], "Cool", t.abilities[shield] || 1);
       e.fx("spell", t.x, t.y, t.id, "shield");
     } else abilityEffect(u, a, l, target, x, y);
-    e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h, id);
+    if (a.code === "PSbl")
+      e.fx("spell", u.x, u.y, target, "arcane", h, id, Math.atan2(y-u.y, x-u.x));
+    else e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h, id);
     e.event("SPELL_FINISH", h, ctx);
     e.event("SPELL_ENDCAST", h, ctx);
     return true;

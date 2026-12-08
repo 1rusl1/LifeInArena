@@ -43,7 +43,14 @@ async function run(){
   const file=process.env.ARENA_CAMPAIGN_REPLAY||path.join(temp,"campaign.json");
   const commands=[];
   class ObservedMatch extends Match {
-    constructor(...args){ super(...args); const player=this.e.obj(this.e.players[0]); player.state[1]=1000;player.state[2]=30; }
+    constructor(...args) {
+      super(...args);
+      const player=this.e.obj(this.e.players[0]);
+      player.state[1]=1000;
+      player.state[2]=30;
+      // Open the map's between-wave shops so the UI can exercise its shared AI tactician.
+      this.e.invoke(this.e.f.xU);
+    }
     command(seat,m){commands.push({kind:m.kind,queue:m.queue,held:m.held});return super.command(seat,m);}
   }
   // Only wall time is accelerated here. Every step runs through the production match.
@@ -65,7 +72,7 @@ async function run(){
     assert.equal(code,0,stderr.slice(0,4000)+"\n"+stdout.slice(-1200));
     assert(!/SCRIPT ERROR|^ERROR:/m.test(stderr),stderr.slice(0,4000));
     const checks=JSON.parse(stdout.split("\n").find(s=>s.startsWith("PARITY ")).slice(7));
-    for(const kind of ["quickbuy","buy","use","transfer","sell","research","learn","cast","chat","move","attackMove","patrol","hold","stop","skip","betKey"])assert(commands.some(c=>c.kind===kind),kind);
+    for(const kind of ["tactic","quickbuy","buy","use","transfer","sell","research","learn","cast","chat","move","attackMove","patrol","hold","stop","skip","betKey"])assert(commands.some(c=>c.kind===kind),kind);
     assert(commands.some(c=>c.kind==="patrol"&&c.queue));
     assert(commands.some(c=>c.kind==="betKey"&&c.held) && commands.some(c=>c.kind==="betKey"&&c.held===false));
     const evidence={seed:11,checks,commands,wager:verifyWager(),source:"Матч по WebSocket для экономики и приказов. Предупреждения, ставки и победа из снимков кампании seed 11."};
