@@ -233,6 +233,12 @@ test("six independent clients join, ready, buy, cast, survive disconnection, and
   await seven.wait((m) => m.t === "error" && m.message.includes("шесть"));
   seven.ws.terminate();
   const leader = clients[0];
+  // The continuity fixture exercises the Admiral's transformed Harpoon.
+  const admiralHome = clients[3];
+  admiralHome.send({ t: "hero", hero: "H002" });
+  await leader.wait((m) => m.t === "lobby" && m.slots[3]?.hero === "H002");
+  leader.send({ t: "hero", hero: "H01Z" });
+  await leader.wait((m) => m.t === "lobby" && m.slots[0]?.hero === "H01Z");
   leader.send({ t: "start" });
   await leader.wait((m) => m.t === "error" && m.message.includes("готовность"));
   for (const c of clients) c.send({ t: "ready", ready: true });
@@ -343,4 +349,34 @@ test("model overrides are served for heroes, creeps, bosses and items", async (t
     Buffer.from(await file.arrayBuffer()).toString("ascii", 0, 4),
     "glTF",
   );
+});
+
+test("only the host can enable the full roster and AI seats stay in the approved roster", async (t) => {
+  const roster = require("../src/content/roster.json");
+  const host = await service({ port: 0, host: "127.0.0.1" });
+  const url = `ws://127.0.0.1:${host.port}/arena`;
+  const leader = await client(url, "Ведущий");
+  const guest = await client(url, "Гость");
+  t.after(async () => {
+    leader.ws.terminate();
+    guest.ws.terminate();
+    await host.close();
+  });
+  const view = (p, check) => p.wait((m) => m.t === "lobby" && check(m));
+  assert.deepEqual((await view(guest, (m) => !!m.slots[1])).heroPool, roster);
+  guest.send({ t: "settings", showAllHeroes: true });
+  guest.send({ t: "hero", hero: "O003" });
+  await guest.wait((m) => m.t === "error" && m.message === "Герой недоступен");
+
+  leader.send({ t: "settings", showAllHeroes: true });
+  assert.equal((await view(guest, (m) => m.settings.showAllHeroes)).heroPool.length, 96);
+  guest.send({ t: "hero", hero: "O003" });
+  await view(leader, (m) => m.slots[1]?.hero === "O003");
+  leader.send({ t: "bot" });
+  assert(roster.includes((await view(guest, (m) => m.slots[2]?.bot)).slots[2].hero));
+
+  leader.send({ t: "settings", showAllHeroes: false });
+  const reset = await view(guest, (m) => !m.settings.showAllHeroes && !!m.slots[2]);
+  assert.deepEqual(reset.heroPool, roster);
+  assert(reset.slots.filter(Boolean).every((p) => roster.includes(p.hero)));
 });

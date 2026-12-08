@@ -7,6 +7,7 @@ const { randomBytes } = require("node:crypto");
 const { WebSocketServer, WebSocket } = require("ws");
 const { Match, DT } = require("./game/match.cjs");
 const { pub } = require("./game/catalog.cjs");
+const mainRoster = require("./content/roster.json");
 const { validOptions } = require("./game/rules.cjs");
 const ROOT = path.resolve(__dirname, "..");
 const MIME = {
@@ -78,14 +79,16 @@ function service({
     sockets = new Set();
   let match = null,
     ownerId = null,
-    settings = { difficulty: 2, mode: 1 },
+    settings = { difficulty: 2, mode: 1, showAllHeroes: false },
     timer,
     heartbeat,
     abandonTimer,
     stopped = false,
     rosterSlots = [];
-  const sessionId = randomBytes(8).toString("hex"),
-    validHero = (h) => pub.heroes.some((v) => v.id === h);
+  const sessionId = randomBytes(8).toString("hex");
+  const allHeroes = pub.heroes.map((h) => h.id);
+  const heroPool = (bot = false) =>
+    settings.showAllHeroes && !bot ? allHeroes : mainRoster;
   const resolveStatic = (url) => {
     const prefix = [
       ["/mods/", modRoot],
@@ -201,6 +204,7 @@ function service({
     owner: ownerId,
     slots: slotsView(),
     settings,
+    heroPool: heroPool(),
     started: !!match,
     addresses: adrs().map((a) => a + ":" + srv.address().port),
   });
@@ -208,14 +212,15 @@ function service({
   const update = () => {
     if (!stopped) broadcast(lobby());
   };
-  const choose = () =>
-    pub.heroes.find((h) => !slots.some((p) => p?.hero === h.id))?.id ||
-    pub.heroes[0].id;
+  const choose = (bot) => {
+    const pool = heroPool(bot);
+    return pool.find((id) => !slots.some((p) => p?.hero === id)) || pool[0];
+  };
   const add = (id, name, bot = false) => ({
     id,
     name,
     bot,
-    hero: choose(),
+    hero: choose(bot),
     ready: bot,
     token: randomBytes(24).toString("hex"),
     ws: null,
@@ -362,7 +367,8 @@ function service({
           }
           return;
         }
-        if (m.t === "hero" && !player.ready && validHero(m.hero)) {
+        if (m.t === "hero" && !player.ready) {
+          if (!heroPool().includes(m.hero)) return error(ws, "Герой недоступен");
           if (
             settings.options?.pick !== 3 &&
             slots.some((p) => p && p.id !== player.id && p.hero === m.hero)
@@ -385,14 +391,18 @@ function service({
           if ([1, 2, 3].includes(m.mode)) settings.mode = m.mode;
           if (m.options && typeof m.options === "object")
             settings.options = validOptions(m.options);
-          if (settings.options?.pick !== 3) {
-            const taken = new Set();
-            for (const s of slots.filter(Boolean)) {
-              if (taken.has(s.hero)) s.hero = choose();
-              taken.add(s.hero);
-            }
+          if (typeof m.showAllHeroes === "boolean")
+            settings.showAllHeroes = m.showAllHeroes;
+          const taken = new Set();
+          for (const s of slots.filter(Boolean)) {
+            if (
+              !heroPool(s.bot).includes(s.hero) ||
+              (settings.options?.pick !== 3 && taken.has(s.hero))
+            )
+              s.hero = choose(s.bot);
+            taken.add(s.hero);
+            s.ready = s.bot;
           }
-          for (const s of slots) if (s && !s.bot) s.ready = false;
         } else if (m.t === "bot" && player.id === ownerId) {
           const id = slots.findIndex((s) => !s);
           if (id >= 0) slots[id] = add(id, "Союзник " + (id + 1), true);
