@@ -138,7 +138,16 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 	var color := Color("#a83f37")
 	if row.has("p") and row.p >= 0 and row.p < TEAM.size():
 		color = TEAM[int(row.p)]
+	if row.get("form")=="tactician":
+		var figure: Node3D=preload("res://content/models/Mage.glb").instantiate()
+		_attach_model(holder,figure,row,{},false)
+		if holder.has_meta("motion"): holder.get_meta("motion").show_action("idle",1.0,false)
+		return holder
 	if group == "loot":
+		var item: Dictionary = catalog.get("models",{}).get("items",{}).get(row.t,{})
+		if item.get("external",false):
+			_load_mod.call_deferred(weakref(holder),row,item)
+			return holder
 		shape(holder,PrismMesh.new(),Color.GOLD,Vector3.UP*0.2,Vector3(0.38,0.45,0.38))
 		return holder
 	if group == "props" or row.has("form"):

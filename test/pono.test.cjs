@@ -54,6 +54,10 @@ test("the opt-in Pono skills learn in the donor slots and apply aura, blind and 
   const outside = enemy(720, -500);
   hero.mp = 300;
   assert.equal(match.command(0, { kind: "cast", id: "PS02", x: 900, y: -500 }), undefined);
+  const cone = match.e.events.findLast(event => event.skill === "PS02");
+  assert.equal(cone.x,hero.x);
+  assert.equal(cone.y,hero.y);
+  assert.equal(cone.heading,Math.atan2(-500-hero.y,900-hero.x));
   assert.equal(front.buffs.blind.power, 0.6);
   assert.equal(back.buffs.blind, undefined);
   assert.equal(edge.buffs.blind, undefined);

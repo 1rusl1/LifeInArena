@@ -25,7 +25,7 @@ func _draw() -> void:
 		if not Rect2(Vector2.ZERO,size).has_point(point): continue
 		if id in world.selected:
 			draw_arc(point+Vector2(0,12),14,0,TAU,24,Color("#82e9ba"),2,true)
-		if all_bars or id in world.selected or hover == id or r.get("boss",false):
+		if all_bars or id in world.selected or hover == id or r.get("boss",false) or arena.hero_by_id.has(r.t) or r.h<r.m:
 			var corner := point-Vector2(19,24)
 			draw_rect(Rect2(corner,Vector2(38,5)),Color("#202522"))
 			draw_rect(Rect2(corner+Vector2.ONE,Vector2(36*clampf(float(r.h)/maxf(1,r.m),0,1),3)),Color("#79d98a") if r.p<6 else Color("#dc6a57"))
@@ -97,7 +97,7 @@ func hazards() -> void:
 			ring(pos,radius,danger)
 		elif form=="ice":
 			ring(pos,56,Color("#6cc4df") if not u.get("locked") else danger)
-		if u.get("motherGuard") or u.get("friendAura"):
-			ring(pos,95 if u.get("motherGuard") else 700,Color("#e9ad67") if u.get("motherGuard") else Color("#9564b585"))
+		if u.get("friendAura"): ring(pos,700,Color("#9564b585"))
+		if u.get("motherGuard"): ring(pos,95,Color("#e9ad67"))
 	if state.get("portals") is Array:
 		for portal in state.portals: ring(Vector2(portal.x,portal.y),75,safe if portal.closed else danger)
