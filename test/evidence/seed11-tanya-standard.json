@@ -1,0 +1,82 @@
+{
+  "map": "3.9c",
+  "mode": "Выживание",
+  "difficulty": "Стандарт",
+  "seed": 11,
+  "result": "defeat",
+  "lastWave": 11,
+  "lastPhase": "defeat",
+  "altars": 0,
+  "remainingEnemies": 68,
+  "alive": 0,
+  "comparison": {
+    "variant": "tanya",
+    "damageByBracket": [
+      51417,
+      18031,
+      0
+    ],
+    "deaths": 6
+  },
+  "scenarioTestMode": false,
+  "seconds": 1647,
+  "waves": 11,
+  "portalsClosed": 0,
+  "players": [
+    {
+      "seat": 1,
+      "hero": "H00M",
+      "name": "Таня Забраева",
+      "result": "defeat",
+      "commands": 2761
+    },
+    {
+      "seat": 2,
+      "hero": "H002",
+      "name": "Паладин",
+      "result": "defeat",
+      "commands": 2519
+    },
+    {
+      "seat": 3,
+      "hero": "H001",
+      "name": "Повелитель Огня",
+      "result": "defeat",
+      "commands": 3881
+    },
+    {
+      "seat": 4,
+      "hero": "N0A0",
+      "name": "Эльфийская Лучница",
+      "result": "defeat",
+      "commands": 2373
+    },
+    {
+      "seat": 5,
+      "hero": "O001",
+      "name": "Вождь Орков",
+      "result": "defeat",
+      "commands": 3042
+    },
+    {
+      "seat": 6,
+      "hero": "N00H",
+      "name": "Некромант",
+      "result": "defeat",
+      "commands": 5091
+    }
+  ],
+  "battleStartSeconds": {
+    "1": 87,
+    "2": 174,
+    "3": 252,
+    "4": 333,
+    "5": 649,
+    "6": 734,
+    "7": 809,
+    "8": 970,
+    "9": 1036,
+    "10": 1395,
+    "11": 1496
+  }
+}

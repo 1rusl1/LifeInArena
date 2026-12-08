@@ -1,0 +1,98 @@
+{
+  "map": "3.9c",
+  "mode": "Выживание",
+  "difficulty": "Легко",
+  "seed": 11,
+  "result": "defeat",
+  "lastWave": 27,
+  "lastPhase": "defeat",
+  "altars": 0,
+  "remainingEnemies": 71,
+  "alive": 0,
+  "comparison": {
+    "variant": "highlander",
+    "damageByBracket": [
+      56690,
+      254263,
+      719835
+    ],
+    "deaths": 16
+  },
+  "scenarioTestMode": false,
+  "seconds": 4670,
+  "waves": 27,
+  "portalsClosed": 3,
+  "players": [
+    {
+      "seat": 1,
+      "hero": "H00M",
+      "name": "Горец",
+      "result": "defeat",
+      "commands": 10566
+    },
+    {
+      "seat": 2,
+      "hero": "H002",
+      "name": "Паладин",
+      "result": "defeat",
+      "commands": 11580
+    },
+    {
+      "seat": 3,
+      "hero": "H001",
+      "name": "Повелитель Огня",
+      "result": "defeat",
+      "commands": 17290
+    },
+    {
+      "seat": 4,
+      "hero": "N0A0",
+      "name": "Эльфийская Лучница",
+      "result": "defeat",
+      "commands": 11298
+    },
+    {
+      "seat": 5,
+      "hero": "O001",
+      "name": "Вождь Орков",
+      "result": "defeat",
+      "commands": 12057
+    },
+    {
+      "seat": 6,
+      "hero": "N00H",
+      "name": "Некромант",
+      "result": "defeat",
+      "commands": 18493
+    }
+  ],
+  "battleStartSeconds": {
+    "1": 87,
+    "2": 165,
+    "3": 242,
+    "4": 314,
+    "5": 602,
+    "6": 684,
+    "7": 753,
+    "8": 820,
+    "9": 885,
+    "10": 1239,
+    "11": 1337,
+    "12": 1407,
+    "13": 1470,
+    "14": 1535,
+    "15": 1919,
+    "16": 2067,
+    "17": 2227,
+    "18": 2290,
+    "19": 2365,
+    "20": 2844,
+    "21": 3142,
+    "22": 3280,
+    "23": 3352,
+    "24": 3571,
+    "25": 4091,
+    "26": 4344,
+    "27": 4435
+  }
+}

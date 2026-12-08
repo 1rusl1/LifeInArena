@@ -2,8 +2,6 @@
 const fs = require("node:fs"),
   path = require("node:path");
 const { data, clean, tooltip, list, heroAbilities } = require("../engine/data.cjs");
-const iconIndex = path.join(__dirname, "../../assets/icons/index.json");
-const icons = fs.existsSync(iconIndex) ? JSON.parse(fs.readFileSync(iconIndex)) : {};
 const charmap = {
   A: "А",
   a: "а",
@@ -35,12 +33,8 @@ const ru = (v) =>
     )
     .join("")
     .trim();
-const icon = (o) =>
-  icons[
-    String(o?.Art || o?.Researchart || "")
-      .split(",")[0]
-      .toLowerCase()
-  ] || "";
+// Map art paths are identities only. The client draws original glyphs for these entries.
+const icon = () => "";
 const desc = (o, lv = 1) =>
   ru(tooltip(o?.Ubertip || o?.Researchubertip || o?.Description, lv));
 const { abilityAppearance } = require("./hero-skins.cjs");

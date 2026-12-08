@@ -438,6 +438,10 @@ function decorateHero(root, look, playerColor) {
   // The colored plate is part of the silhouette, separate from the ground ring.
   piece(root, "rock", playerColor, 0.39, 1.24, 0.3, 0.29, 0.24, 0.14, 0.25);
   switch (look?.detail) {
+    case "satchel":
+      piece(root, "box", accent, -0.43, 0.84, 0.14, 0.31, 0.4, 0.2);
+      piece(root, "box", "#e7d2ab", -0.43, 0.86, 0.26, 0.21, 0.27, 0.05);
+      break;
     case "mantle":
     case "coat":
       piece(root, "box", accent, 0, 0.85, -0.31, 0.64, look.detail === "coat" ? 0.82 : 1.04, 0.16);
@@ -509,6 +513,8 @@ class Arena3D {
     this.time = 0;
     this.menuActors = [];
     this.labels = document.querySelector("#labels");
+    this.labelContext = this.labels.getContext("2d");
+    this.labelPoint = new T.Vector3();
     this.glow = glowTexture();
     this.initWorld();
     this.resize();
@@ -520,6 +526,10 @@ class Arena3D {
     const w = this.canvas.clientWidth || 1,
       h = this.canvas.clientHeight || 1;
     this.renderer.setSize(w, h, false);
+    const density = this.renderer.getPixelRatio();
+    this.labels.width = Math.round(w * density);
+    this.labels.height = Math.round(h * density);
+    this.labelContext.setTransform(density, 0, 0, density, 0, 0);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -858,39 +868,6 @@ class Arena3D {
     }
     return rig;
   }
-  async drawPortrait(canvas, type, category, player) {
-    const request = (this.portraitRequest || 0) + 1;
-    this.portraitRequest = request;
-    try {
-      if (!this.portraitRenderer) {
-        this.portraitRenderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
-        this.portraitRenderer.setSize(148, 148, false);
-        this.portraitRenderer.setClearColor(0, 0);
-      }
-      const portrait = new T.Scene();
-      const camera = new T.PerspectiveCamera(27, 1, 0.05, 30);
-      const rig = await this.avatar(type, category, true, player);
-      if (request !== this.portraitRequest) {
-        rig.dispose();
-        return;
-      }
-      rig.tick(0.06);
-      portrait.add(rig.root, new T.HemisphereLight("#d9e7bc", "#544039", 2.1));
-      const key = new T.DirectionalLight("#ffd9a1", 2.3);
-      key.position.set(3, 5, 6);
-      portrait.add(key);
-      const box = new T.Box3().setFromObject(rig.root);
-      const height = Math.max(0.2, box.max.y - box.min.y);
-      const center = box.getCenter(new T.Vector3());
-      const face = box.min.y + height * 0.76;
-      camera.position.set(center.x + height * 0.38, face + height * 0.22, center.z + height * 1.14);
-      camera.lookAt(center.x, face, center.z);
-      this.portraitRenderer.render(portrait, camera);
-      rig.dispose();
-    } catch (error) {
-      console.warn("Portrait rendering", error.message);
-    }
-  }
   async demo() {
     const ids = ["H01Z", "H00F", "H004", "H013"];
     const defs = [
@@ -932,7 +909,7 @@ class Arena3D {
       }
       this.views.clear();
       this.syncBeams([]);
-      this.labels.replaceChildren();
+      this.labelContext.clearRect(0, 0, this.labels.width, this.labels.height);
       this.state = null;
     }
   }
@@ -1028,6 +1005,21 @@ class Arena3D {
       view.x = u.x / SCALE;
       view.z = -u.y / SCALE;
       view.u = u;
+      if (u.belly && view.rig && !view.belly) {
+        view.belly = view.rig.root.getObjectByName("Belly") ||
+          piece(view.rig.root, "orb", "#95475e", 0, 0.92, 0.28, 0.48, 0.43, 0.31);
+        view.bellyBase = view.belly.scale.clone();
+      }
+      if (view.belly) view.belly.scale.copy(view.bellyBase).multiplyScalar(u.belly || 1);
+      if (u.friendAura && !view.friendAura) {
+        view.friendAura = new T.Mesh(new T.RingGeometry(700 / SCALE - 0.08, 700 / SCALE, 64),
+          new T.MeshBasicMaterial({ color: "#63516f", transparent: true, opacity: 0.32, depthWrite: false }));
+        view.friendAura.rotation.x = -Math.PI / 2;
+        view.friendAura.position.y = 0.06;
+        view.root.add(view.friendAura);
+      }
+      if (view.friendAura) view.friendAura.visible = !!u.friendAura && !u.dead;
+      if (view.circle && u.t === "H00M") view.circle.material.color.set(u.motherGuard ? "#ffd970" : colors[u.p % 6]);
       if (u.spinning && !view.whirlwind) {
         view.whirlwind = form("whirlwind");
         view.root.add(view.whirlwind);
@@ -1067,11 +1059,13 @@ class Arena3D {
       if (!seen.has(id)) {
         this.scene.remove(view.root);
         view.rig?.dispose();
+        view.friendAura?.geometry.dispose();
+        view.friendAura?.material.dispose();
         view.circle?.geometry.dispose();
         view.circle?.material.dispose();
         this.views.delete(id);
       }
-    this.syncBeams(state.beams || []);
+    this.syncBeams(state.erebRay ? state.beams.concat(state.erebRay) : state.beams || []);
     const zone = state.safeZone;
     if (zone && !this.safeZone) {
       this.safeZone = new T.Mesh(
@@ -1154,7 +1148,7 @@ class Arena3D {
             ? "#8aefae"
             : kind === "death"
               ? "#d78b6a"
-              : color === "ponoAura" ? "#9bc53d" : "#82cae1");
+              : color === "motherHeal" ? "#70e291" : color === "ponoAura" ? "#9bc53d" : "#82cae1");
     if (kind === "bolt") {
       mesh = new T.Mesh(geometry("orb"), mat(col));
       mesh.scale.setScalar(0.17);
@@ -1248,7 +1242,7 @@ class Arena3D {
           1 - Math.exp(-dt * 16),
         );
         if (a.circle && a.u.p === this.index) {
-          a.circle.material.color.set(this.selected?.has(a.u.id) ? "#9de2b5" : colors[this.index % 6]);
+          a.circle.material.color.set(a.u.motherGuard ? "#ffd970" : this.selected?.has(a.u.id) ? "#9de2b5" : colors[this.index % 6]);
           a.circle.material.opacity = this.selected?.has(a.u.id) ? 1 : 0.5;
         }
         if (a.rig) {
@@ -1284,43 +1278,47 @@ class Arena3D {
       this.labelFrame = Math.floor(this.time * 14);
       const w = this.canvas.clientWidth,
         h = this.canvas.clientHeight;
-      const html = [];
+      const ctx = this.labelContext;
+      ctx.clearRect(0, 0, w, h);
+      ctx.textAlign = "center";
       for (const a of this.views.values()) {
         const u = a.u;
         if (u.loot || u.dead || !u.m) continue;
         const hovered = this.hoveredId === u.id;
         const mine = this.state.players.find((p) => p.uid === u.id);
         if (!this.showAllBars && !hovered && !mine && !u.boss && !u.mark && u.h >= u.m && !this.selected?.has(u.id)) continue;
-        const pos = a.root.position.clone();
+        const pos = this.labelPoint.copy(a.root.position);
         pos.y += u.boss ? 2.7 : u.p < 8 ? 2.4 : 1.55;
         pos.project(this.camera);
         if (Math.abs(pos.x) > 1 || Math.abs(pos.y) > 0.94 || pos.z > 1)
           continue;
         const col = mine ? colors[u.p % 6] : u.boss ? "#eda66e" : "#d8766d";
-        const span = document.createElement("span");
-        span.className = "hpmark" + (mine ? " hero" : "");
-        span.style.left = (pos.x * 0.5 + 0.5) * w + "px";
-        span.style.top = (-pos.y * 0.5 + 0.5) * h + "px";
-        if (hovered) {
-          const name = mine?.name || u.control?.name;
-          if (name) span.append(document.createTextNode(name));
-        }
+        const x = Math.round((pos.x * 0.5 + 0.5) * w);
+        const y = Math.round((-pos.y * 0.5 + 0.5) * h);
+        const width = mine ? 48 : 28, height = mine ? 5 : 4;
+        const left = x - width / 2;
+        ctx.fillStyle = "#1b251d";
+        ctx.fillRect(left, y - height, width, height);
+        ctx.fillStyle = "#251f1d";
+        ctx.fillRect(left + 1, y - height + 1, width - 2, height - 2);
+        ctx.fillStyle = col;
+        ctx.fillRect(left + 1, y - height + 1, (width - 2) * Math.max(0, Math.min(1, u.h / u.m)), height - 2);
         if (u.mark) {
-          const mark = document.createElement("div");
-          mark.className = "phoneMark";
-          mark.textContent = "☎ " + u.mark;
-          span.append(mark);
+          ctx.font = "600 15px Inter, sans-serif";
+          ctx.fillStyle = "#ceee9b";
+          ctx.fillText("☎ " + u.mark, x, y - height - 2);
         }
-        const bar = document.createElement("b");
-        bar.style.setProperty(
-          "--hp",
-          Math.max(0, Math.min(100, (u.h / u.m) * 100)) + "%",
-        );
-        bar.style.setProperty("--bar", col);
-        span.append(bar);
-        html.push(span);
+        const name = hovered && (mine?.name || u.control?.name);
+        if (name) {
+          ctx.font = "600 10px Inter, sans-serif";
+          ctx.fillStyle = "#fff";
+          ctx.strokeStyle = "#17201b";
+          ctx.lineWidth = 2;
+          const baseline = y - height - (u.mark ? 18 : 2);
+          ctx.strokeText(name, x, baseline);
+          ctx.fillText(name, x, baseline);
+        }
       }
-      this.labels.replaceChildren(...html);
     }
     this.renderer.render(this.scene, this.camera);
   }
@@ -1412,7 +1410,7 @@ class Arena2D {
         (z.y2 - z.y1) * this.scale,
       );
     }
-    for (const l of s.beams || []) {
+    for (const l of s.erebRay ? s.beams.concat(s.erebRay) : s.beams || []) {
       a.strokeStyle =
         "rgba(" +
         l.color.map((k) => Math.round(255 * k)).join(",") +

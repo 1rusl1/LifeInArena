@@ -1,6 +1,7 @@
 {
   "heroes": {
     "O000": {
+      "portrait": "O000.png",
       "file": "Barbarian.glb",
       "scale": 1.17,
       "look": { "accent": "#ce8246", "detail": "horns" }
@@ -10,16 +11,19 @@
       "scale": 1
     },
     "H002": {
+      "portrait": "H002.png",
       "file": "Knight.glb",
       "scale": 1.08,
       "look": { "accent": "#d9be86", "detail": "relic" }
     },
     "N00H": {
+      "portrait": "N00H.png",
       "file": "Skeleton_Mage.glb",
       "scale": 1.07,
       "look": { "accent": "#a186c4", "detail": "relic" }
     },
     "O001": {
+      "portrait": "O001.png",
       "file": "Barbarian.glb",
       "scale": 1.08,
       "look": { "accent": "#909a45", "detail": "banner" }
@@ -33,11 +37,13 @@
       "scale": 1
     },
     "H001": {
+      "portrait": "H001.png",
       "file": "Mage.glb",
       "scale": 1.02,
       "look": { "accent": "#ed5b35", "detail": "flame" }
     },
     "O002": {
+      "portrait": "O002.png",
       "file": "Mage.glb",
       "scale": 1.03,
       "look": { "accent": "#8faf45", "detail": "mask" }
@@ -139,6 +145,7 @@
       "scale": 1
     },
     "E00C": {
+      "portrait": "pono_sina.png",
       "file": "Skeleton_Minion.glb",
       "scale": 1.07,
       "look": { "accent": "#8fb55c", "detail": "fins" }
@@ -148,20 +155,25 @@
       "scale": 1
     },
     "H00M": {
-      "file": "Knight.glb",
-      "scale": 1
+      "portrait": "tanya_zabraeva.png",
+      "file": "Barbarian.glb",
+      "scale": 1.09,
+      "look": { "accent": "#95475e", "detail": "satchel" }
     },
     "E00D": {
+      "portrait": "E00D.png",
       "file": "Rogue_Hooded.glb",
       "scale": 0.98,
       "look": { "accent": "#6d50a2", "detail": "knives" }
     },
     "N02G": {
+      "portrait": "N02G.png",
       "file": "Rogue.glb",
       "scale": 1.02,
       "look": { "accent": "#a73352", "detail": "mantle" }
     },
     "U00A": {
+      "portrait": "U00A.png",
       "file": "Mage.glb",
       "scale": 1.05,
       "look": { "accent": "#87d5ea", "detail": "crystal" }
@@ -179,11 +191,13 @@
       "scale": 1
     },
     "H00Z": {
+      "portrait": "H00Z.png",
       "file": "Knight.glb",
       "scale": 1.04,
       "look": { "accent": "#efd88a", "detail": "mantle" }
     },
     "U00B": {
+      "portrait": "U00B.png",
       "file": "Skeleton_Warrior.glb",
       "scale": 1.12,
       "look": { "accent": "#822450", "detail": "horns" }
@@ -261,6 +275,7 @@
       "scale": 1
     },
     "H01Z": {
+      "portrait": "H01Z.png",
       "file": "Rogue.glb",
       "scale": 1.04,
       "look": { "accent": "#296e9f", "detail": "coat" }
@@ -294,6 +309,7 @@
       "scale": 1
     },
     "N06Y": {
+      "portrait": "N06Y.png",
       "file": "Rogue.glb",
       "scale": 1.0,
       "look": { "accent": "#b8844f", "detail": "quiver" }
@@ -331,6 +347,7 @@
       "scale": 1
     },
     "N0A0": {
+      "portrait": "N0A0.png",
       "file": "Rogue_Hooded.glb",
       "scale": 1.01,
       "look": { "accent": "#6aaf98", "detail": "bow" }
