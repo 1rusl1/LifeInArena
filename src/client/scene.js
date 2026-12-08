@@ -1113,6 +1113,17 @@ class Arena3D {
       to: target ? v(target.x / SCALE, 0.8, -target.y / SCALE) : null,
     });
   }
+  projectUnit(u) {
+    const view = this.views.get(u.id);
+    if (!view) return null;
+    const point = view.root.position.clone().project(this.camera);
+    if (point.z > 1 || point.z < -1) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: rect.left + (point.x + 1) * rect.width / 2,
+      y: rect.top + (1 - point.y) * rect.height / 2,
+    };
+  }
   aim(cx, cy) {
     const b = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(
@@ -1167,6 +1178,10 @@ class Arena3D {
           v(a.x, (a.u.z || 0) / SCALE, a.z),
           1 - Math.exp(-dt * 16),
         );
+        if (a.circle && a.u.p === this.index) {
+          a.circle.material.color.set(this.selected?.has(a.u.id) ? "#9de2b5" : colors[this.index % 6]);
+          a.circle.material.opacity = this.selected?.has(a.u.id) ? 1 : 0.5;
+        }
         if (a.rig) {
           a.rig.tick(dt);
           if (a.u.loot) a.rig.root.rotation.y = this.time * 0.8;
@@ -1250,10 +1265,18 @@ class Arena2D {
     this.mode = "game";
   }
   effect() {}
+  projectUnit(u) {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: rect.left + rect.width / 2 + (u.x - this.cx) * this.scale,
+      y: rect.top + rect.height / 2 - (u.y - this.cy) * this.scale,
+    };
+  }
   aim(x, y) {
+    const rect = this.canvas.getBoundingClientRect();
     const a = {
-      x: this.cx + (x - this.canvas.width / 2) / this.scale,
-      y: this.cy - (y - this.canvas.height / 2) / this.scale,
+      x: this.cx + (x - rect.left - rect.width / 2) / this.scale,
+      y: this.cy - (y - rect.top - rect.height / 2) / this.scale,
     };
     let best = 85;
     for (const u of [
@@ -1367,6 +1390,12 @@ class Arena2D {
       a.beginPath();
       a.arc(x, y, u.boss ? 18 : u.p < 8 ? 12 : 8, 0, TAU);
       a.fill();
+      if (this.selected?.has(u.id)) {
+        a.strokeStyle = "#9de2b5";
+        a.lineWidth = 2;
+        a.stroke();
+        a.lineWidth = 1;
+      }
       if (u.m) {
         a.fillStyle = "#101818";
         a.fillRect(x - 12, y - 17, 24, 3);

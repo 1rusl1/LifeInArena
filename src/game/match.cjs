@@ -6,6 +6,8 @@ const { ru, desc, icon } = require("./catalog.cjs");
 const mainRoster = require("../content/roster.json");
 const { rules, validOptions } = require("./rules.cjs");
 const DT = 1 / 30;
+const movementOrders = new Set(["move", "attack", "attackMove", "stop", "hold", "patrol"]);
+const orderQueueLimit = 32;
 const n = (v) => Math.round(Number(v) || 0);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const scenery = {
@@ -49,6 +51,7 @@ class Match {
     this.settings = settings;
     this.heroPool = settings.showAllHeroes === false ? mainRoster : data.heroes;
     this.ready = new Set();
+    this.orders = new Map();
     this.e = new Runtime(this.roster, seed);
     const e = this.e;
     this.frame = 0;
@@ -203,7 +206,7 @@ class Match {
     const e = this.e,
       p = e.obj(e.players[i]);
     let u = this.hero(i);
-    if (m.actor && ["cast", "stop", "move", "attack"].includes(m.kind)) {
+    if (m.actor && (m.kind === "cast" || movementOrders.has(m.kind))) {
       const selected = e.units.get(m.actor);
       if (
         !selected ||
@@ -359,41 +362,7 @@ class Match {
         ? undefined
         : "Предмет сейчас недоступен";
     }
-    if (m.kind === "stop") {
-      e.api.IssueImmediateOrder(u.id, "stop");
-      return;
-    }
-    if (m.kind === "move" || m.kind === "attack") {
-      if (u.paused) return;
-      const t =
-        e.units.get(m.target) ||
-        e.items.get(m.target) ||
-        e.destructibles.get(m.target);
-      if (
-        t &&
-        !t.dead &&
-        !t.hidden &&
-        !t.carrier &&
-        (t.kind === "item" ||
-          t.kind === "destructable" ||
-          e.api.IsUnitEnemy(t.id, u.owner))
-      )
-        e.api.IssueTargetOrder(
-          u.id,
-          t.kind === "item" ? "smart" : "attack",
-          t.id,
-        );
-      else if (Number.isFinite(m.x) && Number.isFinite(m.y)) {
-        const [x, y] = this.destination(m.x, m.y);
-        e.api.IssuePointOrder(
-          u.id,
-          m.kind === "move" ? "move" : "attack",
-          x,
-          y,
-        );
-      }
-      return;
-    }
+    if (movementOrders.has(m.kind)) return this.movementOrder(u, m);
     if (m.kind === "cast") {
       const a = this.abilityInfo(u).find((a) => a.id === m.id && !a.passive);
       if (!a) return "Способность недоступна";
@@ -409,6 +378,7 @@ class Match {
         a.range > 0 &&
         Math.hypot(x - u.x, y - u.y) > a.range + 65
       ) {
+        this.orders.delete(u.id);
         u.pendingCast = { id: a.id, target: t?.id || 0, x, y, range: a.range };
         u.target = 0;
         u.goal = null;
@@ -422,7 +392,70 @@ class Match {
           : u.mp < a.mp
             ? "Не хватает маны"
             : "Цель вне радиуса или герой обездвижен";
+      this.orders.delete(u.id);
       return;
+    }
+  }
+  movementOrder(u, input) {
+    const e = this.e;
+    if (u.paused && input.kind !== "stop") return;
+    const order = { kind: input.kind };
+    if (["move", "attack"].includes(input.kind)) {
+      const target = e.units.get(input.target) || e.items.get(input.target) || e.destructibles.get(input.target);
+      if (target && !target.dead && !target.hidden && !target.carrier &&
+          (target.kind !== "unit" || e.api.IsUnitEnemy(target.id, u.owner))) {
+        order.target = target.id;
+      }
+    }
+    if (!order.target && Number.isFinite(input.x) && Number.isFinite(input.y)) {
+      [order.x, order.y] = this.destination(input.x, input.y);
+    }
+    if (!["stop", "hold"].includes(order.kind) && !order.target && order.x === undefined) return;
+
+    const active = this.orders.get(u.id);
+    if (input.queue === true && active && active.serial === u.orderSerial && input.kind !== "stop") {
+      if (active.queue.length >= orderQueueLimit) return "Очередь приказов заполнена";
+      active.queue.push(order);
+      return;
+    }
+    this.issueMovement(u, order, []);
+  }
+  issueMovement(u, order, queue, origin = { x: u.x, y: u.y }) {
+    const e = this.e;
+    let issued;
+    if (order.kind === "stop" || order.kind === "hold") {
+      issued = e.api.IssueImmediateOrder(u.id, order.kind === "hold" ? "holdposition" : "stop");
+      if (issued && order.kind === "hold") u.manualHold = true;
+    } else if (order.target) {
+      const t = e.obj(order.target);
+      if (!t.kind || t.dead || t.hidden || t.carrier ||
+          (t.kind === "unit" && !e.api.IsUnitEnemy(t.id, u.owner))) return false;
+      issued = e.api.IssueTargetOrder(u.id, t.kind === "item" ? "smart" : "attack", t.id);
+    } else {
+      const pointOrder = order.kind === "patrol" ? "patrol" : order.kind === "move" ? "move" : "attack";
+      issued = e.api.IssuePointOrder(u.id, pointOrder, order.x, order.y);
+    }
+    if (!issued) return false;
+    this.orders.set(u.id, { order, queue, origin, owner: u.owner, serial: u.orderSerial });
+    return true;
+  }
+  advanceOrders() {
+    const e = this.e;
+    for (const [id, active] of this.orders) {
+      const u = e.units.get(id);
+      if (!u || u.dead || u.owner !== active.owner || u.orderSerial !== active.serial) {
+        this.orders.delete(id);
+        continue;
+      }
+      if (u.paused) continue;
+      const { order, queue, origin } = active;
+      if (order.kind === "hold" || u.goal || (order.target && u.target === order.target)) continue;
+      this.orders.delete(id);
+      while (queue.length) {
+        if (this.issueMovement(u, queue.shift(), queue)) break;
+      }
+      if (!this.orders.has(id) && order.kind === "patrol")
+        this.issueMovement(u, { kind: "patrol", ...origin }, [], { x: order.x, y: order.y });
     }
   }
   destination(x, y) {
@@ -487,6 +520,7 @@ class Match {
     if (this.result) return;
     const e = this.e;
     e.tick(DT);
+    this.advanceOrders();
     this.frame++;
     if (this.drafting) {
       if (this.frame % 15 === 0)

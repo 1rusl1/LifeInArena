@@ -57,6 +57,23 @@ const send = (m) => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m));
 };
 const current = () => state?.players[index];
+let selection = new Set();
+const groups = new Map();
+const ownUnits = () => state?.units?.filter((u) =>
+  u.p === index && !u.dead && (u.id === current()?.uid || u.control),
+) || [];
+function selectUnits(units) {
+  selection = new Set(units.map((u) => u.id));
+  scene.selected = selection;
+  const primary = units.find((u) => u.id === current()?.uid) || units[0];
+  selectedActor = primary?.control ? primary.id : 0;
+  scene.followId = selectedActor;
+}
+function issue(kind, args = {}, queue = false) {
+  const live = ownUnits().filter((u) => selection.has(u.id));
+  if (!live.length) return act(kind, { ...args, actor: 0, queue });
+  for (const u of live) act(kind, { ...args, actor: u.id, queue });
+}
 const controlled = () =>
   state?.units?.find((u) => u.id === selectedActor && u.p === index && !u.dead)
     ?.control || current();
@@ -161,7 +178,7 @@ function help() {
     "help",
     "Управление",
     "ЖИЗНЬ НА АРЕНЕ",
-    `<div class="keyhelp"><kbd>ЛКМ / F1</kbd><span>Выбрать призванного союзника / вернуться к герою</span><kbd>Tab</kbd><span>Таблица матча</span><kbd>ПКМ</kbd><span>Идти, атаковать врага или подобрать предмет</span><kbd>← ↑ ↓ →</kbd><span>Движение героя</span><kbd>Q W E R</kbd><span>Применить способность под курсор</span><kbd>K</kbd><span>Изучить способность за очко уровня</span><kbd>1–6</kbd><span>Использовать предмет</span><kbd>B / F8</kbd><span>Лавка / улучшения за души</span><kbd>Пробел</kbd><span>Подтвердить готовность к волне</span><kbd>S</kbd><span>Остановиться</span><kbd>Колесо</kbd><span>Изменить масштаб</span><kbd>Enter / Esc</kbd><span>Чат / меню</span></div>`,
+    `<div class="keyhelp"><kbd>ЛКМ / F1</kbd><span>Выбрать бойца, выделить рамкой или вернуться к герою</span><kbd>Двойной ЛКМ</kbd><span>Выбрать своих бойцов того же типа</span><kbd>A / P + ЛКМ</kbd><span>Атака с движением / патруль</span><kbd>H / Shift</kbd><span>Держать позицию / добавить приказ в очередь</span><kbd>Ctrl / Alt + 1–9</kbd><span>Назначить / выбрать группу</span><kbd>Tab</kbd><span>Таблица матча</span><kbd>ПКМ</kbd><span>Идти, атаковать врага или подобрать предмет</span><kbd>← ↑ ↓ →</kbd><span>Движение героя</span><kbd>Q W E R</kbd><span>Применить способность под курсор</span><kbd>K</kbd><span>Изучить способность за очко уровня</span><kbd>1–6</kbd><span>Использовать предмет</span><kbd>B / F8</kbd><span>Лавка / улучшения за души</span><kbd>Пробел</kbd><span>Подтвердить готовность к волне</span><kbd>S</kbd><span>Остановиться</span><kbd>Колесо</kbd><span>Изменить масштаб</span><kbd>Enter / Esc</kbd><span>Чат / меню</span></div>`,
   );
 }
 $("#help").onclick = help;
@@ -307,7 +324,8 @@ function connect(url, resume = false) {
       }
     }
     if (m.t === "start") {
-      selectedActor = 0;
+      selectUnits([]);
+      if (!state) groups.clear();
       roster = m.roster;
       index = roster.indexOf(slot);
       stage("game");
@@ -325,7 +343,7 @@ function connect(url, resume = false) {
         selectedActor &&
         !state.units.some((u) => u.id === selectedActor && !u.dead)
       )
-        selectedActor = 0;
+        selectUnits(ownUnits().filter((u) => selection.has(u.id)));
       scene.followId = selectedActor;
       stage("game");
       scene.update(state, index);
@@ -1205,34 +1223,87 @@ $("#wave").onclick = () => {
 window.addEventListener("pointermove", pointer);
 const canvas = scene.canvas;
 canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+const selectionBox = $("#selectionBox");
+let drag;
+const bounds = (start, end) => ({
+  left: Math.min(start.x, end.x),
+  right: Math.max(start.x, end.x),
+  top: Math.min(start.y, end.y),
+  bottom: Math.max(start.y, end.y),
+});
+function cancelDrag() {
+  drag = null;
+  show(selectionBox, false);
+}
 canvas.addEventListener("pointerdown", (ev) => {
-  if (!state || modal || !current()) return;
+  if (!state || modal || !current() || state.phase === "draft") return;
   pointer(ev);
+  if (ev.button === 0 && !aim) {
+    drag = { ...lastMouse, pointer: ev.pointerId };
+    canvas.setPointerCapture(ev.pointerId);
+    return;
+  }
   const a = scene.aim(ev.clientX, ev.clientY);
   if (aim && ev.button === 0) {
-    if (aim.startsWith("item:"))
-      act("use", { slot: Number(aim.slice(5)), ...a });
+    if (aim.startsWith("order:")) issue(aim.slice(6), a, ev.shiftKey);
+    else if (aim.startsWith("item:")) act("use", { slot: Number(aim.slice(5)), ...a });
     else act("cast", { id: aim, ...a });
     aim = "";
     tone(325);
-    return;
-  }
-  if (ev.button === 0) {
-    const ally = state.units.find(
-      (u) => u.id === a.target && u.p === index && !u.dead,
-    );
-    if (ally) {
-      selectedActor = ally.control ? ally.id : 0;
-      scene.followId = selectedActor;
-      drawHud();
-      return;
-    }
-  }
-  if (ev.button === 2 || (ev.button === 0 && a.target)) {
+  } else if (ev.button === 2) {
     aim = "";
-    act("move", a);
+    issue("move", a, ev.shiftKey);
     scene.effect("click", a.x, a.y);
   }
+});
+canvas.addEventListener("pointermove", (ev) => {
+  if (drag?.pointer !== ev.pointerId) return;
+  pointer(ev);
+  const rect = bounds(drag, lastMouse);
+  show(selectionBox, Math.hypot(lastMouse.x - drag.x, lastMouse.y - drag.y) >= 6);
+  Object.assign(selectionBox.style, {
+    left: rect.left + "px",
+    top: rect.top + "px",
+    width: rect.right - rect.left + "px",
+    height: rect.bottom - rect.top + "px",
+  });
+});
+canvas.addEventListener("pointerup", (ev) => {
+  if (drag?.pointer !== ev.pointerId || ev.button !== 0) return;
+  const start = drag;
+  cancelDrag();
+  if (!state || modal || !current()) return;
+  pointer(ev);
+  const own = ownUnits();
+  if (Math.hypot(lastMouse.x - start.x, lastMouse.y - start.y) >= 6) {
+    const { left, right, top, bottom } = bounds(start, lastMouse);
+    selectUnits(own.filter((u) => {
+      const point = scene.projectUnit(u);
+      return point && point.x >= left && point.x <= right && point.y >= top && point.y <= bottom;
+    }));
+    drawHud();
+    return;
+  }
+  const a = scene.aim(ev.clientX, ev.clientY);
+  const ally = own.find((u) => u.id === a.target);
+  if (ally) {
+    selectUnits([ally]);
+    drawHud();
+  } else if (a.target) {
+    issue("move", a, ev.shiftKey);
+    scene.effect("click", a.x, a.y);
+  }
+});
+canvas.addEventListener("pointercancel", cancelDrag);
+canvas.addEventListener("lostpointercapture", cancelDrag);
+canvas.addEventListener("dblclick", (ev) => {
+  if (!state || modal || aim) return;
+  const own = ownUnits();
+  const target = scene.aim(ev.clientX, ev.clientY).target;
+  const ally = own.find((u) => u.id === target);
+  if (!ally) return;
+  selectUnits(own.filter((u) => u.t === ally.t));
+  drawHud();
 });
 canvas.addEventListener(
   "wheel",
@@ -1270,8 +1341,7 @@ window.addEventListener("keydown", (ev) => {
   }
   if (ev.code === "F1" && state) {
     ev.preventDefault();
-    selectedActor = 0;
-    scene.followId = 0;
+    selectUnits(ownUnits().filter((u) => u.id === current()?.uid));
     return;
   }
   if (ev.code === "Escape") {
@@ -1301,6 +1371,19 @@ window.addEventListener("keydown", (ev) => {
     return;
   }
   if (ev.repeat) return;
+  if (/^Digit[1-9]$/.test(ev.code) && (ev.ctrlKey || ev.altKey)) {
+    ev.preventDefault();
+    const key = ev.code.slice(5);
+    if (ev.ctrlKey) {
+      const ids = selection.size ? [...selection] : [current().uid];
+      groups.set(key, ids);
+    } else if (groups.has(key)) {
+      const ids = groups.get(key);
+      selectUnits(ownUnits().filter((u) => ids.includes(u.id)));
+      drawHud();
+    }
+    return;
+  }
   const k = ev.code.replace("Key", "");
   if (k === "B") shop();
   else if (k === "K") learn();
@@ -1314,7 +1397,11 @@ window.addEventListener("keydown", (ev) => {
   } else if (k === "Space") {
     ev.preventDefault();
     if (state.phase === "prep") act("skip");
-  } else if (k === "S") act("stop");
+  } else if (k === "A" || k === "P") {
+    aim = k === "A" ? "order:attackMove" : "order:patrol";
+    toast(k === "A" ? "Укажите точку атаки с движением" : "Укажите точку патруля");
+  } else if (k === "H") issue("hold", {}, ev.shiftKey);
+  else if (k === "S") issue("stop");
   else if (/^Digit[1-6]$/.test(k)) use(Number(k.slice(-1)) - 1);
   else {
     const a = controlled().skills.find((s) => s.key === k && !s.passive);
