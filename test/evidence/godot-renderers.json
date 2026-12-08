@@ -1,0 +1,84 @@
+{
+  "seed": 11,
+  "wave": 1,
+  "heroes": 6,
+  "hardware": "Apple M1 Pro",
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "reports": [
+    {
+      "device": "Apple M1 Pro (Apple7)",
+      "frames": 1641,
+      "longestFramesMs": [
+        11.096,
+        11.123,
+        11.189,
+        11.589,
+        11.872,
+        11.923,
+        12.139,
+        12.271,
+        12.359,
+        16.973
+      ],
+      "maxFrameMs": 16.973,
+      "meanFps": 164.168573213031,
+      "onePercentLowFps": 85.8026841098476,
+      "renderer": "forward_plus",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "warmupMs": 759
+    },
+    {
+      "device": "Apple M1 Pro (Apple7)",
+      "frames": 1792,
+      "longestFramesMs": [
+        11.008,
+        11.036,
+        11.042,
+        11.166,
+        11.458,
+        12.344,
+        12.397,
+        12.477,
+        13.613,
+        17.655
+      ],
+      "maxFrameMs": 17.655,
+      "meanFps": 179.238625923886,
+      "onePercentLowFps": 85.9861657813276,
+      "renderer": "mobile",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "warmupMs": 717
+    },
+    {
+      "device": "Apple M1 Pro",
+      "frames": 216,
+      "longestFramesMs": [
+        207.97,
+        220.383,
+        230.372,
+        239.092,
+        251.786,
+        264.69,
+        265.061,
+        267.612,
+        274.92,
+        293.289
+      ],
+      "maxFrameMs": 293.289,
+      "meanFps": 21.840445836301,
+      "onePercentLowFps": 3.58928526562506,
+      "renderer": "gl_compatibility",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "warmupMs": 2012
+    }
+  ]
+}
