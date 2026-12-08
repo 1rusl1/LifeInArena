@@ -3,6 +3,7 @@ const { Runtime } = require("../engine/runtime.cjs");
 const { data, four, raw, list, field, tooltip } = require("../engine/data.cjs");
 const { isPassive } = require("../engine/combat.cjs");
 const { ru, desc, icon } = require("./catalog.cjs");
+const mainRoster = require("../content/roster.json");
 const { rules, validOptions } = require("./rules.cjs");
 const DT = 1 / 30;
 const n = (v) => Math.round(Number(v) || 0);
@@ -46,6 +47,7 @@ class Match {
   constructor(roster, settings = {}, seed) {
     this.roster = roster.map((p) => ({ ...p }));
     this.settings = settings;
+    this.heroPool = settings.showAllHeroes === false ? mainRoster : data.heroes;
     this.ready = new Set();
     this.e = new Runtime(this.roster, seed);
     const e = this.e;
@@ -59,7 +61,21 @@ class Match {
       if (options[rule.id]) e.g[rule.variable] = options[rule.id];
     if (rules.slice(0, 8).some((rule) => options[rule.id])) e.invoke(e.f.wZ);
     e.g.qc = settings.mode || 1;
+    // Keep the map's original indices. Its selector v2 rejects entries in Ln.
+    const randomPool =
+      e.g.qc !== 3 && [2, 4].includes(e.g.sc) && this.roster.some((p) => p.bot)
+        ? mainRoster
+        : this.heroPool;
+    if (randomPool !== data.heroes)
+      data.heroes.forEach((id, i) => {
+        if (!randomPool.includes(id)) e.g.Ln[i + 1] = true;
+      });
     e.withContext({ GetTriggerPlayer: e.g.KB }, () => e.invoke(e.f.M4));
+    if (e.g.qc !== 3 && e.g.sc === 4 && randomPool !== data.heroes) {
+      // C2 has scheduled the common pick and cleared AB. A2 reuses it if IB is set.
+      e.g.AB = data.heroes.indexOf(randomPool[e.int(0, randomPool.length - 1)]) + 1;
+      e.g.IB = true;
+    }
     for (let i = 0; i < 90; i++) e.tick(DT);
     this.drafting = settings.mode === 3;
     if (!this.drafting && [2, 4].includes(e.g.sc)) {
@@ -73,6 +89,10 @@ class Match {
         throw Error("Карта не закончила случайный выбор героев");
     } else if (!this.drafting)
       for (const [i, p] of this.roster.entries()) {
+        if (!this.heroPool.includes(p.hero) || (p.bot && !mainRoster.includes(p.hero))) {
+          e.dispose();
+          throw Error("Герой недоступен: " + p.hero);
+        }
         this.pick(i, p.hero);
         if (!this.hero(i)?.hero) throw Error("Карта не выдала героя " + p.hero);
       }
@@ -105,7 +125,7 @@ class Match {
     const e = this.e,
       position = data.heroes.indexOf(id);
     if (!this.mayDraft(i)) return "Дождитесь своего хода";
-    if (position < 0 || !e.invoke(e.f.v2, position + 1))
+    if (!this.heroPool.includes(id) || !e.invoke(e.f.v2, position + 1))
       return "Герой недоступен";
     this.pick(i, id);
   }
@@ -471,7 +491,19 @@ class Match {
     if (this.drafting) {
       if (this.frame % 15 === 0)
         this.roster.forEach((p, i) => {
-          if (p.bot && this.mayDraft(i)) e.invoke(e.f.O2, e.players[i]);
+          if (!p.bot || !this.mayDraft(i)) return;
+          const temporarilyBanned = [];
+          data.heroes.forEach((id, j) => {
+            if (!mainRoster.includes(id) && !e.g.Ln[j + 1]) {
+              e.g.Ln[j + 1] = true;
+              temporarilyBanned.push(j + 1);
+            }
+          });
+          try {
+            e.invoke(e.f.O2, e.players[i]);
+          } finally {
+            for (const j of temporarilyBanned) e.g.Ln[j] = false;
+          }
         });
       this.drafting = !this.roster.every(
         (p, i) => this.hero(i) && !this.hero(i).hidden,
@@ -520,8 +552,10 @@ class Match {
         draft: {
           ban: !!e.g.hn,
           round: e.g.Jn,
-          available: data.heroes.filter((id, j) => e.invoke(e.f.v2, j + 1)),
-          banned: data.heroes.filter((id, j) => e.g.Ln[j + 1]),
+          available: this.heroPool.filter((id) =>
+            e.invoke(e.f.v2, data.heroes.indexOf(id) + 1),
+          ),
+          banned: this.heroPool.filter((id) => e.g.Ln[data.heroes.indexOf(id) + 1]),
         },
         logs: e.logs.slice(-5),
       };

@@ -291,7 +291,9 @@ function connect(url, resume = false) {
       toast(m.message);
     }
     if (m.t === "lobby") {
+      const poolChanged = room?.settings.showAllHeroes !== m.settings.showAllHeroes;
       room = m;
+      if (poolChanged && modal === "heroes") close();
       if (!m.started) {
         if (state) {
           state = null;
@@ -514,7 +516,9 @@ $("#ruleSettings").onclick = () => {
         )
         .join("") +
       "</div>" +
-      (owner ? button("saveRules", "Применить") : ""),
+      (owner
+        ? `<label class="field"><span><input type="checkbox" id="showAllHeroes" ${room.settings.showAllHeroes ? "checked" : ""}> Все герои (${catalog.heroes.length})</span></label>${button("saveRules", "Применить")}`
+        : ""),
     true,
   );
   if (owner)
@@ -527,7 +531,7 @@ $("#ruleSettings").onclick = () => {
             v = Number(el.value);
           if (v !== r.presets[preset]) options[r.id] = v;
         });
-      send({ t: "settings", options });
+      send({ t: "settings", options, showAllHeroes: $("#showAllHeroes").checked });
       close();
     };
 };
@@ -545,15 +549,16 @@ $("#heroes").onclick = () => {
   heroChoice = ownSlot().hero;
   heroFilter = "";
   search = "";
+  const pool = room.heroPool || catalog.heroes.map((h) => h.id);
   dialog(
     "heroes",
     "Выбор гладиатора",
-    "96 ГЕРОЕВ",
+    pool.length + " ГЕРОЕВ",
     `<div class="picklayout"><div><input class="search" id="heroquery" placeholder="Найти героя или имя" autocomplete="off"><div id="herofilters" class="filters"></div><div id="herogrid" class="herogrid"></div></div><div id="herodetail" class="hero-detail"></div></div>`,
     true,
   );
   const draw = () => {
-    const list = catalog.heroes.filter(
+    const list = pool.map((id) => heroMap.get(id)).filter(
       (h) =>
         (!heroFilter || h.attr === heroFilter) &&
         (h.name + " " + h.person).toLowerCase().includes(search.toLowerCase()),

@@ -4,10 +4,18 @@ const { Match } = require("../src/game/match.cjs");
 const { pub } = require("../src/game/catalog.cjs");
 const createPartyController = require("../test/pilots/survival.cjs");
 
-const heroes = ["H01Z", "O003", "O000", "H00Z", "H00F", "H02Y"];
+const useMainRoster = process.argv.includes("--roster");
+const difficulty = process.argv.includes("--standard") ? 2 : 1;
+const heroes = useMainRoster
+  ? ["E00C", "H002", "H001", "N0A0", "O001", "N00H"]
+  : ["H01Z", "O003", "O000", "H00Z", "H00F", "H02Y"];
 const seed = 11;
 const roster = heroes.map((hero, seat) => ({ name: "P" + (seat + 1), hero }));
-const match = new Match(roster, { difficulty: 1, mode: 1 }, seed);
+const match = new Match(
+  roster,
+  { difficulty, mode: 1, showAllHeroes: !useMainRoster },
+  seed,
+);
 const commands = new Set([
   "dialog",
   "learn",
@@ -61,30 +69,29 @@ try {
     match.tick();
   }
   const end = match.snapshot();
-  assert.deepEqual(
-    [...waveStarts.keys()],
-    Array.from({ length: 30 }, (_, i) => i + 1),
-  );
-  assert.deepEqual([...portals].sort(), [1, 2, 3]);
-  assert(facedOrn);
-  assert.equal(
-    match.result,
-    "victory",
-    `Last wave ${end.wave}, phase ${end.phase}`,
-  );
-  assert.deepEqual(
-    roster.map((_, seat) => match.e.results[seat]),
-    [0, 0, 0, 0, 0, 0],
-  );
+  if (!useMainRoster || match.result === "victory") {
+    assert.deepEqual([...waveStarts.keys()], Array.from({ length: 30 }, (_, i) => i + 1));
+    assert.deepEqual([...portals].sort(), [1, 2, 3]);
+    assert(facedOrn);
+    assert.equal(match.result, "victory", `Last wave ${end.wave}, phase ${end.phase}`);
+    assert.deepEqual(roster.map((_, seat) => match.e.results[seat]), [0, 0, 0, 0, 0, 0]);
+  }
   assert(inputs.every((n) => n > 0));
   console.log(
     JSON.stringify(
       {
         map: "3.9c",
         mode: "Выживание",
-        difficulty: "Легко",
+        difficulty: difficulty === 2 ? "Стандарт" : "Легко",
         seed,
-        result: match.result,
+        result: match.result || "time-limit",
+        ...(useMainRoster && {
+          lastWave: end.wave,
+          lastPhase: end.phase,
+          altars: end.altars,
+          remainingEnemies: end.remaining,
+          alive: end.players.filter((p) => !p.dead).length,
+        }),
         scenarioTestMode: match.e.g.bi,
         seconds: end.time,
         waves: waveStarts.size,
@@ -93,7 +100,7 @@ try {
           seat: seat + 1,
           hero,
           name: pub.heroes.find((h) => h.id === hero).name,
-          result: "victory",
+          result: match.e.results[seat] === 0 ? "victory" : match.result || "time-limit",
           commands: inputs[seat],
         })),
         battleStartSeconds: Object.fromEntries(waveStarts),
