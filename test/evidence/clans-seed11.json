@@ -1,0 +1,195 @@
+{
+  "seed": 11,
+  "difficulty": 1,
+  "matches": [
+    {
+      "mode": 2,
+      "seats": 6,
+      "draft": [],
+      "heroes": [
+        "H01Z",
+        "H00Z",
+        "O000",
+        "H001",
+        "N0A0",
+        "E00C"
+      ],
+      "battleWaves": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "finalWave": 10,
+      "seconds": 2725,
+      "mapResult": "victory",
+      "clans": [
+        235,
+        0
+      ],
+      "winningClan": 1
+    },
+    {
+      "mode": 3,
+      "seats": 4,
+      "draft": [
+        {
+          "seat": 0,
+          "hero": "U00B",
+          "ban": true
+        },
+        {
+          "seat": 2,
+          "hero": "O001",
+          "ban": true
+        },
+        {
+          "seat": 0,
+          "hero": "E00D",
+          "ban": true
+        },
+        {
+          "seat": 2,
+          "hero": "N02G",
+          "ban": true
+        },
+        {
+          "seat": 0,
+          "hero": "H01Z",
+          "ban": false
+        },
+        {
+          "seat": 2,
+          "hero": "H00Z",
+          "ban": false
+        },
+        {
+          "seat": 3,
+          "hero": "O000",
+          "ban": false
+        },
+        {
+          "seat": 1,
+          "hero": "H001",
+          "ban": false
+        }
+      ],
+      "heroes": [
+        "H01Z",
+        "H001",
+        "H00Z",
+        "O000"
+      ],
+      "battleWaves": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "finalWave": 10,
+      "seconds": 2958,
+      "mapResult": "victory",
+      "clans": [
+        138,
+        82
+      ],
+      "winningClan": 1
+    },
+    {
+      "mode": 3,
+      "seats": 6,
+      "draft": [
+        {
+          "seat": 0,
+          "hero": "U00B",
+          "ban": true
+        },
+        {
+          "seat": 3,
+          "hero": "O001",
+          "ban": true
+        },
+        {
+          "seat": 0,
+          "hero": "E00D",
+          "ban": true
+        },
+        {
+          "seat": 3,
+          "hero": "N02G",
+          "ban": true
+        },
+        {
+          "seat": 0,
+          "hero": "H01Z",
+          "ban": false
+        },
+        {
+          "seat": 3,
+          "hero": "H00Z",
+          "ban": false
+        },
+        {
+          "seat": 4,
+          "hero": "O000",
+          "ban": false
+        },
+        {
+          "seat": 1,
+          "hero": "H001",
+          "ban": false
+        },
+        {
+          "seat": 2,
+          "hero": "N0A0",
+          "ban": false
+        },
+        {
+          "seat": 5,
+          "hero": "E00C",
+          "ban": false
+        }
+      ],
+      "heroes": [
+        "H01Z",
+        "H001",
+        "N0A0",
+        "H00Z",
+        "O000",
+        "E00C"
+      ],
+      "battleWaves": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "finalWave": 10,
+      "seconds": 2845,
+      "mapResult": "victory",
+      "clans": [
+        115,
+        120
+      ],
+      "winningClan": 2
+    }
+  ]
+}

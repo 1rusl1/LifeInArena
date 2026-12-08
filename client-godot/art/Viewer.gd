@@ -8,7 +8,7 @@ var ids:=PackedStringArray()
 var moves:=["idle","walk","attack","cast","death"]
 var effects:=PackedStringArray()
 var actor: Node3D
-var catalog_request:=HTTPRequest.new()
+var connection:=preload("res://Connection.gd").new()
 
 func _ready() -> void:
 	add_child(world)
@@ -41,24 +41,24 @@ func _ready() -> void:
 	play.pressed.connect(func(): world.effects.emit_skill(effects[fx_select.selected],Vector3.UP))
 	id_select.item_selected.connect(show_model)
 	motion_select.item_selected.connect(show_action)
-	add_child(catalog_request)
-	catalog_request.request_completed.connect(func(result,code,_headers,data):
-		if result==HTTPRequest.RESULT_SUCCESS and code==200:
-			var catalog=JSON.parse_string(data.get_string_from_utf8())
-			if catalog is Dictionary:
-				world.catalog=catalog
-				populate())
+	connection.session_store=""
+	add_child(connection)
+	connection.catalog_received.connect(func(catalog):
+		world.catalog=catalog
+		world.mod_models.endpoint=connection.endpoint
+		populate())
+	populate()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--server="):
-			world.mod_models.endpoint=arg.trim_prefix("--server=")
-			catalog_request.request(world.mod_models.endpoint+"/api/catalog")
-	populate()
+			connection.join_server(arg.trim_prefix("--server=").replace("http://","ws://").replace("https://","wss://"))
+			return
+	connection.create_lobby(0)
 
 func populate() -> void:
 	ids.clear()
 	id_select.clear()
-	for group in ["heroes","bosses","creeps"]:
-		for id in world.catalog.models[group]:
+	for group in ["heroes","bosses","creeps","items"]:
+		for id in world.catalog.models.get(group,{}):
 			if id in ids: continue
 			ids.append(id)
 			id_select.add_item(id+" · "+group)
@@ -67,7 +67,7 @@ func populate() -> void:
 func show_model(index: int) -> void:
 	if actor: actor.queue_free()
 	var id:=ids[index]
-	actor=world._actor({"id":1,"t":id,"p":0 if world.catalog.models.heroes.has(id) else 11,"size":1},"units")
+	actor=world._actor({"id":1,"t":id,"p":0 if world.catalog.models.heroes.has(id) else 11,"size":1},"loot" if world.catalog.models.get("items",{}).has(id) else "units")
 	world.add_child(actor)
 	show_action(motion_select.selected)
 

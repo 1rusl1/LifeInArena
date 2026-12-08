@@ -349,10 +349,10 @@ class Runtime {
     });
     if (this.logs.length > 45) this.logs.shift();
   }
-  fx(kind, x, y, target = 0, color = "", source = 0, skill) {
+  fx(kind, x, y, target = 0, color = "", source = 0, skill, heading) {
     if (Number.isFinite(x + y) && this.events.length < 450) {
       const tint = this.heroSkins[this.units.get(source)?.type]?.vfxTint;
-      this.events.push({ kind, x, y, target, color, ...(skill && { skill }), ...(tint ? { tint } : {}), id: ++this.revision });
+      this.events.push({ kind, x, y, target, color, ...(skill && { skill }), ...(Number.isFinite(heading) && {heading}), ...(tint ? { tint } : {}), id: ++this.revision });
     }
   }
   dispose() {
