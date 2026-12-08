@@ -7,6 +7,11 @@ const engine = process.env.GODOT_BIN || "godot";
 const project = path.join(root,"client-godot");
 require("./prepare.cjs");
 execFileSync(engine,["--headless","--editor","--path",project,"--import"],{stdio:"ignore"});
+const tournament = execFileSync(engine, ["--headless", "--path", project, "--script", "res://tests/Tournament.gd"], {
+  env: {...process.env, ARENA_NODE:process.execPath}, encoding:"utf8", timeout:135000
+});
+if (!tournament.includes("TOURNAMENT [")) throw Error("Нет результата турнирной проверки");
+console.log(tournament.trim());
 const children = new Set();
 const result = [];
 let done = false;

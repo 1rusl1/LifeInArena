@@ -4,7 +4,7 @@
     "client": "Mach-O 64-bit executable arm64",
     "node": "v24.23.0",
     "signature": "codesign --verify --deep --strict",
-    "sha256Pck": "00dd4c2f4dcc8a94b0e2c7ac25b0484e975b27ef26cbc5b2fef2b5c92e566e08",
+    "sha256Pck": "8a235638a3832d16bbe3fc1e90f4dd1ea0130597ab3ca11b7063f763c4786c67",
     "hostAndGuest": true
   },
   "Windows": {
@@ -12,8 +12,8 @@
     "node": "PE32+ executable (console) x86-64, for MS Windows",
     "environment": "wine-11.23",
     "hostAndGuest": true,
-    "sha256Zip": "e7bfdc705e18ff4602d4b25f4a8850aca2da0f49bd856432486944ced792eecb",
-    "sha256Exe": "a49e5c50ef9ae1b7e8e0098e31ec050ceb56096d2136bdbe97a30d017750392e"
+    "sha256Zip": "a06cec1647607670bdc65be169399cd97c37c2f615e9ab1160188ba580e72cb3",
+    "sha256Exe": "2b89605bc2be07e428c6db7a7407b3b7af19330599dbbbb7e672519f76488b42"
   },
   "distribution": "Проверены целостность ZIP, присутствие встроенного Node и отсутствие отдельных файлов Electron и исходных FBX."
 }

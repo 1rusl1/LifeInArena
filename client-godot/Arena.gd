@@ -1,6 +1,7 @@
 extends Node
 
 const Connection := preload("res://Connection.gd")
+const LobbyRules := preload("res://LobbyRules.gd")
 const World := preload("res://World.gd")
 var media := preload("res://art/HeroMedia.gd").new()
 var hero_by_id := {}
@@ -39,6 +40,8 @@ var chat: LineEdit
 var address: LineEdit
 var nickname: LineEdit
 var picker
+var rules_panel
+var draft_view := {}
 var overlay := preload("res://Overlay.gd").new()
 var active_dialog := ""
 var last_dialog_id := -1
@@ -202,7 +205,11 @@ func _catalog(value: Dictionary) -> void:
 		if hero.has("role") and hero.id in ["E00C","H00M"]: world.skins[hero.id]=true
 	world.mod_models.endpoint=net.endpoint
 	if mode == "lobby":
+		if active_dialog == "Правила": open_panel("Правила")
 		show_lobby()
+	elif mode == "draft":
+		draft_view.clear()
+		show_draft()
 
 func _packet(data: Dictionary) -> void:
 	match data.t:
@@ -245,7 +252,13 @@ func speak(action: String, variations := 1, hero := "") -> void:
 	if directory is String: media.speak(directory,action,variations)
 
 func show_lobby() -> void:
-	if active_dialog=="Герои" and is_instance_valid(picker): picker.refresh()
+	var settings: Dictionary = lobby.settings
+	var manual_pick: bool = settings.mode != 3 and int(settings.get("options", {}).get("pick", 1)) not in [2, 4]
+	if active_dialog == "Герои" and is_instance_valid(picker):
+		if manual_pick: picker.refresh()
+		else: _close_dialog()
+	if active_dialog == "Правила" and (rules_panel.settings != settings or rules_panel.editable != (net.slot == lobby.owner)):
+		open_panel("Правила")
 	mode = "lobby"
 	status.position=Vector2(15,12)
 	hud.hide()
@@ -272,35 +285,84 @@ func show_lobby() -> void:
 		var line := HBoxContainer.new()
 		team.add_child(line)
 		if seat is Dictionary:
-			label(line,"%d   %s   ·   %s   %s" % [i+1,seat.name,hero_name(seat.hero),"✓" if seat.ready else "…"],15)
+			var details: String = hero_name(seat.hero) + "   " if manual_pick else ""
+			var presence := "Нет связи" if not seat.online else ("ИИ" if seat.bot else ("Готов" if seat.ready else "Не готов"))
+			label(line,"%d   %s   ·   %s%s" % [i+1,seat.name,details,presence],15)
 			if seat.bot and net.slot == lobby.owner: button(line,"Убрать",func(): net.send({"t":"removeBot","slot":seat.id}))
 		else: label(line,"%d   Свободно" % (i+1),15)
-	if net.slot == lobby.owner: button(team,"+ Добавить союзника ИИ",func(): net.send({"t":"bot"}))
+	if net.slot == lobby.owner and null in lobby.slots: button(team,"+ Добавить союзника ИИ",func(): net.send({"t":"bot"}))
 	for ip in lobby.addresses:
 		button(team,ip+"    ·    Копировать",func(): DisplayServer.clipboard_set(ip))
 	var own = lobby.slots[net.slot]
 	label(options,"Ваш гладиатор",26)
-	label(options,hero_name(own.hero),21)
-	if not own.ready: button(options,"Выбрать героя   →",func(): open_panel("Герои"))
-	if net.slot == lobby.owner:
-		button(options,"Правила карты",func(): open_panel("Правила"))
+	if manual_pick: label(options,hero_name(own.hero),21)
+	else: label(options,"Выбор в турнире" if settings.mode == 3 else "Случайный выбор при старте",18)
+	if manual_pick and not own.ready: button(options,"Выбрать героя   →",func(): open_panel("Герои"))
+	label(options,"%s · %s" % [LobbyRules.MODES[int(settings.mode)-1], LobbyRules.DIFFICULTIES[int(settings.difficulty)-1]],15)
+	button(options,"Правила карты",func(): open_panel("Правила"))
 	button(options,"Отменить готовность" if own.ready else "Готов",func(): net.send({"t":"ready","ready":not own.ready}))
-	if net.slot == lobby.owner: button(options,"Начать игру   →",func(): net.send({"t":"start"}))
+	if net.slot == lobby.owner:
+		var seats: Array = lobby.slots.filter(func(s): return s is Dictionary)
+		var start := button(options,"Начать игру   →",func(): net.send({"t":"start"}))
+		if settings.mode == 2 and seats.size() < 2:
+			start.tooltip_text = "Для битвы кланов нужны хотя бы два участника"
+		elif settings.mode == 3 and seats.size() not in [4,6]:
+			start.tooltip_text = "Для турнира нужны четыре или шесть участников"
+		elif not seats.all(func(s): return s.online and s.ready):
+			start.tooltip_text = "Все участники должны подключиться и подтвердить готовность"
+		start.disabled = not start.tooltip_text.is_empty()
 	button(body,"Выйти из лобби",func(): net.leave(); menu())
 
 func show_draft() -> void:
+	var view := {"draft":state.draft, "players":state.players, "seat":me}
+	if mode == "draft" and draft_view == view: return
+	draft_view = view
 	mode = "draft"
+	_close_dialog()
 	panel.show()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.custom_minimum_size = Vector2(minf(760, screen.size.x*0.88),0)
 	clear(body)
-	label(body,"Турнир · запрет" if state.draft.ban else "Турнир · выбор")
-	if me >= 0 and state.players[me].turn:
-		var grid := GridContainer.new()
-		grid.columns = 3
-		body.add_child(grid)
-		for id in state.draft.available:
-			button(grid,hero_name(id),func(): order("draft",{"id":id}))
-	else:
-		label(body,"Ход другого игрока")
+	label(body,"Турнир кланов · " + ("Запрет героев" if state.draft.ban else "Выбор героев"),24)
+	var teams := HBoxContainer.new()
+	body.add_child(teams)
+	var active := PackedStringArray()
+	for side in 2:
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		teams.add_child(column)
+		label(column,["Клан Света","Клан Тьмы"][side],18)
+		var half := floori(state.players.size()/2.0)
+		for player in state.players.slice(side*half,(side+1)*half):
+			label(column,player.name + (" · " + hero_name(player.hero) if player.get("hero") else ""),14)
+			if player.turn: active.append(player.name)
+	var bans := PackedStringArray()
+	for id in state.draft.banned: bans.append(hero_name(id))
+	if not bans.is_empty():
+		label(body,"Запрещены · " + ", ".join(bans),14).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not person().get("turn",false):
+		label(body,"Ход · " + ", ".join(active) if not active.is_empty() else "Ожидание следующего хода")
+		return
+	label(body,"Ваш ход")
+	var query := entry(body,"Найти героя")
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = minf(240,screen.size.y*0.30)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(grid)
+	for id in state.draft.available:
+		var pick := button(grid,hero_name(id),func(): order("draft",{"id":id}))
+		pick.clip_text = true
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	query.text_changed.connect(func(value):
+		for pick in grid.get_children():
+			pick.visible = pick.text.containsn(value.strip_edges())
+		scroll.scroll_vertical = 0)
 
 func show_notice(message: String) -> void:
 	if dialog.visible and is_instance_valid(dialog_notice):
@@ -392,20 +454,9 @@ func open_panel(title: String) -> void:
 				var details:=label(dialog_body,descriptions[int(state.wave)-1])
 				details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		"Правила":
-			for i in 4:
-				button(dialog_body,["Легко","Стандарт","Экстрим","Кошмар"][i],func(): net.send({"t":"settings","difficulty":i+1}))
-			for i in 3:
-				button(dialog_body,["Выживание","Битва кланов","Турнир"][i],func(): net.send({"t":"settings","mode":i+1}))
-			button(dialog_body,"Все герои (96) · переключить",func(): net.send({"t":"settings","showAllHeroes":not lobby.settings.showAllHeroes}))
-			for rule in catalog.get("rules",[]):
-				var line := HBoxContainer.new()
-				dialog_body.add_child(line)
-				label(line,rule.label)
-				for i in rule.choices.size():
-					button(line,rule.choices[i],func():
-						var options: Dictionary = lobby.settings.get("options",{}).duplicate()
-						options[rule.id]=i+1
-						net.send({"t":"settings","options":options}))
+			rules_panel = LobbyRules.new()
+			dialog_body.add_child(rules_panel)
+			rules_panel.setup(self)
 		"Чат":
 			chat = entry(dialog_body,"Сообщение или команда карты")
 			chat.text_submitted.connect(func(value): order("chat",{"text":value}); _close_dialog())
