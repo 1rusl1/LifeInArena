@@ -749,33 +749,6 @@ input.search,
 .wallet span {
   font-weight: 600;
 }
-.hpmark {
-  position: absolute;
-  transform: translate(-50%, -100%);
-  text-align: center;
-  white-space: nowrap;
-  line-height: 14px;
-  font-size: 10px;
-  font-weight: 600;
-  color: #fff;
-  text-shadow: 0 1px 3px #000;
-}
-.hpmark b {
-  display: block;
-  height: 4px;
-  width: 28px;
-  background: linear-gradient(90deg, var(--bar) var(--hp), #251f1ddd var(--hp));
-  border: 1px solid #1b251dcc;
-}
-.phoneMark { color: #ceee9b; font-size: 15px; }
-.hpmark.hero b {
-  width: 48px;
-  height: 5px;
-  margin: auto;
-}
-.hpmark.hero {
-  padding: 0 3px;
-}
 .hudname {
   gap: 8px;
   margin-bottom: 7px;

@@ -192,7 +192,7 @@ module.exports = function createPartyController(command) {
     if (state.wave === 30 && orn && orn.h / orn.m < 0.5) finalSupplies = true;
     const active = state.units.filter((u) => u.p === 11 && !u.dead && !u.form);
     claimed.clear();
-    for (let seat = 0; seat < 6; seat++) {
+    for (let seat = 0; seat < state.players.length; seat++) {
       const player = state.players[seat],
         hero = state.units.find((u) => u.id === player.uid);
       if (!hero || player.dead) continue;

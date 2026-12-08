@@ -5,13 +5,15 @@ const { WebSocket } = require("ws");
 const { service } = require("../src/server.cjs");
 async function client(url, name, token, hostTicket, options) {
   const ws = new WebSocket(url, options);
+  const { applyStateDelta } = await import("../src/client/state-delta.mjs");
+  let state, revision;
   const history = [];
   const wait = (pred, limit = 9000) =>
     new Promise((resolve, reject) => {
       const prev = history.findLast(pred);
       if (prev) return resolve(prev);
-      const listener = (buf) => {
-        const m = JSON.parse(buf);
+      const listener = () => {
+        const m = history.at(-1);
         if (pred(m)) {
           clearTimeout(timer);
           ws.off("message", listener);
@@ -25,7 +27,16 @@ async function client(url, name, token, hostTicket, options) {
       ws.on("message", listener);
     });
   ws.on("message", (buf) => {
-    history.push(JSON.parse(buf));
+    const packet = JSON.parse(buf);
+    if (packet.t === "stateDelta") {
+      assert.equal(packet.base, revision);
+      state = applyStateDelta(state, packet);
+      revision = packet.revision;
+      history.push({t: "state", s: state, revision, delta: true});
+    } else {
+      if (packet.t === "state") { state = packet.s; revision = packet.revision; }
+      history.push(packet);
+    }
     if (history.length > 90) history.shift();
   });
   await new Promise((ok, no) => {
@@ -33,7 +44,7 @@ async function client(url, name, token, hostTicket, options) {
     ws.once("error", no);
   });
   const send = (m) => ws.send(JSON.stringify(m));
-  send({ t: "join", v: 1, name, token, hostTicket });
+  send({ t: "join", v: 1, name, token, hostTicket, stateDeltas: options?.stateDeltas === true });
   return { ws, send, wait, history };
 }
 test("the desktop host keeps seat zero when five guests race it; all six can reconnect in the lobby and in battle", async (t) => {
@@ -169,7 +180,7 @@ test(
         "Гладиатор " + i,
         undefined,
         undefined,
-        i === 5 ? { autoPong: false } : undefined,
+        { autoPong: i !== 5, stateDeltas: true },
       );
       group.push(p);
       p.token = (await p.wait((m) => m.t === "welcome")).token;
@@ -183,7 +194,7 @@ test(
     const counts = Array(5).fill(0);
     for (const [i, p] of group.slice(0, 5).entries())
       p.ws.on("message", (raw) => {
-        if (JSON.parse(raw).t === "state") counts[i]++;
+        if (JSON.parse(raw).t === "stateDelta") counts[i]++;
       });
     let seq = 0;
     pulse = setInterval(() => {
@@ -203,7 +214,7 @@ test(
       39000,
     );
     assert(counts.every((n) => n > 80));
-    const rejoined = await client(url, "Возврат", group[5].token);
+    const rejoined = await client(url, "Возврат", group[5].token, undefined, {stateDeltas:true});
     group.push(rejoined);
     assert.equal((await rejoined.wait((m) => m.t === "welcome")).slot, 5);
     const state = (await rejoined.wait((m) => m.t === "state")).s;
@@ -212,6 +223,7 @@ test(
       start.players.map((p) => p.uid),
     );
     assert(state.time > start.time + 15);
+    await rejoined.wait(m => m.delta && m.s.time >= state.time);
   },
 );
 test("six independent clients join, ready, buy, cast, survive disconnection, and share the first wave", async (t) => {
@@ -411,4 +423,23 @@ test("a reconnecting player retains command over a previously summoned troll", a
   await returned.wait((m) => m.t === "state" && m.s.units.some((u) => u.id === troll.id && u.control));
   returned.send({ t: "input", kind: "move", actor: troll.id, x: troll.x + 185, y: troll.y });
   await returned.wait((m) => m.t === "state" && m.s.units.some((u) => u.id === troll.id && u.x > troll.x + 45));
+});
+
+test("a delta guest reconstructs the legacy snapshot and can request a full baseline", async (t) => {
+  const host = await service({port: 0, host: "127.0.0.1", seed: 11});
+  const url = `ws://127.0.0.1:${host.port}/arena`;
+  const lead = await client(url, "Full");
+  const guest = await client(url, "Delta", undefined, undefined, {stateDeltas: true});
+  t.after(async () => { lead.ws.terminate(); guest.ws.terminate(); await host.close(); });
+  for (const peer of [lead, guest]) peer.send({t:"ready", ready:true});
+  await lead.wait(m => m.t === "lobby" && m.slots[0]?.ready && m.slots[1]?.ready);
+  lead.send({t:"start"});
+  const patch = await guest.wait(m => m.delta);
+  const same = await lead.wait(m => m.t === "state" && m.revision === patch.revision);
+  assert.deepEqual(patch.s, same.s);
+  guest.send({t:"syncState"});
+  const full = await guest.wait(m => m.t === "state" && !m.delta && m.revision >= patch.revision);
+  const resumed = await guest.wait(m => m.delta && m.revision > full.revision);
+  const authoritative = await lead.wait(m => m.t === "state" && m.revision === resumed.revision);
+  assert.deepEqual(resumed.s, authoritative.s);
 });
