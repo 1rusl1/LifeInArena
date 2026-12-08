@@ -1,3 +1,4 @@
+import { applyStateDelta } from "./state-delta.mjs";
 import { createScene } from "./scene.js";
 const $ = (selector) => document.querySelector(selector);
 const esc = (v) =>
@@ -295,6 +296,7 @@ function connect(url, resume = false) {
   const old = socket;
   socket = ws;
   old?.close();
+  let revision = 0;
   let accepted = false,
     reason = "";
   const timeout = setTimeout(() => {
@@ -307,6 +309,7 @@ function connect(url, resume = false) {
     ws.send(
       JSON.stringify({
         t: "join",
+        stateDeltas: true,
         heroCatalogHash: catalog.heroCatalogHash,
         v: 1,
         name: nameOf(),
@@ -364,9 +367,14 @@ function connect(url, resume = false) {
       stage("game");
       close();
     }
-    if (m.t === "state") {
+    if (m.t === "stateDelta" && (!state || m.base !== revision)) {
+      send({ t: "syncState" });
+      return;
+    }
+    if (m.t === "state" || m.t === "stateDelta") {
       const wasAlive = current() && !current().dead;
-      state = m.s;
+      state = m.t === "state" ? m.s : applyStateDelta(state, m);
+      revision = m.revision;
       if (wasAlive && current()?.dead) playVoice(current().hero, "death");
       if (state.fx?.some((fx) => fx.color === "phone")) {
         tone(525, 0.11, 0.05, "triangle");

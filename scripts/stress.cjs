@@ -37,19 +37,17 @@ async function measure(scenario) {
       const ws = new WebSocket("ws://127.0.0.1:" + port + "/arena");
       guests.push(ws);
       await once(ws, "open");
-      ws.send(JSON.stringify({ t:"join", v:1, name:hero }));
+      ws.send(JSON.stringify({ t:"join", v:1, stateDeltas:true, name:hero }));
       await once(ws, "message");
       ws.send(JSON.stringify({ t:"hero", hero }));
       ws.send(JSON.stringify({ t:"ready", ready:true }));
       if (guests.length === 1) {
-        // Read the negotiated payload size before ws inflates this guest's frame.
-        const deflate = ws._extensions["permessage-deflate"];
-        const decompress = deflate.decompress.bind(deflate);
-        deflate.decompress = (data, fin, cb) => {
-          if (measuring) compressed.push(data.length);
-          decompress(data, fin, cb);
-        };
-        ws.on("message", data => { if (measuring) sizes.push(data.length); });
+        // ws exposes the frame length while delivering the complete production message.
+        ws.on("message", data => {
+          if (!measuring) return;
+          sizes.push(data.length);
+          compressed.push(ws._receiver._payloadLength);
+        });
       }
     }
     await page.locator("#ready").click();
