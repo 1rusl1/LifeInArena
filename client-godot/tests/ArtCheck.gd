@@ -39,11 +39,13 @@ func run() -> void:
 		if descriptor.get("external"):
 			var defaults = JSON.parse_string(FileAccess.get_file_as_string("res://content/models.json"))
 			descriptor = defaults.heroes[id]
-		var file: String = "Rogue.glb" if id == "E00C" else descriptor.file
-		var model: Node3D = load("res://content/models/" + file).instantiate()
-		var holder := Node3D.new()
+			catalog.models.heroes[id] = descriptor
+		var holder: Node3D = world._actor({"id": 1, "t": id, "p": 0, "size": 1}, "units")
 		world.add_child(holder)
-		world._attach_model(holder,model,{"t":id,"size":1},descriptor,true)
+		if world.TEAM_MODELS.has(id) and holder.get_child(0).scene_file_path != world.TEAM_MODELS[id]:
+			printerr("Не загружен командный облик ", id)
+			quit(1)
+			return
 		if not holder.has_meta("motion") or holder.get_meta("motion").clips.size()!=5:
 			printerr("Неполный набор движений ",id)
 			quit(1)
@@ -61,6 +63,15 @@ func run() -> void:
 					quit(1)
 					return
 		holder.free()
+	var tanya := {"id": 1, "t": "H00M", "x": 0, "y": 0, "p": 0}
+	for size in [1.0, 1.2, 1.4]:
+		tanya["belly"] = size
+		world.apply({"players": [], "units": [tanya]}, -1)
+		var dress := world.actors[1].get_meta("maternity", null) as MeshInstance3D
+		if not dress or dress.get_blend_shape_count() != 1 or not is_equal_approx(dress.get_blend_shape_value(0), (size - 1.0) / 0.4):
+			printerr("Не применён размер живота ", size)
+			quit(1)
+			return
 	if roster.size()!=16: quit(1);return
 	print("ROSTER 16 · 5 состояний на героя")
 	for id in world.effects.templates: world.effects.emit_skill(id,Vector3.ZERO)

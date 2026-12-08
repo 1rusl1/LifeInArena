@@ -26,9 +26,9 @@ func bake() -> void:
 			return
 	for id in roster:
 		if not selected.is_empty() and not id in selected: continue
-		jobs.append({"output": id, "file": models.heroes[id].file, "profile": profiles.default})
+		jobs.append({"output": id, "file": "res://content/models/"+str(models.heroes[id].file), "profile": profiles.default})
 		if profiles.has(id):
-			var team_file: String = "Rogue.glb" if id == "E00C" else models.heroes[id].file
+			var team_file: String = preload("res://World.gd").TEAM_MODELS[id]
 			jobs.append({"output": id + "-team", "file": team_file, "profile": profiles[id]})
 	var missing := PackedStringArray()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://content/motions"))
@@ -40,7 +40,7 @@ func bake() -> void:
 			if not uuid in missing: missing.append(uuid)
 		if not ready: continue
 		var id: String = job.output
-		var model: Node=load("res://content/models/"+str(job.file)).instantiate()
+		var model: Node=load(job.file).instantiate()
 		root.add_child(model)
 		var rig: Skeleton3D=model.find_children("*","Skeleton3D",true,false)[0]
 		var player: AnimationPlayer=model.find_children("*","AnimationPlayer",true,false)[0]
