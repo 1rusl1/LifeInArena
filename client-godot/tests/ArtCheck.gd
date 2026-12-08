@@ -1,0 +1,58 @@
+extends SceneTree
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func run() -> void:
+	var world=preload("res://World.gd").new()
+	root.add_child(world)
+	var http:=HTTPRequest.new()
+	root.add_child(http)
+	var url:=OS.get_environment("ARENA_ART_URL")
+	http.request(url+"/api/catalog")
+	var response=await http.request_completed
+	if response[1]!=200: quit(1);return
+	var catalog=JSON.parse_string(response[3].get_string_from_utf8())
+	world.catalog=catalog
+	world.mod_models.endpoint=url
+	for pair in [["heroes","H00Z"],["bosses","n0AW"]]:
+		var data: Dictionary=catalog.models[pair[0]][pair[1]]
+		if not data.get("external"): printerr("Missing override ",pair);quit(1);return
+		var loaded: Node3D=await world.mod_models.fetch_model(data)
+		if not loaded or loaded.find_children("*","MeshInstance3D",true,false).is_empty(): printerr("Missing mesh ",pair);quit(1);return
+		var holder:=Node3D.new()
+		world.add_child(holder)
+		world._attach_model(holder,loaded,{"t":pair[1],"size":1},data,false)
+		var motion=holder.get_meta("motion")
+		for name in ["idle","walk","attack","cast","death"]:
+			if not motion.clips.has(name): printerr("Missing ",name," in ",motion.player.get_animation_list());quit(1);return
+			motion.show_action(name,0.8,true)
+			await process_frame
+		if motion.clips.idle!=data.animations.idle or not is_equal_approx(loaded.rotation.y,deg_to_rad(data.yaw)): printerr("Bad override ",motion.clips,loaded.rotation.y);quit(1);return
+		print("MOD ",pair[1]," ",data.file," · 5 состояний")
+		holder.queue_free()
+	var roster: Array = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://../src/content/roster.json")))
+	for entry in roster:
+		var id: String = entry.id if entry is Dictionary else entry
+		if id in ["E00C", "H00M"]: world.skins[id] = true
+		var descriptor: Dictionary = catalog.models.heroes[id]
+		var file: String = "Rogue.glb" if id == "E00C" else descriptor.file
+		if descriptor.get("external"): continue
+		var model: Node3D = load("res://content/models/" + file).instantiate()
+		var holder := Node3D.new()
+		world.add_child(holder)
+		world._attach_model(holder,model,{"t":id,"size":1},descriptor,true)
+		if not holder.has_meta("motion") or holder.get_meta("motion").clips.size()!=5:
+			printerr("Неполный набор движений ",id)
+			quit(1)
+			return
+		holder.free()
+	if roster.size()!=16: quit(1);return
+	print("ROSTER 16 · 5 состояний на героя")
+	for id in world.effects.templates: world.effects.emit_skill(id,Vector3.ZERO)
+	if world.effects.pool.size()!=48: quit(1);return
+	print("EFFECTS ",world.effects.templates.size()," · pool ",world.effects.pool.size())
+	world.queue_free()
+	await process_frame
+	await process_frame
+	quit()

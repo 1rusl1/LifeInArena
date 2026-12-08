@@ -263,12 +263,11 @@ module.exports = function combat(e) {
       return;
     const s = e.api.calc(u),
       vs = e.api.calc(v);
-    u.nextAttack =
-      e.time +
-      Math.max(
-        0.15,
-        (u.def.cool1 || 1.7) / Math.max(0.2, Math.min(5, 1 + s.haste)),
-      );
+    u.attackPeriod = Math.max(
+      0.15,
+      (u.def.cool1 || 1.7) / Math.max(0.2, Math.min(5, 1 + s.haste)),
+    );
+    u.nextAttack = e.time + u.attackPeriod;
     u.facing = (Math.atan2(v.y - u.y, v.x - u.x) * 180) / Math.PI;
     u.attackSerial++;
     if (u.buffs.windwalk) {
@@ -488,7 +487,7 @@ module.exports = function combat(e) {
             other.ponoMarks.delete(u.id);
             if (other.dead || !e.units.has(other.id)) continue;
             e.invoke(e.f.hL, u.id, other.id, A, 2);
-            e.fx("spell", other.x, other.y, other.id, "phone", u.id);
+            e.fx("spell", other.x, other.y, other.id, "phone", u.id, "PS03");
           }
         });
         break;
@@ -1119,7 +1118,7 @@ module.exports = function combat(e) {
         asNum(data.abilities[shield], "Cool", t.abilities[shield] || 1);
       e.fx("spell", t.x, t.y, t.id, "shield");
     } else abilityEffect(u, a, l, target, x, y);
-    e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h);
+    e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h, id);
     e.event("SPELL_FINISH", h, ctx);
     e.event("SPELL_ENDCAST", h, ctx);
     return true;
@@ -1348,7 +1347,7 @@ module.exports = function combat(e) {
         const aura = data.abilities.PS01;
         for (const target of enemies(u, field(aura, "Area", auraLevel)))
           e.invoke(e.f.hL, u.id, target.id, field(aura, "DataA", auraLevel), 2);
-        e.fx("spell", u.x, u.y, u.id, "ponoAura", u.id);
+        e.fx("spell", u.x, u.y, u.id, "ponoAura", u.id, "PS01");
       }
       if (u.buffs.stun) continue;
       const s = e.api.calc(u);

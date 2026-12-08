@@ -229,6 +229,7 @@
         "m": {"type": "number"},
         "size": {"type": "number"},
         "seq": {"type": "number"},
+        "attackPeriod": {"type": "number", "exclusiveMinimum": 0},
         "z": {"type": "number"},
         "belly": {"type": "number"},
         "mark": {"type": "number"},
@@ -314,6 +315,7 @@
     "effect": {
       "type": "object",
       "properties": {
+        "skill": {"type":"string","minLength":4,"maxLength":4},
         "kind": {"enum": ["hit", "death", "bolt", "spell"]},
         "x": {"type": "number"},
         "y": {"type": "number"},

@@ -3,6 +3,7 @@ extends Node
 const Connection := preload("res://Connection.gd")
 const World := preload("res://World.gd")
 var sound := preload("res://Audio.gd").new()
+var marks: Dictionary = {}
 var prior_phase := ""
 var hud := preload("res://Hud.gd").new()
 var aimed_slot := -1
@@ -139,6 +140,7 @@ func menu() -> void:
 	groups.clear()
 	aim=""
 	prior_phase=""
+	marks.clear()
 	hud.hide()
 	status.show()
 	clear(body)
@@ -180,6 +182,10 @@ func connect_form(creating: bool) -> void:
 func _catalog(value: Dictionary) -> void:
 	catalog = value
 	world.catalog = value
+	world.skins.clear()
+	for hero in value.get("heroes",[]):
+		if hero.get("portrait") and hero.id in ["E00C","H00M"]: world.skins[hero.id]=true
+	world.mod_models.endpoint=net.endpoint
 	if mode == "lobby":
 		show_lobby()
 
@@ -288,6 +294,14 @@ func update_hud() -> void:
 	hud.update_snapshot(state,p)
 	if prior_phase != state.phase and state.phase == "battle": sound.tone(142,0.30)
 	prior_phase=state.phase
+	var next_marks:={}
+	for unit in state.units:
+		if unit.get("mark",0)>0: next_marks[int(unit.id)]=int(unit.mark)
+	for id in marks:
+		if marks[id]==1 and not next_marks.has(id):
+			sound.tone(910,0.24)
+			break
+	marks=next_marks
 	for effect in state.fx:
 		if effect.kind=="hit" and effect.target==p.uid: sound.hit()
 	journal.position = Vector2(screen.size.x*0.035,screen.size.y-172)

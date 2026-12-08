@@ -731,6 +731,7 @@ class Match {
         m: n(s.hp),
         a: u.animation,
         seq: u.attackSerial,
+        ...(u.attackPeriod && { attackPeriod: u.attackPeriod }),
         ...(u.type === "O006" && u.abilities.A077 ? { spinning: true } : {}),
         z: n(u.fly),
         boss:

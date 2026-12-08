@@ -14,6 +14,7 @@
     "stress": "node scripts/stress.cjs",
     "model-viewer": "node scripts/model-viewer.cjs",
     "godot:prepare": "node scripts/godot/prepare.cjs",
+    "godot:art": "node scripts/godot/art-check.cjs",
     "godot:check": "node scripts/godot/check.cjs",
     "godot:package": "node scripts/godot/package.cjs",
     "godot:renderers": "node scripts/godot/renderers.cjs"
