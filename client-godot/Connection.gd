@@ -1,6 +1,7 @@
 extends Node
 
 signal packet(value: Dictionary)
+signal state_bytes(size: int)
 signal notice(message: String)
 signal catalog_received(value: Dictionary)
 
@@ -106,7 +107,8 @@ func _process(_delta: float) -> void:
 				socket.set_meta("joined", true)
 				send({"t":"join","v":1,"name":user_name,"token":token,"hostTicket":ticket,"stateDeltas":true})
 			while socket.get_available_packet_count():
-				var data = JSON.parse_string(socket.get_packet().get_string_from_utf8())
+				var bytes := socket.get_packet()
+				var data = JSON.parse_string(bytes.get_string_from_utf8())
 				if data is Dictionary:
 					if data.t == "welcome":
 						slot = int(data.slot)
@@ -118,6 +120,7 @@ func _process(_delta: float) -> void:
 						roster = data.roster
 					elif data.t == "error":
 						notice.emit(data.message)
+					if data.t in ["state","stateDelta"]: state_bytes.emit(bytes.size())
 					if data.t == "state":
 						state_revision = int(data.revision)
 						waiting_full = false
