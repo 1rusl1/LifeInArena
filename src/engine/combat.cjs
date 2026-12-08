@@ -131,14 +131,14 @@ module.exports = function combat(e) {
       u.hp > 0.405
     );
   }
-  function nearest(u, r) {
+  function nearest(u, r, attackRange) {
     let best = null,
       min = r;
     for (const v of e.units.values()) {
       if (v === u || !canTarget(v) || !e.api.IsUnitEnemy(v.id, u.owner))
         continue;
       const d = distance(u, v);
-      if (d <= min) {
+      if (d <= min && (attackRange === undefined || d <= attackRange + (Number(v.def?.collision) || 16))) {
         best = v;
         min = d;
       }
@@ -1163,6 +1163,8 @@ module.exports = function combat(e) {
     if (u.paused) return false;
     u.pendingCast = null;
     if (name === "stop" || name === "holdposition") {
+      u.orderSerial = (u.orderSerial || 0) + 1;
+      u.manualHold = false;
       u.goal = null;
       u.route = null;
       u.target = 0;
@@ -1170,6 +1172,8 @@ module.exports = function combat(e) {
       return true;
     }
     if (["attack", "move", "smart", "attackground", "patrol"].includes(name)) {
+      u.orderSerial = (u.orderSerial || 0) + 1;
+      u.manualHold = false;
       u.order = num;
       u.route = null;
       u.goal = Number.isFinite(x + y) ? { x, y } : null;
@@ -1271,8 +1275,8 @@ module.exports = function combat(e) {
               y = unit.y + ny * shift,
               ox = other.x - nx * shift,
               oy = other.y - ny * shift;
-            if (navigation.walkable(x, y)) e.move(unit.id, x, y);
-            if (navigation.walkable(ox, oy)) e.move(other.id, ox, oy);
+            if (!unit.manualHold && navigation.walkable(x, y)) e.move(unit.id, x, y);
+            if (!other.manualHold && navigation.walkable(ox, oy)) e.move(other.id, ox, oy);
           }
         }
       const key = cx + "," + cy;
@@ -1353,7 +1357,10 @@ module.exports = function combat(e) {
       if (u.abilities.Aloc && !u.goal && !u.target) continue;
       if (!(u.animUntil > e.time)) u.animation = "idle";
       let t = e.handles.get(u.target);
-      if (t && (t.dead || t.hidden || !t.id)) {
+      if (
+        t && (t.dead || t.hidden || !t.id ||
+          (u.manualHold && (!canTarget(t) || distance(u, t) > s.attackRange + (Number(t.def?.collision) || 16))))
+      ) {
         t = null;
         u.target = 0;
       }
@@ -1377,7 +1384,7 @@ module.exports = function combat(e) {
       }
       if (!t && u.def.weapsOn && (u.scanAt || 0) <= e.time) {
         u.scanAt = e.time + 0.22;
-        t = nearest(u, Number(u.def.acquire) || 500);
+        t = nearest(u, Number(u.def.acquire) || 500, u.manualHold ? s.attackRange : undefined);
         if (t) u.target = t.id;
       }
       if (t && canTarget(t) && u.def.weapsOn) {

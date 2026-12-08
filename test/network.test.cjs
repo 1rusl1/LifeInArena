@@ -380,3 +380,35 @@ test("only the host can enable the full roster and AI seats stay in the approved
   assert.deepEqual(reset.heroPool, roster);
   assert(reset.slots.filter(Boolean).every((p) => roster.includes(p.hero)));
 });
+
+test("a reconnecting player retains command over a previously summoned troll", async (t) => {
+  const host = await service({ port: 0, host: "127.0.0.1", seed: 32 });
+  const url = `ws://127.0.0.1:${host.port}/arena`;
+  const leader = await client(url, "Ведущий");
+  const guest = await client(url, "Гость");
+  let returned;
+  t.after(async () => {
+    for (const c of [leader, guest, returned]) c?.ws.terminate();
+    await host.close();
+  });
+  const welcome = await guest.wait((m) => m.t === "welcome");
+  for (const c of [leader, guest]) c.send({ t: "ready", ready: true });
+  await leader.wait((m) => m.t === "lobby" && m.slots[0]?.ready && m.slots[1]?.ready);
+  leader.send({ t: "start" });
+  await guest.wait((m) => m.t === "state");
+  guest.send({ t: "input", kind: "buy", id: "I01C" });
+  const receipt = await guest.wait((m) => m.t === "state" &&
+    m.s.players[1].inv.some((item) => item?.id === "I01A"));
+  guest.send({ t: "input", kind: "use", slot: receipt.s.players[1].inv.findIndex((item) => item?.id === "I01A") });
+  const summoned = await guest.wait((m) => m.t === "state" && m.s.units.some((u) => u.p === 1 && u.t === "n01V" && u.control));
+  const troll = summoned.s.units.find((u) => u.p === 1 && u.t === "n01V");
+  leader.send({ t: "input", kind: "hold", actor: troll.id });
+  await leader.wait((m) => m.t === "error" && m.message === "Союзник недоступен");
+  guest.ws.terminate();
+  await leader.wait((m) => m.t === "lobby" && m.slots[welcome.slot]?.online === false);
+  returned = await client(url, "Гость", welcome.token);
+  assert.equal((await returned.wait((m) => m.t === "welcome")).slot, welcome.slot);
+  await returned.wait((m) => m.t === "state" && m.s.units.some((u) => u.id === troll.id && u.control));
+  returned.send({ t: "input", kind: "move", actor: troll.id, x: troll.x + 185, y: troll.y });
+  await returned.wait((m) => m.t === "state" && m.s.units.some((u) => u.id === troll.id && u.x > troll.x + 45));
+});

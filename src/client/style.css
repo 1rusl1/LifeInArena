@@ -1219,3 +1219,11 @@ input.search,
   margin-top: 8px;
   align-self: flex-start;
 }
+
+#selectionBox {
+  position: fixed;
+  pointer-events: none;
+  border: 1px solid #9de2b5;
+  background: #71ca9b2b;
+  z-index: 4;
+}
