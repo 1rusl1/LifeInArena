@@ -1,0 +1,25 @@
+{
+  "name": "life-in-arena",
+  "productName": "Life in Arena",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Самостоятельная кооперативная игра по карте Жизнь на арене 3.9c",
+  "main": "src/desktop.cjs",
+  "scripts": {
+    "start": "electron .",
+    "server": "node src/server.cjs",
+    "test": "node --test test/*.test.cjs",
+    "check:campaign": "node scripts/check-campaign.cjs",
+    "package": "node scripts/package.cjs"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@electron/get": "^3.1.0",
+    "electron": "45.6.1",
+    "playwright-core": "^1.55.0",
+    "resedit": "3.1.1"
+  }
+}

@@ -100,6 +100,21 @@ npm start
 
 Для сверки положите локальную копию карты 3.9c в `reference/Life_in_Arena_v3_9_c.w3x`. Её SHA-256 — `02a7901230963386347df738e292e4a0bc6dbfd47d062d502986ec88f0bbea34`. Для повторного импорта предусмотрены утилиты в `scripts/importer`, использующие StormLib и определения JASS. В готовых сборках все игровые данные уже включены.
 
+### Подготовка данных из локальной копии карты
+
+Для запуска из публичного репозитория подготовьте игровые данные один раз. Нужны своя копия карты 3.9c, Python 3, библиотека StormLib, `common.j` и `Blizzard.j` из установленного Warcraft III и таблица `OrderIds.java` проекта Warsmash. Ссылки на инструменты находятся в [CREDITS.md](CREDITS.md).
+
+В корне репозитория создайте `reference` и положите туда карту под именем `Life_in_Arena_v3_9_c.w3x`, файлы JASS и таблицу приказов. Подставьте полный путь к библиотеке StormLib вместо `/path/to/StormLib`.
+
+```sh
+python3 scripts/importer/objects.py reference/Life_in_Arena_v3_9_c.w3x --storm /path/to/StormLib --orders reference/OrderIds.java --out src/content --script reference/war3map.j
+python3 scripts/importer/compile_jass.py reference/common.j reference/Blizzard.j reference/war3map.j src/content/scenario.js.gz
+npm ci
+npm start
+```
+
+Сборка использует собственные условные значки, если локальный индекс иконок отсутствует. Карта, производные игровые данные и импортированные иконки хранятся локально.
+
 ## Сверка версии 3.9c
 
 Команда `python3 scripts/importer/audit.py --storm /путь/к/StormLib` независимо читает архив и сравнивает его с данными сборки. Проверка охватывает 445 записей предметов, 3 047 записей способностей и эффектов, 834 записи юнитов, 87 исследований и 31 параметр баланса. Для лавок проверяются 352 записи цен и компонентов, 132 соответствия товаров выдаваемым предметам и 101 рецепт автосборки. В проверенных полях расхождений нет.

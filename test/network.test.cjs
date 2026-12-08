@@ -1,0 +1,346 @@
+"use strict";
+const test = require("node:test"),
+  assert = require("node:assert/strict");
+const { WebSocket } = require("ws");
+const { service } = require("../src/server.cjs");
+async function client(url, name, token, hostTicket, options) {
+  const ws = new WebSocket(url, options);
+  const history = [];
+  const wait = (pred, limit = 9000) =>
+    new Promise((resolve, reject) => {
+      const prev = history.findLast(pred);
+      if (prev) return resolve(prev);
+      const listener = (buf) => {
+        const m = JSON.parse(buf);
+        if (pred(m)) {
+          clearTimeout(timer);
+          ws.off("message", listener);
+          resolve(m);
+        }
+      };
+      const timer = setTimeout(() => {
+        ws.off("message", listener);
+        reject(Error("Timeout for " + name + " " + pred));
+      }, limit);
+      ws.on("message", listener);
+    });
+  ws.on("message", (buf) => {
+    history.push(JSON.parse(buf));
+    if (history.length > 90) history.shift();
+  });
+  await new Promise((ok, no) => {
+    ws.once("open", ok);
+    ws.once("error", no);
+  });
+  const send = (m) => ws.send(JSON.stringify(m));
+  send({ t: "join", v: 1, name, token, hostTicket });
+  return { ws, send, wait, history };
+}
+test("the desktop host keeps seat zero when five guests race it; all six can reconnect in the lobby and in battle", async (t) => {
+  const ticket = "integration-host-ticket";
+  const host = await service({
+    port: 0,
+    host: "0.0.0.0",
+    seed: 42,
+    hostTicket: ticket,
+  });
+  const url =
+    "ws://" + (host.addresses[0] || "127.0.0.1") + ":" + host.port + "/arena";
+  const peers = [];
+  t.after(async () => {
+    for (const p of peers) p.ws.terminate();
+    await host.close();
+  });
+  async function join(name, token, hostTicket) {
+    const p = await client(url, name, token, hostTicket);
+    peers.push(p);
+    const welcome = await p.wait((m) => m.t === "welcome");
+    return Object.assign(p, { slot: welcome.slot, token: welcome.token });
+  }
+  const guests = await Promise.all(
+    Array.from({ length: 5 }, (_, i) => join("Гость " + i)),
+  );
+  assert.deepEqual(guests.map((g) => g.slot).sort(), [1, 2, 3, 4, 5]);
+  const overflow = await client(url, "Лишний гость");
+  peers.push(overflow);
+  await overflow.wait((m) => m.t === "error" && m.message.includes("шесть"));
+  let leader = await join("Ведущий", null, ticket);
+  assert.equal(leader.slot, 0);
+  let group = [leader, ...guests];
+  const allReady = async () => {
+    for (const p of group) p.send({ t: "ready", ready: true });
+    return leader.wait(
+      (m) => m.t === "lobby" && m.slots.every((s) => s?.ready && s.online),
+    );
+  };
+  await allReady();
+  guests[0].send({ t: "start" });
+  await guests[0].wait((m) => m.t === "error" && m.message.includes("хозяин"));
+  for (const p of group) p.ws.terminate();
+  group = await Promise.all(group.map((p) => join("Возврат", p.token)));
+  leader = group[0];
+  const lobby = await leader.wait(
+    (m) => m.t === "lobby" && m.slots.every((s) => s?.online),
+  );
+  assert.equal(lobby.owner, 0);
+  assert.equal(lobby.slots[0].name, "Ведущий");
+  assert(lobby.slots.every((s) => !s.ready));
+  await allReady();
+  leader.send({ t: "start" });
+  await Promise.all(
+    group.map((p) =>
+      p.wait((m) => m.t === "state" && m.s.players.length === 6),
+    ),
+  );
+  for (let cycle = 0; cycle < 4; cycle++) {
+    const slots = group.map((p) => p.slot);
+    for (const p of group) p.ws.terminate();
+    group = await Promise.all(group.map((p) => join("Возврат", p.token)));
+    assert.deepEqual(
+      group.map((p) => p.slot),
+      slots,
+    );
+    await Promise.all(
+      group.map((p) =>
+        p.wait((m) => m.t === "state" && m.s.players.length === 6),
+      ),
+    );
+  }
+  for (const p of group) p.send({ t: "input", kind: "skip" });
+  await Promise.all(
+    group.map((p) =>
+      p.wait(
+        (m) => m.t === "state" && m.s.phase === "battle" && m.s.wave === 1,
+      ),
+    ),
+  );
+  await Promise.all(
+    group.map(async (p, i) => {
+      p.send({ t: "ping", at: i });
+      await p.wait((m) => m.t === "pong" && m.at === i);
+    }),
+  );
+});
+test("leaving voluntarily frees a lobby seat for a different person", async (t) => {
+  const host = await service({ port: 0, host: "127.0.0.1" });
+  const url = "ws://127.0.0.1:" + host.port + "/arena",
+    peers = [];
+  t.after(async () => {
+    for (const p of peers) p.ws.terminate();
+    await host.close();
+  });
+  const lead = await client(url, "Ведущий");
+  peers.push(lead);
+  await lead.wait((m) => m.t === "welcome");
+  const guest = await client(url, "Первый");
+  peers.push(guest);
+  const original = await guest.wait((m) => m.t === "welcome");
+  await lead.wait((m) => m.t === "lobby" && m.slots[1]?.online);
+  lead.history.length = 0;
+  guest.send({ t: "leave" });
+  await lead.wait((m) => m.t === "lobby" && m.slots[1] === null);
+  const other = await client(url, "Второй");
+  peers.push(other);
+  const next = await other.wait((m) => m.t === "welcome");
+  assert.equal(next.slot, original.slot);
+  assert.notEqual(next.token, original.token);
+});
+test(
+  "over a full heartbeat timeout five active clients keep receiving synchronized state and the silent sixth recovers its hero",
+  { timeout: 50000 },
+  async (t) => {
+    const host = await service({ port: 0, host: "0.0.0.0", seed: 71 });
+    const url =
+        "ws://" +
+        (host.addresses[0] || "127.0.0.1") +
+        ":" +
+        host.port +
+        "/arena",
+      group = [];
+    let pulse;
+    t.after(async () => {
+      clearInterval(pulse);
+      for (const p of group) p.ws.terminate();
+      await host.close();
+    });
+    for (let i = 0; i < 6; i++) {
+      const p = await client(
+        url,
+        "Гладиатор " + i,
+        undefined,
+        undefined,
+        i === 5 ? { autoPong: false } : undefined,
+      );
+      group.push(p);
+      p.token = (await p.wait((m) => m.t === "welcome")).token;
+      p.send({ t: "ready", ready: true });
+    }
+    await group[0].wait(
+      (m) => m.t === "lobby" && m.slots.every((s) => s?.ready),
+    );
+    group[0].send({ t: "start" });
+    const start = (await group[5].wait((m) => m.t === "state")).s;
+    const counts = Array(5).fill(0);
+    for (const [i, p] of group.slice(0, 5).entries())
+      p.ws.on("message", (raw) => {
+        if (JSON.parse(raw).t === "state") counts[i]++;
+      });
+    let seq = 0;
+    pulse = setInterval(() => {
+      seq++;
+      for (let i = 0; i < 5; i++) {
+        group[i].send({ t: "ping", at: seq });
+        group[i].send({
+          t: "input",
+          kind: "move",
+          x: (i - 2) * 65 + (seq % 2) * 85,
+          y: 850 + i * 40,
+        });
+      }
+    }, 150);
+    await group[0].wait(
+      (m) => m.t === "lobby" && m.slots[5]?.online === false,
+      39000,
+    );
+    assert(counts.every((n) => n > 80));
+    const rejoined = await client(url, "Возврат", group[5].token);
+    group.push(rejoined);
+    assert.equal((await rejoined.wait((m) => m.t === "welcome")).slot, 5);
+    const state = (await rejoined.wait((m) => m.t === "state")).s;
+    assert.deepEqual(
+      state.players.map((p) => p.uid),
+      start.players.map((p) => p.uid),
+    );
+    assert(state.time > start.time + 15);
+  },
+);
+test("six independent clients join, ready, buy, cast, survive disconnection, and share the first wave", async (t) => {
+  const host = await service({ port: 0, host: "127.0.0.1", seed: 42 });
+  const url = `ws://127.0.0.1:${host.port}/arena`,
+    clients = [];
+  t.after(async () => {
+    for (const c of clients) c.ws.terminate();
+    await host.close();
+  });
+  for (let i = 0; i < 6; i++) {
+    const c = await client(url, "Игрок " + i);
+    clients.push(c);
+    const w = await c.wait((m) => m.t === "welcome");
+    assert.equal(w.slot, i);
+    c.token = w.token;
+  }
+  const seven = await client(url, "Седьмой");
+  await seven.wait((m) => m.t === "error" && m.message.includes("шесть"));
+  seven.ws.terminate();
+  const leader = clients[0];
+  leader.send({ t: "start" });
+  await leader.wait((m) => m.t === "error" && m.message.includes("готовность"));
+  for (const c of clients) c.send({ t: "ready", ready: true });
+  await leader.wait((m) => m.t === "lobby" && m.slots.every((s) => s?.ready));
+  leader.send({ t: "start" });
+  await Promise.all(
+    clients.map((c) =>
+      c.wait((m) => m.t === "state" && m.s.players.length === 6),
+    ),
+  );
+  const source = leader.history.find((m) => m.t === "state").s.players[0];
+  leader.send({ t: "input", kind: "buy", id: "I04J" });
+  leader.send({ t: "input", kind: "learn", id: "A105" });
+  const purchased = await clients[5].wait(
+    (m) =>
+      m.t === "state" &&
+      m.s.players[0].inv.some((s) => s?.id === "I000") &&
+      m.s.players[0].skills.some((a) => a.id === "A109"),
+  );
+  assert.equal(purchased.s.players[0].gold, source.gold - 65);
+  clients[3].ws.terminate();
+  await leader.wait((m) => m.t === "lobby" && m.slots[3]?.online === false);
+  const returned = await client(url, "Возврат", clients[3].token);
+  clients[3] = returned;
+  await returned.wait((m) => m.t === "welcome" && m.slot === 3);
+  await returned.wait(
+    (m) => m.t === "state" && m.s.players[0].gold === source.gold - 65,
+  );
+  const entered = returned.history
+    .find((m) => m.t === "state")
+    .s.units.find((u) => u.id === source.uid);
+  leader.send({ t: "input", kind: "move", x: entered.x + 160, y: entered.y });
+  await returned.wait(
+    (m) =>
+      m.t === "state" &&
+      m.s.units.some((u) => u.id === source.uid && u.x > entered.x + 40),
+  );
+  for (const c of clients) c.send({ t: "input", kind: "skip" });
+  const waves = await Promise.all(
+    clients.map((c) =>
+      c.wait(
+        (m) =>
+          m.t === "state" &&
+          m.s.phase === "battle" &&
+          m.s.units.some((u) => u.t === "n008"),
+      ),
+    ),
+  );
+  assert(waves.every((m) => m.s.wave === 1));
+  const target = waves[0].s.units.find((u) => u.t === "n008");
+  leader.send({
+    t: "input",
+    kind: "cast",
+    id: "A109",
+    x: entered.x + 50,
+    y: entered.y,
+  });
+  await returned.wait(
+    (m) =>
+      m.t === "state" &&
+      m.s.players[0].skills.some((a) => a.id === "A109" && a.cd > 0),
+  );
+  assert(target.h > 0);
+});
+test("model overrides are served for heroes, creeps, bosses and items", async (t) => {
+  const fs = require("node:fs/promises"),
+    os = require("node:os"),
+    path = require("node:path");
+  const mods = await fs.mkdtemp(path.join(os.tmpdir(), "arena-mod-test-"));
+  await fs.copyFile(
+    path.resolve(__dirname, "../assets/models/Knight.glb"),
+    path.join(mods, "Модель.glb"),
+  );
+  const ids = { heroes: "H01Z", creeps: "n008", bosses: "O006", items: "I000" };
+  const config = Object.fromEntries(
+    Object.entries(ids).map(([group, id]) => [
+      group,
+      {
+        [id]: {
+          file: "Модель.glb",
+          scale: 1.75,
+          yaw: 25,
+          animations: { walk: "WalkForward" },
+        },
+      },
+    ]),
+  );
+  await fs.writeFile(path.join(mods, "models.json"), JSON.stringify(config));
+  const serviceHost = await service({
+    port: 0,
+    host: "127.0.0.1",
+    modRoot: mods,
+  });
+  t.after(async () => {
+    await serviceHost.close();
+    await fs.rm(mods, { recursive: true, force: true });
+  });
+  const base = "http://127.0.0.1:" + serviceHost.port,
+    catalog = await fetch(base + "/api/catalog").then((r) => r.json());
+  for (const [group, id] of Object.entries(ids))
+    assert.deepEqual(catalog.models[group][id], {
+      ...config[group][id],
+      external: true,
+    });
+  const file = await fetch(base + "/mods/" + encodeURIComponent("Модель.glb"));
+  assert.equal(file.status, 200);
+  assert.equal(
+    Buffer.from(await file.arrayBuffer()).toString("ascii", 0, 4),
+    "glTF",
+  );
+});

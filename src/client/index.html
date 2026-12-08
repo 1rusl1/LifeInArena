@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Жизнь на арене</title>
+    <link rel="stylesheet" href="/assets/fonts/Cormorant.css" />
+    <link rel="stylesheet" href="/assets/fonts/Inter.css" />
+    <link rel="stylesheet" href="/client/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/build/three.module.js",
+          "three/addons/": "/vendor/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="/client/app.js"></script>
+  </head>
+  <body>
+    <canvas id="world" aria-label="Игровая арена"></canvas>
+    <div id="labels"></div>
+    <div class="shade"></div>
+    <header id="top">
+      <div class="brand">
+        <i class="sigil"><b></b></i><span>LIFE IN ARENA</span>
+      </div>
+      <div class="sys" inert>
+        <button id="sound" class="quiet" title="Звук">Звук вкл.</button
+        ><button id="full" class="iconbutton" title="Полный экран">⛶</button
+        ><button id="help" class="iconbutton" title="Управление">?</button>
+      </div>
+    </header>
+    <main id="home" class="screen">
+      <div class="homebox">
+        <div class="smalltitle"><i></i> КООПЕРАТИВНОЕ ВЫЖИВАНИЕ</div>
+        <h1>Жизнь<br /><em>на арене</em></h1>
+        <p class="lead">
+          Соберите отряд гладиаторов, переживите 30 волн и бросьте вызов Орну.
+        </p>
+        <div class="homemeta">
+          <span>1–6 игроков</span><i></i><span>Карта 3.9c</span>
+        </div>
+        <div class="menuactions">
+          <button class="primary" id="create" disabled>
+            <span>Создать лобби</span><b>→</b></button
+          ><button id="join" class="secondary" disabled>
+            <span>Присоединиться</span><b>↗</b>
+          </button>
+        </div>
+      </div>
+      <footer>
+        <span class="indicator"></span> Отдельная сетевая игра <i></i> Warcraft
+        III · Life in Arena
+      </footer>
+    </main>
+    <main id="lobby" class="screen hidden">
+      <div class="lobbytitle">
+        <div>
+          <div class="smalltitle"><i></i> СЕТЕВАЯ ИГРА</div>
+          <h2>Лобби арены</h2>
+        </div>
+        <button id="leaveLobby" class="quiet">Выйти</button>
+      </div>
+      <div class="lobbypanels">
+        <section class="panel">
+          <div class="panelhead">
+            <h3>Отряд</h3>
+            <span id="capacity"></span>
+          </div>
+          <div id="seats"></div>
+          <button id="bot" class="smallbutton">+ Добавить союзника ИИ</button>
+          <div class="serverline">
+            <label for="networkAddress">Адрес для друзей</label
+            ><select
+              id="networkAddress"
+              class="hidden"
+              aria-label="Сетевой адрес"
+            ></select
+            ><button id="copy" title="Скопировать адрес"></button>
+          </div>
+        </section>
+        <section class="panel settings">
+          <div class="panelhead"><h3>Ваш гладиатор</h3></div>
+          <div id="selection"></div>
+          <button id="heroes" class="secondary">Выбрать героя <b>→</b></button
+          ><label class="field"
+            >Сложность<select id="difficulty">
+              <option value="1">Легко</option>
+              <option value="2">Стандарт</option>
+              <option value="3">Экстрим</option>
+              <option value="4">Кошмар</option>
+            </select></label
+          >
+          <label class="field"
+            >Режим<select id="gameMode">
+              <option value="1">Выживание</option>
+              <option value="2">Битва кланов</option>
+              <option value="3">Турнир кланов</option>
+            </select></label
+          >
+          <button id="ruleSettings" class="quiet">Правила карты</button>
+          <div class="roomactions">
+            <button id="ready" class="secondary"></button
+            ><button id="start" class="primary">Начать игру <b>→</b></button>
+          </div>
+        </section>
+      </div>
+    </main>
+    <section id="hud" class="hidden">
+      <div class="hudtop">
+        <div class="wavebox">
+          <div id="phase" class="smalltitle"></div>
+          <h3><button id="wave" title="Особенности волны"></button></h3>
+          <div id="objective"></div>
+        </div>
+        <div class="wallet">
+          <span class="gold" id="gold"></span
+          ><span class="souls" id="souls"></span
+          ><button id="ingameMenu" class="iconbutton" title="Меню">☰</button>
+        </div>
+      </div>
+      <div id="team"></div>
+      <div id="bossbar"></div>
+      <button id="skip" class="smallbutton hidden">Готов к волне</button>
+      <div id="aimhint"></div>
+      <div id="hudlog"></div>
+      <div id="bottom">
+        <div class="heroVitals">
+          <div class="hudname">
+            <small id="level"></small><strong id="hudhero"></strong>
+          </div>
+          <div class="meter"><b id="hpbar"></b><span id="hp"></span></div>
+          <div class="meter mana"><b id="mpbar"></b><span id="mp"></span></div>
+          <div id="stats"></div>
+        </div>
+        <div class="actionsBlock">
+          <div class="blocklabel">
+            <span>Способности</span><button id="learn"></button>
+          </div>
+          <div id="spells" class="squares"></div>
+        </div>
+        <div class="itemsBlock">
+          <div class="blocklabel">
+            <span>Предметы</span><button id="bag">Инвентарь</button>
+          </div>
+          <div id="inv" class="squares"></div>
+        </div>
+        <div class="utility">
+          <button id="shop">Лавка <kbd>B</kbd></button
+          ><button id="research">Улучшения <kbd>F8</kbd></button>
+        </div>
+      </div>
+      <canvas
+        id="minimap"
+        width="145"
+        height="115"
+        title="Карта арены"
+      ></canvas>
+    </section>
+    <div id="overlay" class="hidden">
+      <section class="dialog" role="dialog" aria-modal="true">
+        <div class="dialoghead">
+          <div>
+            <div id="eyebrow" class="smalltitle"></div>
+            <h2 id="dialogtitle"></h2>
+          </div>
+          <button id="dismiss" class="iconbutton" aria-label="Закрыть">
+            ×
+          </button>
+        </div>
+        <div id="dialogbody"></div>
+      </section>
+    </div>
+    <form id="chat" class="hidden">
+      <input
+        id="chatfield"
+        maxlength="180"
+        placeholder="Сообщение отряду или команда карты"
+        autocomplete="off"
+      />
+    </form>
+    <div id="toast" aria-live="polite"></div>
+    <div id="tip" class="hidden"></div>
+  </body>
+</html>

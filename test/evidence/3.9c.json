@@ -1,0 +1,138 @@
+{
+  "version": "3.9c",
+  "referenceSHA256": "02a7901230963386347df738e292e4a0bc6dbfd47d062d502986ec88f0bbea34",
+  "windowsZipSHA256": "47e0ebb85994bbdb9bbd0e29ef568e6d7179d7e12fb6ece8f9e71c709f8f2831",
+  "archiveComparison": {
+    "items": {
+      "records": 445,
+      "fields": 11571
+    },
+    "abilities": {
+      "records": 3047,
+      "fields": 65127
+    },
+    "units": {
+      "records": 834,
+      "fields": 91280
+    },
+    "upgrades": {
+      "records": 87,
+      "fields": 1945
+    },
+    "buffs": 503,
+    "miscFields": 31,
+    "recipes": {
+      "shopPricesAndComponents": 352,
+      "stockAliases": 132,
+      "automaticRecipes": 101
+    }
+  },
+  "campaign": {
+    "map": "3.9c",
+    "mode": "Выживание",
+    "difficulty": "Легко",
+    "seed": 11,
+    "result": "victory",
+    "scenarioTestMode": false,
+    "seconds": 5629,
+    "waves": 30,
+    "portalsClosed": 3,
+    "players": [
+      {
+        "seat": 1,
+        "hero": "H01Z",
+        "name": "Адмирал",
+        "result": "victory",
+        "commands": 14527
+      },
+      {
+        "seat": 2,
+        "hero": "O003",
+        "name": "Андроид",
+        "result": "victory",
+        "commands": 24682
+      },
+      {
+        "seat": 3,
+        "hero": "O000",
+        "name": "Вождь Минотавров",
+        "result": "victory",
+        "commands": 20698
+      },
+      {
+        "seat": 4,
+        "hero": "H00Z",
+        "name": "Воин Света",
+        "result": "victory",
+        "commands": 13412
+      },
+      {
+        "seat": 5,
+        "hero": "H00F",
+        "name": "Генерал",
+        "result": "victory",
+        "commands": 21761
+      },
+      {
+        "seat": 6,
+        "hero": "H02Y",
+        "name": "Крестоносец",
+        "result": "victory",
+        "commands": 22260
+      }
+    ],
+    "battleStartSeconds": {
+      "1": 87,
+      "2": 161,
+      "3": 236,
+      "4": 308,
+      "5": 608,
+      "6": 698,
+      "7": 760,
+      "8": 819,
+      "9": 881,
+      "10": 1246,
+      "11": 1375,
+      "12": 1433,
+      "13": 1496,
+      "14": 1558,
+      "15": 1935,
+      "16": 2104,
+      "17": 2175,
+      "18": 2239,
+      "19": 2309,
+      "20": 2793,
+      "21": 3112,
+      "22": 3207,
+      "23": 3272,
+      "24": 3374,
+      "25": 3792,
+      "26": 4035,
+      "27": 4125,
+      "28": 4487,
+      "29": 4556,
+      "30": 4957
+    }
+  },
+  "campaignReplays": [
+    "Рабочий проект",
+    "Движок и данные из Windows ZIP, идентичный отчёт"
+  ],
+  "integrationTests": {
+    "passed": 15,
+    "failed": 0
+  },
+  "network": {
+    "players": 6,
+    "guestSlotsFilledBeforeHostJoins": 5,
+    "reconnectCyclesForAllSixDuringMatch": 4,
+    "heartbeatTimeoutSeconds": 30,
+    "readyToReconnectHeroRestored": true,
+    "desktopHostsTested": [
+      "macOS, пять гостевых клиентов",
+      "Windows EXE под Wine, пять гостевых клиентов"
+    ],
+    "crossPlatform": "Гость с Windows EXE вошёл по адресу сетевого адаптера к ведущему на macOS. После полного перезапуска процесса Windows-клиент вернулся к прежнему герою и месту. Все шесть клиентов начали первую волну.",
+    "environment": "Один физический компьютер с macOS и Wine, реальные TCP-соединения."
+  }
+}

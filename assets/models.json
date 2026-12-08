@@ -1,0 +1,4885 @@
+{
+  "heroes": {
+    "O000": {
+      "file": "Barbarian.glb",
+      "scale": 1
+    },
+    "H000": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H002": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "N00H": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "O001": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "U000": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "E000": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "H001": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "O002": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "E002": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "O003": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "N00T": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "H003": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "N00U": {
+      "file": "Barbarian.glb",
+      "scale": 1
+    },
+    "H005": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "E003": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "E004": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "H006": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "H007": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "N018": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "E005": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "O004": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "O005": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "U002": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H008": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "H00A": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "E006": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "E007": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "H00B": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "N01I": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H00F": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "U005": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "E00B": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "E00C": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "O00B": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H00M": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "E00D": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "N02G": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "U00A": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "E00F": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "E00L": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H00U": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "H00Z": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "U00B": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "O00G": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H00R": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H013": {
+      "file": "Barbarian.glb",
+      "scale": 1
+    },
+    "E00R": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "U00C": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "O00H": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "E00Q": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H017": {
+      "file": "Barbarian.glb",
+      "scale": 1
+    },
+    "U00D": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "N03Y": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H018": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "E00S": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "N03Z": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H01R": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H01T": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H01V": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "H01W": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "E00T": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H01Z": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "U00F": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "H024": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H02A": {
+      "file": "Barbarian.glb",
+      "scale": 1
+    },
+    "H02E": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H02F": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "H01I": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "E012": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "N06Y": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H02Y": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "U00K": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "H01D": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "E00V": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H020": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "H03V": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H00X": {
+      "file": "Barbarian.glb",
+      "scale": 1
+    },
+    "N09Z": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "N0A0": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "U00Q": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "U00R": {
+      "file": "Barbarian.glb",
+      "scale": 1
+    },
+    "U00S": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "O00M": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "N0A3": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "N0A4": {
+      "file": "Rogue.glb",
+      "scale": 1
+    },
+    "E00W": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "E00X": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "H04G": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "O00N": {
+      "file": "Barbarian.glb",
+      "scale": 1
+    },
+    "N0AB": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "E00Y": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "N0AI": {
+      "file": "Rogue_Hooded.glb",
+      "scale": 1
+    },
+    "U00V": {
+      "file": "Mage.glb",
+      "scale": 1
+    },
+    "H05C": {
+      "file": "Knight.glb",
+      "scale": 1
+    },
+    "O00R": {
+      "file": "Mage.glb",
+      "scale": 1
+    }
+  },
+  "creeps": {
+    "Hamg": {
+      "file": "Mage.glb"
+    },
+    "Hblm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "Hmkg": {
+      "prefab": "golem"
+    },
+    "Hpal": {
+      "file": "Knight.glb"
+    },
+    "hdhw": {
+      "prefab": "hydra"
+    },
+    "hfoo": {
+      "file": "Knight.glb"
+    },
+    "hgry": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hgyr": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hkni": {
+      "file": "Knight.glb"
+    },
+    "hmil": {
+      "file": "Knight.glb"
+    },
+    "hmpr": {
+      "file": "Mage.glb"
+    },
+    "hmtm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hmtt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hpea": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hphx": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hpxe": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hrif": {
+      "file": "Rogue.glb"
+    },
+    "hrtt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hsor": {
+      "file": "Mage.glb"
+    },
+    "hspt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hwat": {
+      "prefab": "golem"
+    },
+    "hwt2": {
+      "prefab": "golem"
+    },
+    "hwt3": {
+      "prefab": "golem"
+    },
+    "halt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "harm": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hars": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hatw": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hbar": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hbla": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hcas": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hctw": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hgra": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hgtw": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hhou": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hkee": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hlum": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "htow": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hvlt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hwtw": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ohwd": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "osw1": {
+      "prefab": "beast"
+    },
+    "osw2": {
+      "prefab": "beast"
+    },
+    "osw3": {
+      "prefab": "beast"
+    },
+    "otot": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "Edem": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "Edmm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "Ekee": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "Emoo": {
+      "file": "Mage.glb"
+    },
+    "Ewar": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "earc": {
+      "file": "Rogue.glb"
+    },
+    "ebal": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "echm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "edcm": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "edoc": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "edot": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "edry": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "edtm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "efdr": {
+      "prefab": "hydra"
+    },
+    "efon": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ehip": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ehpr": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "emtg": {
+      "prefab": "golem"
+    },
+    "esen": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "espv": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "ewsp": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "eaoe": {
+      "prefab": "treant"
+    },
+    "eaom": {
+      "prefab": "treant"
+    },
+    "eaow": {
+      "prefab": "treant"
+    },
+    "eate": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "eden": {
+      "prefab": "treant"
+    },
+    "edob": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "edos": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "egol": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "emow": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "etoa": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "etoe": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "etol": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "etrp": {
+      "prefab": "treant"
+    },
+    "Ucrl": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "Udea": {
+      "file": "Knight.glb"
+    },
+    "Udre": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "Ulic": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uabo": {
+      "prefab": "golem"
+    },
+    "uaco": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "uban": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "ubsp": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "ucrm": {
+      "prefab": "arachnid"
+    },
+    "ucry": {
+      "prefab": "arachnid"
+    },
+    "ucs1": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ucs2": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ucs3": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ucsB": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ucsC": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ufro": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "ugar": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ugho": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ugrm": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "uloc": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "umtw": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "unec": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uobs": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uplg": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "uske": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "uskm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uaod": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ubon": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "ugol": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ugrv": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "unp1": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "unp2": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "unpl": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "usap": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "usep": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "uslh": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "utod": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "utom": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "uzg1": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uzg2": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uzig": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ndr1": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ndr2": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ndr3": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nfa1": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nfa2": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "nfac": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ninf": {
+      "prefab": "golem"
+    },
+    "nsbs": {
+      "prefab": "hydra"
+    },
+    "nsca": {
+      "file": "Rogue.glb"
+    },
+    "nsnp": {
+      "prefab": "hydra"
+    },
+    "nech": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "necr": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nfro": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "now2": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "now3": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nowl": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "npng": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nsha": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nshe": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nshf": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nshw": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nwgt": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "nmdm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "nmed": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n001": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n004": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n005": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n006": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n008": {
+      "prefab": "arachnid"
+    },
+    "n009": {
+      "prefab": "arachnid"
+    },
+    "n00A": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00C": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00D": {
+      "prefab": "beast"
+    },
+    "n00E": {
+      "prefab": "beast"
+    },
+    "n00F": {
+      "prefab": "hydra"
+    },
+    "n00G": {
+      "prefab": "hydra"
+    },
+    "n00I": {
+      "file": "Barbarian.glb"
+    },
+    "n00J": {
+      "file": "Barbarian.glb"
+    },
+    "n00K": {
+      "prefab": "beast"
+    },
+    "n00L": {
+      "file": "Rogue.glb"
+    },
+    "n00M": {
+      "file": "Rogue.glb"
+    },
+    "E001": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n00N": {
+      "prefab": "treant"
+    },
+    "n00O": {
+      "prefab": "treant"
+    },
+    "n00P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n00Q": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00R": {
+      "prefab": "golem"
+    },
+    "n00V": {
+      "prefab": "golem"
+    },
+    "n00W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n00X": {
+      "prefab": "beast"
+    },
+    "h004": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n00Z": {
+      "prefab": "golem"
+    },
+    "n010": {
+      "prefab": "arachnid"
+    },
+    "n011": {
+      "prefab": "arachnid"
+    },
+    "n012": {
+      "prefab": "arachnid"
+    },
+    "n014": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n015": {
+      "prefab": "beast"
+    },
+    "n016": {
+      "prefab": "beast"
+    },
+    "n017": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n019": {
+      "prefab": "beast"
+    },
+    "n01A": {
+      "prefab": "beast"
+    },
+    "n01B": {
+      "prefab": "golem"
+    },
+    "n01C": {
+      "prefab": "golem"
+    },
+    "n01D": {
+      "prefab": "hydra"
+    },
+    "n01E": {
+      "prefab": "hydra"
+    },
+    "n01F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n01G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n01H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h009": {
+      "prefab": "golem"
+    },
+    "O006": {
+      "file": "Barbarian.glb"
+    },
+    "e008": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e009": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00A": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n00B": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n01K": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n01L": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "u001": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "u003": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "u004": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h00C": {
+      "prefab": "golem"
+    },
+    "h00D": {
+      "prefab": "golem"
+    },
+    "h00E": {
+      "prefab": "golem"
+    },
+    "n01J": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00Y": {
+      "prefab": "beast"
+    },
+    "n01M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n01N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n01O": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n01P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n013": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n01Q": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o007": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o008": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o009": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00A": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n01R": {
+      "prefab": "golem"
+    },
+    "n01S": {
+      "prefab": "golem"
+    },
+    "n01W": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n01Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n01Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n020": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n021": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n025": {
+      "prefab": "golem"
+    },
+    "h00H": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "u006": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h00I": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h00J": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "u007": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "u008": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h00K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h00L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n002": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h00N": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n027": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n028": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n029": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n02A": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n02B": {
+      "prefab": "hydra"
+    },
+    "n02C": {
+      "prefab": "hydra"
+    },
+    "n02D": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n01U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h00P": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "E00E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n01X": {
+      "prefab": "golem"
+    },
+    "N02E": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n02F": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h00Q": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "u009": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02K": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "e00H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "e00I": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "E00J": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n000": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n007": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h00V": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n01V": {
+      "file": "Barbarian.glb"
+    },
+    "n026": {
+      "file": "Rogue.glb"
+    },
+    "n02N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n022": {
+      "file": "Barbarian.glb"
+    },
+    "h010": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00N": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n02X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "e00O": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n03B": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00P": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n03C": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n03D": {
+      "prefab": "golem"
+    },
+    "h00O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h012": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h014": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03E": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03G": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03I": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03Q": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h015": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h016": {
+      "file": "Barbarian.glb"
+    },
+    "n03S": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03V": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n03X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h019": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h01A": {
+      "prefab": "golem"
+    },
+    "h01B": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01C": {
+      "prefab": "golem"
+    },
+    "h01J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01O": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h01K": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h01Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "u00E": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n040": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h01S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "o00J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n041": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n042": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n043": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n044": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n045": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n046": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n047": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n048": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n049": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04A": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04B": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04C": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04D": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h01X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n00S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n003": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "e00U": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04T": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04V": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04W": {
+      "prefab": "arachnid"
+    },
+    "h021": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h022": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h023": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04X": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n04Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h025": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n050": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h026": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n051": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h027": {
+      "prefab": "golem"
+    },
+    "h028": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n052": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n053": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n054": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n055": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n056": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n057": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n058": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "u00G": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "u00H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h029": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "U00I": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h02B": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n059": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05A": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02C": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05O": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05P": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05Q": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05R": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05S": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05T": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05V": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05W": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05X": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05Y": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05Z": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n060": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n061": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n062": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n063": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n064": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h02G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06V": {
+      "prefab": "hydra"
+    },
+    "h01L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02I": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06W": {
+      "prefab": "golem"
+    },
+    "h02L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06X": {
+      "prefab": "golem"
+    },
+    "h02M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02N": {
+      "file": "Mage.glb"
+    },
+    "h02O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n070": {
+      "prefab": "beast"
+    },
+    "n071": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05B": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05C": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05F": {
+      "prefab": "beast"
+    },
+    "n05G": {
+      "prefab": "beast"
+    },
+    "n05H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02U": {
+      "prefab": "golem"
+    },
+    "h02V": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h02Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h030": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05J": {
+      "prefab": "arachnid"
+    },
+    "n05I": {
+      "prefab": "hydra"
+    },
+    "n05L": {
+      "file": "Barbarian.glb"
+    },
+    "n05M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05K": {
+      "file": "Rogue.glb"
+    },
+    "n05N": {
+      "prefab": "treant"
+    },
+    "n072": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n073": {
+      "prefab": "golem"
+    },
+    "n074": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n075": {
+      "prefab": "beast"
+    },
+    "n076": {
+      "prefab": "golem"
+    },
+    "n077": {
+      "prefab": "hydra"
+    },
+    "n078": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n079": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n07A": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n07B": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h00S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h031": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07C": {
+      "prefab": "treant"
+    },
+    "h032": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h033": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07D": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h034": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h035": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h036": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h011": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h037": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h038": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h039": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03A": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03B": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03C": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n07F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07I": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07K": {
+      "prefab": "beast"
+    },
+    "n07L": {
+      "prefab": "beast"
+    },
+    "n07M": {
+      "prefab": "beast"
+    },
+    "n01T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "U00J": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h01E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n023": {
+      "prefab": "golem"
+    },
+    "n02I": {
+      "prefab": "golem"
+    },
+    "n065": {
+      "prefab": "arachnid"
+    },
+    "n066": {
+      "prefab": "arachnid"
+    },
+    "n067": {
+      "prefab": "arachnid"
+    },
+    "n069": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06A": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06B": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06C": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06D": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06E": {
+      "prefab": "golem"
+    },
+    "o00C": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h01G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "u00L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h01H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "pbar": {
+      "file": "Barbarian.glb"
+    },
+    "n06I": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06J": {
+      "prefab": "arachnid"
+    },
+    "n06K": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h03F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "O00D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03I": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "u00M": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n06N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n06T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07U": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07V": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n07Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n080": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n081": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n082": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n083": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n084": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n085": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n086": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n087": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n088": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n089": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08A": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08B": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08C": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08I": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08U": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08V": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n08Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n090": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n091": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n092": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n093": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n094": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n095": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n096": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n097": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n098": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n099": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09A": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09B": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09C": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09I": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "u00N": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h03J": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h03K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03U": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09Q": {
+      "file": "Knight.glb"
+    },
+    "n09R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09T": {
+      "file": "Mage.glb"
+    },
+    "n09U": {
+      "file": "Mage.glb"
+    },
+    "n09V": {
+      "file": "Mage.glb"
+    },
+    "o00E": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00F": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00K": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00L": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h00G": {
+      "prefab": "hydra"
+    },
+    "h00T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h00W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "u00O": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n09W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n09Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "o00I": {
+      "file": "Barbarian.glb"
+    },
+    "u00P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h00Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h040": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h041": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h042": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h043": {
+      "prefab": "hydra"
+    },
+    "e00M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0A1": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0A2": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h044": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h045": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h046": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0A5": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h047": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "N0A6": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0A7": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h048": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h049": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0A8": {
+      "prefab": "golem"
+    },
+    "h04A": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "U00T": {
+      "prefab": "beast"
+    },
+    "n0A9": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04B": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04C": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0AC": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n0AD": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h04H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04I": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0AA": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0AE": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AF": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AG": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04U": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04V": {
+      "prefab": "golem"
+    },
+    "h04W": {
+      "prefab": "golem"
+    },
+    "h04X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h04Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "H050": {
+      "file": "Rogue.glb"
+    },
+    "n0AH": {
+      "file": "Rogue.glb"
+    },
+    "h051": {
+      "file": "Rogue.glb"
+    },
+    "h052": {
+      "file": "Rogue.glb"
+    },
+    "h053": {
+      "file": "Rogue.glb"
+    },
+    "h054": {
+      "file": "Rogue.glb"
+    },
+    "h055": {
+      "file": "Rogue.glb"
+    },
+    "h056": {
+      "file": "Rogue.glb"
+    },
+    "n0AJ": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0AK": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "U00U": {
+      "prefab": "beast"
+    },
+    "E00Z": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n0AL": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h057": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h058": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h059": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05A": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05B": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05F": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "H05G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "N0AM": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00O": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00P": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00Q": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h05H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05I": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05J": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05L": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05O": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05R": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AN": {
+      "prefab": "golem"
+    },
+    "h05S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05T": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05U": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0AO": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AP": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AQ": {
+      "prefab": "hydra"
+    },
+    "n0AR": {
+      "prefab": "hydra"
+    },
+    "n0AS": {
+      "prefab": "hydra"
+    },
+    "n0AT": {
+      "prefab": "hydra"
+    },
+    "n0AU": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AV": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AW": {
+      "file": "Mage.glb"
+    },
+    "n024": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n02H": {
+      "prefab": "hydra"
+    },
+    "n02J": {
+      "prefab": "hydra"
+    },
+    "n02O": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h05V": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02Q": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02R": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02S": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02T": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h05W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02U": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h05Y": {
+      "prefab": "beast"
+    },
+    "h05Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h060": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h061": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02V": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h062": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h063": {
+      "prefab": "beast"
+    },
+    "oang": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "orbr": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "Aimp": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "HERO": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nws2": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nnom": {
+      "file": "Skeleton_Minion.glb"
+    }
+  },
+  "bosses": {
+    "Hamg": {
+      "file": "Mage.glb"
+    },
+    "Hblm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "Hmkg": {
+      "prefab": "golem"
+    },
+    "Hpal": {
+      "file": "Knight.glb"
+    },
+    "hdhw": {
+      "prefab": "hydra"
+    },
+    "hgry": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hkni": {
+      "file": "Knight.glb"
+    },
+    "hmtt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hphx": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hrif": {
+      "file": "Rogue.glb"
+    },
+    "hrtt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hspt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hwt2": {
+      "prefab": "golem"
+    },
+    "hwt3": {
+      "prefab": "golem"
+    },
+    "halt": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "harm": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hars": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hatw": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hbar": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hbla": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hcas": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hctw": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hgra": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hgtw": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "hhou": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "hkee": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hlum": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "htow": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "hwtw": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "osw2": {
+      "prefab": "beast"
+    },
+    "osw3": {
+      "prefab": "beast"
+    },
+    "Edem": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "Edmm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "Ekee": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "Emoo": {
+      "file": "Mage.glb"
+    },
+    "Ewar": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "echm": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "edcm": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ehip": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ehpr": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "emtg": {
+      "prefab": "golem"
+    },
+    "esen": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "espv": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "eaoe": {
+      "prefab": "treant"
+    },
+    "eaom": {
+      "prefab": "treant"
+    },
+    "eaow": {
+      "prefab": "treant"
+    },
+    "eate": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "edob": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "edos": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "egol": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "emow": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "etoa": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "etoe": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "etol": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "etrp": {
+      "prefab": "treant"
+    },
+    "Ucrl": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "Udea": {
+      "file": "Knight.glb"
+    },
+    "Udre": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "Ulic": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uabo": {
+      "prefab": "golem"
+    },
+    "ubsp": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "ucrm": {
+      "prefab": "arachnid"
+    },
+    "ucry": {
+      "prefab": "arachnid"
+    },
+    "ufro": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "uobs": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uaod": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ubon": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "ugol": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ugrv": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "unp1": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "unp2": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "unpl": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "usap": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "usep": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "uslh": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "utod": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "uzg1": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uzg2": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "uzig": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nfa1": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "nfa2": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "nfac": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "ninf": {
+      "prefab": "golem"
+    },
+    "nsbs": {
+      "prefab": "hydra"
+    },
+    "nsnp": {
+      "prefab": "hydra"
+    },
+    "nwgt": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n001": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n004": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n005": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n006": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00A": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00C": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00K": {
+      "prefab": "beast"
+    },
+    "n00L": {
+      "file": "Rogue.glb"
+    },
+    "n00M": {
+      "file": "Rogue.glb"
+    },
+    "E001": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n00N": {
+      "prefab": "treant"
+    },
+    "n00O": {
+      "prefab": "treant"
+    },
+    "n00P": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n00Q": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00R": {
+      "prefab": "golem"
+    },
+    "n00V": {
+      "prefab": "golem"
+    },
+    "n00W": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n00X": {
+      "prefab": "beast"
+    },
+    "h004": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n00Z": {
+      "prefab": "golem"
+    },
+    "n012": {
+      "prefab": "arachnid"
+    },
+    "n014": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n015": {
+      "prefab": "beast"
+    },
+    "n016": {
+      "prefab": "beast"
+    },
+    "n017": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n019": {
+      "prefab": "beast"
+    },
+    "n01A": {
+      "prefab": "beast"
+    },
+    "n01B": {
+      "prefab": "golem"
+    },
+    "n01C": {
+      "prefab": "golem"
+    },
+    "n01D": {
+      "prefab": "hydra"
+    },
+    "n01E": {
+      "prefab": "hydra"
+    },
+    "h009": {
+      "prefab": "golem"
+    },
+    "O006": {
+      "file": "Barbarian.glb"
+    },
+    "e008": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e009": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00A": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n00B": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n01K": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n01L": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h00D": {
+      "prefab": "golem"
+    },
+    "h00E": {
+      "prefab": "golem"
+    },
+    "n01J": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n00Y": {
+      "prefab": "beast"
+    },
+    "n01N": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n01O": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n013": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n01Q": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o008": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o009": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00A": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n01R": {
+      "prefab": "golem"
+    },
+    "n01S": {
+      "prefab": "golem"
+    },
+    "n01W": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n020": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n021": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n025": {
+      "prefab": "golem"
+    },
+    "h00H": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "u006": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h00I": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h00J": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "u007": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "u008": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n002": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h00N": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n027": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n028": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n029": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n02A": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n02B": {
+      "prefab": "hydra"
+    },
+    "n02C": {
+      "prefab": "hydra"
+    },
+    "n02D": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n01U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h00P": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "E00E": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n01X": {
+      "prefab": "golem"
+    },
+    "N02E": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n02F": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h00Q": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n02K": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00H": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "e00I": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "E00J": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00K": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h00V": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n01V": {
+      "file": "Barbarian.glb"
+    },
+    "n022": {
+      "file": "Barbarian.glb"
+    },
+    "h010": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n02X": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02Y": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n02Z": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "e00O": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n03B": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "e00P": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n03C": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n03D": {
+      "prefab": "golem"
+    },
+    "h012": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h014": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03E": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03G": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03Q": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h015": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h016": {
+      "file": "Barbarian.glb"
+    },
+    "n03S": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n03V": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h019": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h01O": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h01K": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n040": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h01U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n047": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n048": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n049": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04B": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04C": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04D": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04T": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n04U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h021": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n04X": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n050": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n051": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n052": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n053": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n054": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n055": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n056": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n057": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n058": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "u00G": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h029": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "U00I": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h02B": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n059": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05O": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05P": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05Q": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05R": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05S": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05T": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05V": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05W": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05X": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05Y": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n05Z": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n063": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n064": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06U": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06V": {
+      "prefab": "hydra"
+    },
+    "n06W": {
+      "prefab": "golem"
+    },
+    "n070": {
+      "prefab": "beast"
+    },
+    "n05I": {
+      "prefab": "hydra"
+    },
+    "n05L": {
+      "file": "Barbarian.glb"
+    },
+    "n05M": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n05K": {
+      "file": "Rogue.glb"
+    },
+    "n05N": {
+      "prefab": "treant"
+    },
+    "n072": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n073": {
+      "prefab": "golem"
+    },
+    "n074": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n075": {
+      "prefab": "beast"
+    },
+    "n076": {
+      "prefab": "golem"
+    },
+    "n077": {
+      "prefab": "hydra"
+    },
+    "n078": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n079": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n07A": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n07B": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n07C": {
+      "prefab": "treant"
+    },
+    "n07D": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h011": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "h03C": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n07M": {
+      "prefab": "beast"
+    },
+    "U00J": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n023": {
+      "prefab": "golem"
+    },
+    "n02I": {
+      "prefab": "golem"
+    },
+    "n065": {
+      "prefab": "arachnid"
+    },
+    "n066": {
+      "prefab": "arachnid"
+    },
+    "n067": {
+      "prefab": "arachnid"
+    },
+    "n069": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06A": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06B": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06C": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06D": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06E": {
+      "prefab": "golem"
+    },
+    "o00C": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n06I": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n06J": {
+      "prefab": "arachnid"
+    },
+    "n06K": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "O00D": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "h03J": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n09T": {
+      "file": "Mage.glb"
+    },
+    "n09U": {
+      "file": "Mage.glb"
+    },
+    "n09V": {
+      "file": "Mage.glb"
+    },
+    "o00F": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00K": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00L": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h046": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "N0A6": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "n0A8": {
+      "prefab": "golem"
+    },
+    "U00T": {
+      "prefab": "beast"
+    },
+    "n0AC": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n0AD": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n0AE": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AF": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "H050": {
+      "file": "Rogue.glb"
+    },
+    "U00U": {
+      "prefab": "beast"
+    },
+    "E00Z": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "n0AL": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "H05G": {
+      "file": "Skeleton_Minion.glb"
+    },
+    "N0AM": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00P": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "o00Q": {
+      "file": "Skeleton_Mage.glb"
+    },
+    "h05R": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AO": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AP": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AQ": {
+      "prefab": "hydra"
+    },
+    "n0AR": {
+      "prefab": "hydra"
+    },
+    "n0AS": {
+      "prefab": "hydra"
+    },
+    "n0AT": {
+      "prefab": "hydra"
+    },
+    "n0AU": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AV": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n0AW": {
+      "file": "Mage.glb"
+    },
+    "n024": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n02H": {
+      "prefab": "hydra"
+    },
+    "n02J": {
+      "prefab": "hydra"
+    },
+    "n02O": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "n02T": {
+      "file": "Skeleton_Warrior.glb"
+    },
+    "HERO": {
+      "file": "Skeleton_Minion.glb"
+    }
+  },
+  "items": {
+    "ckng": {
+      "prefab": "chest"
+    },
+    "ratf": {
+      "prefab": "blade"
+    },
+    "rde4": {
+      "prefab": "relic"
+    },
+    "whwd": {
+      "prefab": "chest"
+    },
+    "ofir": {
+      "prefab": "chest"
+    },
+    "ocor": {
+      "prefab": "chest"
+    },
+    "oven": {
+      "prefab": "chest"
+    },
+    "stwp": {
+      "prefab": "relic"
+    },
+    "shea": {
+      "prefab": "relic"
+    },
+    "dust": {
+      "prefab": "chest"
+    },
+    "tdex": {
+      "prefab": "chest"
+    },
+    "tint": {
+      "prefab": "chest"
+    },
+    "tstr": {
+      "prefab": "chest"
+    },
+    "phea": {
+      "prefab": "potion"
+    },
+    "pman": {
+      "prefab": "potion"
+    },
+    "moon": {
+      "prefab": "chest"
+    },
+    "skul": {
+      "prefab": "chest"
+    },
+    "mcri": {
+      "prefab": "chest"
+    },
+    "rnec": {
+      "prefab": "chest"
+    },
+    "tsct": {
+      "prefab": "chest"
+    },
+    "pams": {
+      "prefab": "potion"
+    },
+    "spre": {
+      "prefab": "relic"
+    },
+    "gold": {
+      "prefab": "chest"
+    },
+    "lmbr": {
+      "prefab": "chest"
+    },
+    "rspl": {
+      "prefab": "chest"
+    },
+    "rsps": {
+      "prefab": "chest"
+    },
+    "rspd": {
+      "prefab": "chest"
+    },
+    "rman": {
+      "prefab": "chest"
+    },
+    "rres": {
+      "prefab": "chest"
+    },
+    "rhe2": {
+      "prefab": "chest"
+    },
+    "rdis": {
+      "prefab": "chest"
+    },
+    "plcl": {
+      "prefab": "potion"
+    },
+    "vamp": {
+      "prefab": "potion"
+    },
+    "sreg": {
+      "prefab": "relic"
+    },
+    "ssan": {
+      "prefab": "relic"
+    },
+    "I000": {
+      "prefab": "blade"
+    },
+    "I001": {
+      "prefab": "chest"
+    },
+    "I002": {
+      "prefab": "chest"
+    },
+    "I003": {
+      "prefab": "relic"
+    },
+    "I004": {
+      "prefab": "chest"
+    },
+    "I005": {
+      "prefab": "chest"
+    },
+    "I006": {
+      "prefab": "relic"
+    },
+    "I007": {
+      "prefab": "chest"
+    },
+    "I008": {
+      "prefab": "chest"
+    },
+    "I009": {
+      "prefab": "chest"
+    },
+    "I00A": {
+      "prefab": "relic"
+    },
+    "I00B": {
+      "prefab": "chest"
+    },
+    "I00C": {
+      "prefab": "chest"
+    },
+    "I00D": {
+      "prefab": "relic"
+    },
+    "I00E": {
+      "prefab": "relic"
+    },
+    "I00F": {
+      "prefab": "chest"
+    },
+    "I00G": {
+      "prefab": "relic"
+    },
+    "I00H": {
+      "prefab": "chest"
+    },
+    "I00I": {
+      "prefab": "chest"
+    },
+    "I00J": {
+      "prefab": "relic"
+    },
+    "I00K": {
+      "prefab": "chest"
+    },
+    "I00L": {
+      "prefab": "blade"
+    },
+    "I00M": {
+      "prefab": "blade"
+    },
+    "I00N": {
+      "prefab": "chest"
+    },
+    "I00O": {
+      "prefab": "chest"
+    },
+    "I00P": {
+      "prefab": "relic"
+    },
+    "I00Q": {
+      "prefab": "relic"
+    },
+    "I00R": {
+      "prefab": "chest"
+    },
+    "I00S": {
+      "prefab": "chest"
+    },
+    "I00T": {
+      "prefab": "relic"
+    },
+    "I00U": {
+      "prefab": "relic"
+    },
+    "I00V": {
+      "prefab": "relic"
+    },
+    "I00W": {
+      "prefab": "relic"
+    },
+    "I00X": {
+      "prefab": "relic"
+    },
+    "I00Y": {
+      "prefab": "chest"
+    },
+    "I00Z": {
+      "prefab": "relic"
+    },
+    "I010": {
+      "prefab": "relic"
+    },
+    "I011": {
+      "prefab": "chest"
+    },
+    "I012": {
+      "prefab": "relic"
+    },
+    "I013": {
+      "prefab": "chest"
+    },
+    "I014": {
+      "prefab": "relic"
+    },
+    "I015": {
+      "prefab": "chest"
+    },
+    "I016": {
+      "prefab": "relic"
+    },
+    "I017": {
+      "prefab": "blade"
+    },
+    "I018": {
+      "prefab": "relic"
+    },
+    "I019": {
+      "prefab": "relic"
+    },
+    "I01E": {
+      "prefab": "relic"
+    },
+    "I01F": {
+      "prefab": "chest"
+    },
+    "I01G": {
+      "prefab": "relic"
+    },
+    "I01H": {
+      "prefab": "relic"
+    },
+    "I01I": {
+      "prefab": "chest"
+    },
+    "I01K": {
+      "prefab": "chest"
+    },
+    "I01L": {
+      "prefab": "relic"
+    },
+    "I01N": {
+      "prefab": "chest"
+    },
+    "I01O": {
+      "prefab": "relic"
+    },
+    "I01P": {
+      "prefab": "chest"
+    },
+    "I01Q": {
+      "prefab": "relic"
+    },
+    "I01R": {
+      "prefab": "chest"
+    },
+    "I01S": {
+      "prefab": "relic"
+    },
+    "I01Y": {
+      "prefab": "chest"
+    },
+    "I01Z": {
+      "prefab": "potion"
+    },
+    "I020": {
+      "prefab": "potion"
+    },
+    "I021": {
+      "prefab": "chest"
+    },
+    "I022": {
+      "prefab": "chest"
+    },
+    "I023": {
+      "prefab": "chest"
+    },
+    "I01D": {
+      "prefab": "chest"
+    },
+    "I01J": {
+      "prefab": "chest"
+    },
+    "I01B": {
+      "prefab": "chest"
+    },
+    "I01T": {
+      "prefab": "relic"
+    },
+    "I01U": {
+      "prefab": "chest"
+    },
+    "I01V": {
+      "prefab": "relic"
+    },
+    "I01W": {
+      "prefab": "relic"
+    },
+    "I01X": {
+      "prefab": "relic"
+    },
+    "I024": {
+      "prefab": "chest"
+    },
+    "I025": {
+      "prefab": "chest"
+    },
+    "I026": {
+      "prefab": "chest"
+    },
+    "I027": {
+      "prefab": "relic"
+    },
+    "I028": {
+      "prefab": "relic"
+    },
+    "I029": {
+      "prefab": "chest"
+    },
+    "I02A": {
+      "prefab": "relic"
+    },
+    "I02B": {
+      "prefab": "relic"
+    },
+    "I02C": {
+      "prefab": "relic"
+    },
+    "I02D": {
+      "prefab": "relic"
+    },
+    "I02E": {
+      "prefab": "blade"
+    },
+    "I02F": {
+      "prefab": "relic"
+    },
+    "I02G": {
+      "prefab": "chest"
+    },
+    "I02K": {
+      "prefab": "relic"
+    },
+    "I02L": {
+      "prefab": "blade"
+    },
+    "I02M": {
+      "prefab": "relic"
+    },
+    "I02N": {
+      "prefab": "relic"
+    },
+    "I02O": {
+      "prefab": "relic"
+    },
+    "I02P": {
+      "prefab": "chest"
+    },
+    "I02H": {
+      "prefab": "chest"
+    },
+    "I02I": {
+      "prefab": "chest"
+    },
+    "I02J": {
+      "prefab": "chest"
+    },
+    "I02Q": {
+      "prefab": "relic"
+    },
+    "I02R": {
+      "prefab": "chest"
+    },
+    "I02S": {
+      "prefab": "chest"
+    },
+    "I02T": {
+      "prefab": "chest"
+    },
+    "I02U": {
+      "prefab": "chest"
+    },
+    "I02V": {
+      "prefab": "chest"
+    },
+    "I02W": {
+      "prefab": "chest"
+    },
+    "I02X": {
+      "prefab": "relic"
+    },
+    "I02Y": {
+      "prefab": "chest"
+    },
+    "I02Z": {
+      "prefab": "chest"
+    },
+    "I030": {
+      "prefab": "chest"
+    },
+    "I031": {
+      "prefab": "chest"
+    },
+    "I032": {
+      "prefab": "chest"
+    },
+    "I033": {
+      "prefab": "chest"
+    },
+    "I034": {
+      "prefab": "relic"
+    },
+    "I035": {
+      "prefab": "blade"
+    },
+    "I036": {
+      "prefab": "blade"
+    },
+    "I037": {
+      "prefab": "chest"
+    },
+    "I038": {
+      "prefab": "chest"
+    },
+    "I039": {
+      "prefab": "chest"
+    },
+    "I03A": {
+      "prefab": "chest"
+    },
+    "I03B": {
+      "prefab": "relic"
+    },
+    "I03C": {
+      "prefab": "relic"
+    },
+    "I03D": {
+      "prefab": "blade"
+    },
+    "I03E": {
+      "prefab": "chest"
+    },
+    "I03F": {
+      "prefab": "chest"
+    },
+    "I03G": {
+      "prefab": "blade"
+    },
+    "I03H": {
+      "prefab": "chest"
+    },
+    "I03I": {
+      "prefab": "chest"
+    },
+    "I03J": {
+      "prefab": "chest"
+    },
+    "I03L": {
+      "prefab": "potion"
+    },
+    "I03M": {
+      "prefab": "potion"
+    },
+    "I03N": {
+      "prefab": "chest"
+    },
+    "I03O": {
+      "prefab": "chest"
+    },
+    "I03P": {
+      "prefab": "relic"
+    },
+    "I03Q": {
+      "prefab": "relic"
+    },
+    "I03R": {
+      "prefab": "blade"
+    },
+    "I03S": {
+      "prefab": "blade"
+    },
+    "I03T": {
+      "prefab": "chest"
+    },
+    "I03U": {
+      "prefab": "chest"
+    },
+    "I03V": {
+      "prefab": "relic"
+    },
+    "I03W": {
+      "prefab": "chest"
+    },
+    "I03X": {
+      "prefab": "relic"
+    },
+    "I03Y": {
+      "prefab": "chest"
+    },
+    "I03Z": {
+      "prefab": "blade"
+    },
+    "I040": {
+      "prefab": "relic"
+    },
+    "I041": {
+      "prefab": "chest"
+    },
+    "I042": {
+      "prefab": "chest"
+    },
+    "I043": {
+      "prefab": "relic"
+    },
+    "I044": {
+      "prefab": "relic"
+    },
+    "I045": {
+      "prefab": "relic"
+    },
+    "I046": {
+      "prefab": "relic"
+    },
+    "I047": {
+      "prefab": "relic"
+    },
+    "I048": {
+      "prefab": "relic"
+    },
+    "I04C": {
+      "prefab": "relic"
+    },
+    "I04D": {
+      "prefab": "chest"
+    },
+    "I04E": {
+      "prefab": "relic"
+    },
+    "I04F": {
+      "prefab": "chest"
+    },
+    "I03K": {
+      "prefab": "relic"
+    },
+    "I04G": {
+      "prefab": "relic"
+    },
+    "I04H": {
+      "prefab": "chest"
+    },
+    "I04I": {
+      "prefab": "relic"
+    },
+    "I04J": {
+      "prefab": "blade"
+    },
+    "I04K": {
+      "prefab": "relic"
+    },
+    "I04L": {
+      "prefab": "relic"
+    },
+    "I04M": {
+      "prefab": "chest"
+    },
+    "I04N": {
+      "prefab": "chest"
+    },
+    "I04O": {
+      "prefab": "chest"
+    },
+    "I04P": {
+      "prefab": "chest"
+    },
+    "I04Q": {
+      "prefab": "chest"
+    },
+    "I04R": {
+      "prefab": "chest"
+    },
+    "I04S": {
+      "prefab": "chest"
+    },
+    "I04T": {
+      "prefab": "chest"
+    },
+    "I04U": {
+      "prefab": "chest"
+    },
+    "I04V": {
+      "prefab": "chest"
+    },
+    "I04W": {
+      "prefab": "chest"
+    },
+    "I04X": {
+      "prefab": "chest"
+    },
+    "I04Y": {
+      "prefab": "chest"
+    },
+    "I06M": {
+      "prefab": "potion"
+    },
+    "I06O": {
+      "prefab": "potion"
+    },
+    "I06Q": {
+      "prefab": "relic"
+    },
+    "I06R": {
+      "prefab": "chest"
+    },
+    "I06S": {
+      "prefab": "chest"
+    },
+    "I06T": {
+      "prefab": "relic"
+    },
+    "I06W": {
+      "prefab": "relic"
+    },
+    "I06Y": {
+      "prefab": "chest"
+    },
+    "I06Z": {
+      "prefab": "relic"
+    },
+    "I01A": {
+      "prefab": "chest"
+    },
+    "I01M": {
+      "prefab": "chest"
+    },
+    "I06J": {
+      "prefab": "chest"
+    },
+    "I06L": {
+      "prefab": "relic"
+    },
+    "I071": {
+      "prefab": "chest"
+    },
+    "I072": {
+      "prefab": "chest"
+    },
+    "I073": {
+      "prefab": "chest"
+    },
+    "I074": {
+      "prefab": "relic"
+    },
+    "I076": {
+      "prefab": "chest"
+    },
+    "I077": {
+      "prefab": "relic"
+    },
+    "I079": {
+      "prefab": "chest"
+    },
+    "I07A": {
+      "prefab": "chest"
+    },
+    "I07B": {
+      "prefab": "relic"
+    },
+    "I07D": {
+      "prefab": "chest"
+    },
+    "I07E": {
+      "prefab": "chest"
+    },
+    "I07G": {
+      "prefab": "chest"
+    },
+    "I07K": {
+      "prefab": "chest"
+    },
+    "I07N": {
+      "prefab": "chest"
+    },
+    "I07P": {
+      "prefab": "relic"
+    },
+    "I07Q": {
+      "prefab": "relic"
+    },
+    "I07S": {
+      "prefab": "relic"
+    },
+    "I07O": {
+      "prefab": "chest"
+    },
+    "I07T": {
+      "prefab": "chest"
+    },
+    "I04A": {
+      "prefab": "chest"
+    },
+    "I04B": {
+      "prefab": "chest"
+    },
+    "I063": {
+      "prefab": "relic"
+    },
+    "I07V": {
+      "prefab": "relic"
+    },
+    "I07W": {
+      "prefab": "chest"
+    },
+    "I07Y": {
+      "prefab": "chest"
+    },
+    "I080": {
+      "prefab": "chest"
+    },
+    "I081": {
+      "prefab": "relic"
+    },
+    "I082": {
+      "prefab": "chest"
+    },
+    "I083": {
+      "prefab": "chest"
+    },
+    "I084": {
+      "prefab": "chest"
+    },
+    "I086": {
+      "prefab": "relic"
+    },
+    "I087": {
+      "prefab": "chest"
+    },
+    "I08C": {
+      "prefab": "chest"
+    },
+    "I08E": {
+      "prefab": "relic"
+    },
+    "I08G": {
+      "prefab": "chest"
+    },
+    "I08J": {
+      "prefab": "relic"
+    },
+    "I08K": {
+      "prefab": "chest"
+    },
+    "I08L": {
+      "prefab": "blade"
+    },
+    "I08M": {
+      "prefab": "chest"
+    },
+    "I08N": {
+      "prefab": "blade"
+    },
+    "I08O": {
+      "prefab": "chest"
+    },
+    "I08P": {
+      "prefab": "chest"
+    },
+    "I08Q": {
+      "prefab": "chest"
+    },
+    "I08S": {
+      "prefab": "chest"
+    },
+    "I08T": {
+      "prefab": "relic"
+    },
+    "I08U": {
+      "prefab": "chest"
+    },
+    "I08W": {
+      "prefab": "blade"
+    },
+    "I08X": {
+      "prefab": "blade"
+    },
+    "I068": {
+      "prefab": "chest"
+    },
+    "I06E": {
+      "prefab": "relic"
+    },
+    "I066": {
+      "prefab": "chest"
+    },
+    "I06K": {
+      "prefab": "chest"
+    },
+    "I06C": {
+      "prefab": "chest"
+    },
+    "I06D": {
+      "prefab": "chest"
+    },
+    "I069": {
+      "prefab": "chest"
+    },
+    "I07L": {
+      "prefab": "chest"
+    },
+    "I07F": {
+      "prefab": "chest"
+    },
+    "I06I": {
+      "prefab": "chest"
+    },
+    "I067": {
+      "prefab": "chest"
+    },
+    "I06H": {
+      "prefab": "chest"
+    },
+    "I01C": {
+      "prefab": "chest"
+    },
+    "I06F": {
+      "prefab": "potion"
+    },
+    "I06G": {
+      "prefab": "potion"
+    },
+    "I06P": {
+      "prefab": "potion"
+    },
+    "I06N": {
+      "prefab": "potion"
+    },
+    "I07U": {
+      "prefab": "chest"
+    },
+    "I08Y": {
+      "prefab": "chest"
+    },
+    "I08Z": {
+      "prefab": "relic"
+    },
+    "I090": {
+      "prefab": "chest"
+    },
+    "I091": {
+      "prefab": "chest"
+    },
+    "I092": {
+      "prefab": "relic"
+    },
+    "I093": {
+      "prefab": "chest"
+    },
+    "I094": {
+      "prefab": "chest"
+    },
+    "I095": {
+      "prefab": "chest"
+    },
+    "I096": {
+      "prefab": "relic"
+    },
+    "I097": {
+      "prefab": "relic"
+    },
+    "I098": {
+      "prefab": "relic"
+    },
+    "I099": {
+      "prefab": "relic"
+    },
+    "I09A": {
+      "prefab": "blade"
+    },
+    "I09B": {
+      "prefab": "blade"
+    },
+    "I09C": {
+      "prefab": "relic"
+    },
+    "I09D": {
+      "prefab": "chest"
+    },
+    "I09G": {
+      "prefab": "chest"
+    },
+    "I09H": {
+      "prefab": "chest"
+    },
+    "I09I": {
+      "prefab": "relic"
+    },
+    "I09J": {
+      "prefab": "chest"
+    },
+    "I09K": {
+      "prefab": "relic"
+    },
+    "I09L": {
+      "prefab": "chest"
+    },
+    "I09M": {
+      "prefab": "chest"
+    },
+    "I09N": {
+      "prefab": "chest"
+    },
+    "I09O": {
+      "prefab": "relic"
+    },
+    "I09P": {
+      "prefab": "chest"
+    },
+    "I09Q": {
+      "prefab": "relic"
+    },
+    "I09R": {
+      "prefab": "relic"
+    },
+    "I09S": {
+      "prefab": "chest"
+    },
+    "I09T": {
+      "prefab": "relic"
+    },
+    "I09U": {
+      "prefab": "chest"
+    },
+    "I09V": {
+      "prefab": "chest"
+    },
+    "I09W": {
+      "prefab": "relic"
+    },
+    "I09X": {
+      "prefab": "chest"
+    },
+    "I09Y": {
+      "prefab": "chest"
+    },
+    "I09Z": {
+      "prefab": "relic"
+    },
+    "I0A0": {
+      "prefab": "chest"
+    },
+    "I09E": {
+      "prefab": "chest"
+    },
+    "I09F": {
+      "prefab": "chest"
+    },
+    "I0A1": {
+      "prefab": "chest"
+    },
+    "I0A2": {
+      "prefab": "chest"
+    },
+    "I0A3": {
+      "prefab": "blade"
+    },
+    "I0A4": {
+      "prefab": "blade"
+    },
+    "I0A5": {
+      "prefab": "relic"
+    },
+    "I07H": {
+      "prefab": "chest"
+    },
+    "I07I": {
+      "prefab": "chest"
+    },
+    "I07J": {
+      "prefab": "chest"
+    },
+    "I0A6": {
+      "prefab": "chest"
+    },
+    "I0A7": {
+      "prefab": "blade"
+    },
+    "I0A8": {
+      "prefab": "chest"
+    },
+    "I0A9": {
+      "prefab": "relic"
+    },
+    "I0AA": {
+      "prefab": "chest"
+    },
+    "I0AB": {
+      "prefab": "chest"
+    },
+    "I0AC": {
+      "prefab": "relic"
+    },
+    "I0AE": {
+      "prefab": "relic"
+    },
+    "I0AF": {
+      "prefab": "relic"
+    },
+    "I0AG": {
+      "prefab": "relic"
+    },
+    "I0AH": {
+      "prefab": "chest"
+    },
+    "I049": {
+      "prefab": "chest"
+    },
+    "I04Z": {
+      "prefab": "relic"
+    },
+    "I050": {
+      "prefab": "blade"
+    },
+    "I051": {
+      "prefab": "blade"
+    },
+    "I052": {
+      "prefab": "blade"
+    },
+    "I053": {
+      "prefab": "chest"
+    },
+    "I054": {
+      "prefab": "chest"
+    },
+    "I055": {
+      "prefab": "relic"
+    },
+    "I056": {
+      "prefab": "chest"
+    },
+    "I057": {
+      "prefab": "chest"
+    },
+    "I058": {
+      "prefab": "relic"
+    },
+    "I059": {
+      "prefab": "relic"
+    },
+    "I05A": {
+      "prefab": "chest"
+    },
+    "I05B": {
+      "prefab": "relic"
+    },
+    "I05C": {
+      "prefab": "chest"
+    },
+    "I05D": {
+      "prefab": "chest"
+    },
+    "I05E": {
+      "prefab": "relic"
+    },
+    "I05F": {
+      "prefab": "chest"
+    },
+    "I05G": {
+      "prefab": "relic"
+    },
+    "I05H": {
+      "prefab": "chest"
+    },
+    "I05I": {
+      "prefab": "chest"
+    },
+    "I05J": {
+      "prefab": "relic"
+    },
+    "I05K": {
+      "prefab": "chest"
+    },
+    "I05L": {
+      "prefab": "relic"
+    },
+    "I05M": {
+      "prefab": "relic"
+    },
+    "I05N": {
+      "prefab": "chest"
+    },
+    "I05O": {
+      "prefab": "chest"
+    },
+    "I05P": {
+      "prefab": "chest"
+    },
+    "I05Q": {
+      "prefab": "chest"
+    },
+    "I05R": {
+      "prefab": "relic"
+    },
+    "I05S": {
+      "prefab": "relic"
+    },
+    "I05U": {
+      "prefab": "chest"
+    },
+    "I05T": {
+      "prefab": "chest"
+    },
+    "I05W": {
+      "prefab": "chest"
+    },
+    "I05V": {
+      "prefab": "relic"
+    },
+    "I05X": {
+      "prefab": "chest"
+    },
+    "I05Y": {
+      "prefab": "chest"
+    },
+    "I0AD": {
+      "prefab": "chest"
+    },
+    "I05Z": {
+      "prefab": "blade"
+    },
+    "I060": {
+      "prefab": "blade"
+    },
+    "I061": {
+      "prefab": "blade"
+    },
+    "I062": {
+      "prefab": "chest"
+    },
+    "I064": {
+      "prefab": "chest"
+    },
+    "I065": {
+      "prefab": "relic"
+    },
+    "I06A": {
+      "prefab": "relic"
+    },
+    "I06B": {
+      "prefab": "relic"
+    },
+    "I06U": {
+      "prefab": "relic"
+    },
+    "I06V": {
+      "prefab": "relic"
+    },
+    "I06X": {
+      "prefab": "chest"
+    },
+    "I070": {
+      "prefab": "chest"
+    },
+    "I075": {
+      "prefab": "relic"
+    },
+    "I078": {
+      "prefab": "blade"
+    },
+    "I07C": {
+      "prefab": "blade"
+    },
+    "I07M": {
+      "prefab": "chest"
+    },
+    "I07R": {
+      "prefab": "chest"
+    },
+    "I07X": {
+      "prefab": "chest"
+    },
+    "I07Z": {
+      "prefab": "relic"
+    },
+    "I085": {
+      "prefab": "relic"
+    },
+    "I088": {
+      "prefab": "relic"
+    },
+    "I089": {
+      "prefab": "relic"
+    },
+    "I08A": {
+      "prefab": "relic"
+    },
+    "I08B": {
+      "prefab": "chest"
+    },
+    "I08D": {
+      "prefab": "chest"
+    },
+    "I08F": {
+      "prefab": "relic"
+    },
+    "I08H": {
+      "prefab": "relic"
+    },
+    "I08I": {
+      "prefab": "blade"
+    },
+    "I08R": {
+      "prefab": "blade"
+    },
+    "I08V": {
+      "prefab": "blade"
+    },
+    "I0AI": {
+      "prefab": "chest"
+    },
+    "I0AJ": {
+      "prefab": "potion"
+    },
+    "I0AK": {
+      "prefab": "potion"
+    },
+    "I0AL": {
+      "prefab": "chest"
+    },
+    "I0AM": {
+      "prefab": "chest"
+    },
+    "I0AN": {
+      "prefab": "relic"
+    },
+    "I0AO": {
+      "prefab": "chest"
+    },
+    "I0AP": {
+      "prefab": "chest"
+    },
+    "I0AQ": {
+      "prefab": "relic"
+    },
+    "I0AR": {
+      "prefab": "chest"
+    },
+    "I0AS": {
+      "prefab": "chest"
+    },
+    "I0AT": {
+      "prefab": "chest"
+    },
+    "I0AU": {
+      "prefab": "chest"
+    },
+    "I0AV": {
+      "prefab": "chest"
+    },
+    "I0AW": {
+      "prefab": "chest"
+    },
+    "I0AX": {
+      "prefab": "chest"
+    },
+    "I0AY": {
+      "prefab": "chest"
+    },
+    "I0AZ": {
+      "prefab": "chest"
+    },
+    "I0B0": {
+      "prefab": "chest"
+    },
+    "I0B1": {
+      "prefab": "chest"
+    },
+    "I0B2": {
+      "prefab": "chest"
+    },
+    "I0B3": {
+      "prefab": "relic"
+    },
+    "I0B4": {
+      "prefab": "relic"
+    },
+    "I0B5": {
+      "prefab": "relic"
+    },
+    "I0B6": {
+      "prefab": "relic"
+    },
+    "I0B7": {
+      "prefab": "chest"
+    },
+    "I0B8": {
+      "prefab": "chest"
+    },
+    "TWN1": {
+      "prefab": "chest"
+    },
+    "TWN2": {
+      "prefab": "chest"
+    },
+    "TWN3": {
+      "prefab": "chest"
+    },
+    "TALT": {
+      "prefab": "chest"
+    },
+    "mdpb": {
+      "prefab": "chest"
+    }
+  }
+}

@@ -1,0 +1,775 @@
+"use strict";
+const { Runtime } = require("../engine/runtime.cjs");
+const { data, four, raw, list, field, tooltip } = require("../engine/data.cjs");
+const { isPassive } = require("../engine/combat.cjs");
+const { ru, desc, icon } = require("./catalog.cjs");
+const { rules, validOptions } = require("./rules.cjs");
+const DT = 1 / 30;
+const n = (v) => Math.round(Number(v) || 0);
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+const scenery = {
+  n02S: "ice",
+  n02Q: "ice",
+  n02P: "crystal",
+  n06L: "tomb",
+  h029: "pulse",
+  h033: "pulseRune",
+  n06H: "pulseRune",
+  h04R: "chargeWarning",
+  h016: "charge",
+  n07E: "whirlwind",
+};
+const visibleSupport = new Set(["u00H", "n01V", "ohwd"]);
+const propForms = {
+  LTbr: "barrel",
+  LTbs: "barrel",
+  LTex: "powder",
+  LTba: "crate",
+  B003: "crate",
+  B001: "ward",
+  B002: "ice",
+  B004: "portal",
+  B005: "rock",
+  B006: "platform",
+  B007: "platform",
+  B008: "platform",
+  B009: "rift",
+};
+const knownSkill = (a) =>
+  a &&
+  a.Name &&
+  a.Name !== "_" &&
+  a.Art &&
+  a.Art !== "_" &&
+  (!isPassive(a) || a.Hotkey);
+class Match {
+  constructor(roster, settings = {}, seed) {
+    this.roster = roster.map((p) => ({ ...p }));
+    this.settings = settings;
+    this.ready = new Set();
+    this.e = new Runtime(this.roster, seed);
+    const e = this.e;
+    this.frame = 0;
+    this.result = null;
+    for (let i = 0; i < 60; i++) e.tick(DT);
+    e.g.Qc = settings.difficulty || 2;
+    e.invoke(e.f.UZ);
+    const options = validOptions(settings.options);
+    for (const rule of rules)
+      if (options[rule.id]) e.g[rule.variable] = options[rule.id];
+    if (rules.slice(0, 8).some((rule) => options[rule.id])) e.invoke(e.f.wZ);
+    e.g.qc = settings.mode || 1;
+    e.withContext({ GetTriggerPlayer: e.g.KB }, () => e.invoke(e.f.M4));
+    for (let i = 0; i < 90; i++) e.tick(DT);
+    this.drafting = settings.mode === 3;
+    if (!this.drafting && [2, 4].includes(e.g.sc)) {
+      for (
+        let j = 0;
+        j < 600 && !this.roster.every((p, i) => this.hero(i));
+        j++
+      )
+        e.tick(DT);
+      if (!this.roster.every((p, i) => this.hero(i)))
+        throw Error("Карта не закончила случайный выбор героев");
+    } else if (!this.drafting)
+      for (const [i, p] of this.roster.entries()) {
+        this.pick(i, p.hero);
+        if (!this.hero(i)?.hero) throw Error("Карта не выдала героя " + p.hero);
+      }
+    e.events.length = 0;
+    this.started = e.time;
+    this.prevWave = 0;
+    this.buys = new Map();
+  }
+  pick(i, id) {
+    const e = this.e;
+    const tavern =
+      [...e.units.values()].find((u) => u.stockUnits.has(id)) ||
+      e.obj(e.g.Di[1]);
+    const sold = e.api.CreateUnit(e.players[i], four(id), -50, 1000, 270);
+    e.event("SELL", tavern.id, {
+      GetSellingUnit: tavern.id,
+      GetSoldUnit: sold,
+      GetBuyingUnit: e.g.da[i + 1],
+    });
+  }
+  mayDraft(i) {
+    const e = this.e;
+    return (
+      this.drafting &&
+      !this.hero(i) &&
+      e.api.GetPlayerTechMaxAllowed(e.players[i], four("HERO")) === 1
+    );
+  }
+  draftChoice(i, id) {
+    const e = this.e,
+      position = data.heroes.indexOf(id);
+    if (!this.mayDraft(i)) return "Дождитесь своего хода";
+    if (position < 0 || !e.invoke(e.f.v2, position + 1))
+      return "Герой недоступен";
+    this.pick(i, id);
+  }
+  hero(i) {
+    return this.e.units.get(this.e.g.ar[i + 1]);
+  }
+  prep() {
+    const e = this.e;
+    return e.schedules.has(e.g.nr) && !e.g.Mr && !e.g.cr;
+  }
+  shops() {
+    return [...this.e.units.values()].filter(
+      (u) => !u.dead && !u.hidden && u.stockItems.size > 0,
+    );
+  }
+  abilityInfo(u) {
+    const e = this.e;
+    const result = [];
+    for (const [id, level] of Object.entries(u.abilities)) {
+      const a = data.abilities[id];
+      if (
+        !knownSkill(a) ||
+        e.obj(u.owner).available[id] === false ||
+        ["AInv", "A001", "A197", "A0PC"].includes(id)
+      )
+        continue;
+      const hotkey = String(a.Hotkey || "")
+        .split(",")[0]
+        .toUpperCase();
+      const passive = isPassive(a);
+      if (!hotkey && !passive) continue;
+      result.push({
+        id,
+        l: level,
+        name: ru(a.Name),
+        key: hotkey,
+        icon: icon(a),
+        desc: desc(a, level),
+        passive,
+        mp: field(a, "Cost", level),
+        cd: Math.max(0, (u.cooldowns[id] || 0) - e.time),
+        range: field(a, "Rng", level),
+        order: a.Order || "",
+        point: a.code === "ANcl" ? field(a, "DataB", level) : null,
+      });
+    }
+    return result;
+  }
+  upgrades(i) {
+    const e = this.e,
+      p = e.obj(e.players[i]),
+      panel = e.obj(e.g.da[i + 1]);
+    return list(panel.def?.Researches).map((id) => {
+      const a = data.upgrades[id],
+        lv = p.tech[four(id)] || 0;
+      return {
+        id,
+        name: ru(String(a.Name || id).split('","')[0]),
+        level: lv,
+        max: a.maxlevel || 1,
+        cost: (a.lumberbase || 0) + lv * (a.lumbermod || 0),
+        icon: icon(a),
+        desc: desc(a, Math.max(1, lv + 1)),
+        locked:
+          (p.maxTech[four(id)] ?? -1) === 0 ||
+          (id.startsWith("R00") &&
+            "EFGHIJ".includes(id[3]) &&
+            list(panel.def.Researches)
+              .slice(0, 6)
+              .some((k) => (p.tech[four(k)] || 0) < 10)),
+      };
+    });
+  }
+  command(i, m) {
+    const e = this.e,
+      p = e.obj(e.players[i]);
+    let u = this.hero(i);
+    if (m.actor && ["cast", "stop", "move", "attack"].includes(m.kind)) {
+      const selected = e.units.get(m.actor);
+      if (
+        !selected ||
+        selected.owner !== p.id ||
+        selected.abilities.Aloc ||
+        (!selected.def.weapsOn && !visibleSupport.has(selected.type)) ||
+        selected.hidden ||
+        selected.dead
+      )
+        return "Союзник недоступен";
+      u = selected;
+    }
+    if (this.result) return "Матч завершён";
+    if (
+      m.kind === "betKey" &&
+      e.obj(e.g.Te).enabled &&
+      ["LEFT", "RIGHT", "UP", "DOWN"].includes(m.key)
+    ) {
+      const event =
+        e.g["EVENT_PLAYER_ARROW_" + m.key + "_" + (m.held ? "DOWN" : "UP")];
+      e.fire(
+        "player",
+        event,
+        { GetTriggerPlayer: p.id, GetTriggerEventId: event },
+        (r) => r.player === p.id,
+      );
+      return;
+    }
+    if (m.kind === "dialog") {
+      const d = e.obj(p.dialog);
+      if (!d.buttons?.includes(m.button)) return;
+      p.dialog = 0;
+      const ctx = {
+        GetTriggerPlayer: p.id,
+        GetClickedDialog: d.id,
+        GetClickedButton: m.button,
+      };
+      e.fire("button", m.button, ctx);
+      e.fire("dialog", d.id, ctx);
+      return;
+    }
+    if (m.kind === "draft") return this.draftChoice(i, m.id);
+    if (this.drafting && m.kind !== "chat") return;
+    if (!u && m.kind !== "chat") return;
+    if (m.kind === "skip") {
+      if (!this.prep()) return;
+      this.ready.add(i);
+      return;
+    }
+    if (m.kind === "chat") {
+      const txt = String(m.text || "")
+        .trim()
+        .slice(0, 180);
+      if (txt) {
+        if (txt.startsWith("-")) e.chat(p.id, txt);
+        else e.notice(this.roster[i].name + " · " + txt);
+      }
+      return;
+    }
+    if (m.kind === "learn") {
+      if (!e.api.learn(u.id, four(String(m.id || ""))))
+        return "Не хватает очков или уровня героя";
+      return;
+    }
+    if (m.kind === "research") {
+      const a = this.upgrades(i).find((v) => v.id === m.id);
+      if (!a || a.locked || a.level >= a.max) return "Улучшение недоступно";
+      if ((p.state[2] || 0) < a.cost) return "Не хватает душ";
+      const id = four(a.id);
+      e.api.SetPlayerState(p.id, 2, p.state[2] - a.cost);
+      p.tech[id] = a.level + 1;
+      for (const z of e.units.values())
+        if (z.owner === p.id) e.api.invalidate(z);
+      const panel = e.g.da[i + 1];
+      e.event("RESEARCH_FINISH", panel, {
+        GetResearchingUnit: panel,
+        GetResearched: id,
+      });
+      return;
+    }
+    if (m.kind === "quickbuy") {
+      e.g.Ix[i + 1] = !e.g.Ix[i + 1];
+      return;
+    }
+    if (u.dead || u.hidden) return "Герой недоступен";
+    const panel = e.obj(e.g.da[i + 1]);
+    const carrier = m.bag && panel.inventory ? panel : u;
+    const validSlot = Number.isInteger(m.slot) && m.slot >= 0 && m.slot < 6;
+    if (m.kind === "buy") {
+      const d = data.items[m.id],
+        shop = this.shops().find((s) => s.stockItems.has(m.id));
+      if (!d || !shop) return "Товар недоступен";
+      const gold = d.goldcost || 0,
+        souls = d.lumbercost || 0;
+      if ((p.state[1] || 0) < gold || (p.state[2] || 0) < souls)
+        return "Не хватает золота или душ";
+      const restocks = (shop.restocks.get(m.id) || []).filter(
+        (t) => t > e.time + 1e-8,
+      );
+      const maximum = Number(d.stockMax) || 1;
+      if (restocks.length >= maximum) return "Товар пополняется";
+      const refill = Number(d.stockRegen) || 0;
+      if (refill > 0) {
+        restocks.push((restocks.at(-1) || e.time) + refill);
+        shop.restocks.set(m.id, restocks);
+      }
+      const recipient = carrier;
+      e.api.SetPlayerState(p.id, 1, (p.state[1] || 0) - gold);
+      e.api.SetPlayerState(p.id, 2, (p.state[2] || 0) - souls);
+      const it = e.api.CreateItem(four(m.id), u.x, u.y);
+      e.api.SetItemUserData(it, i + 1);
+      e.event("SELL_ITEM", shop.id, {
+        GetSellingUnit: shop.id,
+        GetBuyingUnit: recipient.id,
+        GetSoldItem: it,
+      });
+      if (e.items.has(it)) e.api.UnitAddItem(recipient.id, it);
+      return;
+    }
+    if (["drop", "sell", "transfer", "use"].includes(m.kind)) {
+      if (!validSlot) return;
+      const id = carrier.inventory[m.slot];
+      if (!id) return "Пустая ячейка";
+      const it = e.obj(id);
+      if (m.kind === "drop") {
+        e.api.UnitRemoveItem(carrier.id, id);
+        e.api.SetItemPosition(id, u.x + 40, u.y);
+        return;
+      }
+      if (m.kind === "transfer") {
+        const dest = carrier === u ? panel : u;
+        if (!dest.inventory?.includes(0)) return "Нет свободной ячейки";
+        e.api.UnitRemoveItem(carrier.id, id);
+        e.api.UnitAddItem(dest.id, id);
+        return;
+      }
+      if (m.kind === "sell") {
+        if (!it.def.pawnable) return "Предмет нельзя продать";
+        const value = Math.floor((it.def.goldcost || 0) * 0.5);
+        e.api.RemoveItem(id);
+        e.api.SetPlayerState(p.id, 1, (p.state[1] || 0) + value);
+        return;
+      }
+      if (carrier !== u) return "Переложите предмет герою";
+      const t = e.units.get(m.target) || e.items.get(m.target);
+      return e.api.useItem(
+        u.id,
+        id,
+        t?.id || 0,
+        t?.x ?? (Number.isFinite(m.x) ? m.x : u.x),
+        t?.y ?? (Number.isFinite(m.y) ? m.y : u.y),
+      )
+        ? undefined
+        : "Предмет сейчас недоступен";
+    }
+    if (m.kind === "stop") {
+      e.api.IssueImmediateOrder(u.id, "stop");
+      return;
+    }
+    if (m.kind === "move" || m.kind === "attack") {
+      if (u.paused) return;
+      const t =
+        e.units.get(m.target) ||
+        e.items.get(m.target) ||
+        e.destructibles.get(m.target);
+      if (
+        t &&
+        !t.dead &&
+        !t.hidden &&
+        !t.carrier &&
+        (t.kind === "item" ||
+          t.kind === "destructable" ||
+          e.api.IsUnitEnemy(t.id, u.owner))
+      )
+        e.api.IssueTargetOrder(
+          u.id,
+          t.kind === "item" ? "smart" : "attack",
+          t.id,
+        );
+      else if (Number.isFinite(m.x) && Number.isFinite(m.y)) {
+        const [x, y] = this.destination(m.x, m.y);
+        e.api.IssuePointOrder(
+          u.id,
+          m.kind === "move" ? "move" : "attack",
+          x,
+          y,
+        );
+      }
+      return;
+    }
+    if (m.kind === "cast") {
+      const a = this.abilityInfo(u).find((a) => a.id === m.id && !a.passive);
+      if (!a) return "Способность недоступна";
+      const instant = a.point === 0 || !a.range;
+      const t = instant ? null : e.units.get(m.target);
+      if (!t && a.point === 1) return "Выберите цель для способности";
+      const x = instant ? u.x : (t?.x ?? (Number.isFinite(m.x) ? m.x : u.x)),
+        y = instant ? u.y : (t?.y ?? (Number.isFinite(m.y) ? m.y : u.y));
+      if (
+        !a.cd &&
+        u.mp >= a.mp &&
+        !u.paused &&
+        a.range > 0 &&
+        Math.hypot(x - u.x, y - u.y) > a.range + 65
+      ) {
+        u.pendingCast = { id: a.id, target: t?.id || 0, x, y, range: a.range };
+        u.target = 0;
+        u.goal = null;
+        u.route = null;
+        return;
+      }
+      u.pendingCast = null;
+      if (!e.api.cast(u.id, a.id, t?.id || 0, x, y))
+        return a.cd
+          ? "Способность перезаряжается"
+          : u.mp < a.mp
+            ? "Не хватает маны"
+            : "Цель вне радиуса или герой обездвижен";
+      return;
+    }
+  }
+  destination(x, y) {
+    const e = this.e,
+      r = e.obj(e.g.bj_mapInitialPlayableArea);
+    return [clamp(x, r.x1, r.x2), clamp(y, r.y1, r.y2)];
+  }
+  bot(i) {
+    const u = this.hero(i);
+    if (!u || u.dead) return;
+    const skills = list(u.def.heroAbilList);
+    if (u.skillPoints)
+      for (const id of [
+        skills[3],
+        skills[0],
+        skills[1],
+        skills[2],
+        skills[4],
+      ].filter(Boolean))
+        if (this.e.api.learn(u.id, four(id))) break;
+    if (this.prep()) {
+      this.ready.add(i);
+      if (this.buys.get(i) !== this.e.g.Vr) {
+        const owns = (id) => u.inventory.some((h) => this.e.obj(h).type === id);
+        const purchases =
+          this.e.g.Vr <= 1
+            ? ["I04J", "I04Q"]
+            : ["I032", "I08P", "I04K", "I04L", "I04Y"];
+        for (const id of purchases) {
+          const upgraded = owns("I001");
+          if (id === "I032" && (upgraded || owns("I003"))) continue;
+          if (id !== "I032" && this.boughtItems?.get(i)?.has(id)) continue;
+          if (!u.inventory.includes(0)) break;
+          const error = this.command(i, { kind: "buy", id });
+          if (!error) {
+            this.boughtItems ??= new Map();
+            if (!this.boughtItems.has(i)) this.boughtItems.set(i, new Set());
+            this.boughtItems.get(i).add(id);
+          }
+        }
+        const recipe = u.inventory.findIndex(
+          (h) => this.e.obj(h).type === "I003",
+        );
+        if (recipe >= 0) this.command(i, { kind: "use", slot: recipe });
+        for (const id of ["R002", "R001", "R000", "R006"])
+          this.command(i, { kind: "research", id });
+        this.buys.set(i, this.e.g.Vr);
+      }
+      return;
+    }
+    const target = this.e.api.nearest(u, 1100);
+    if (target) {
+      if (!u.target) this.command(i, { kind: "attack", target: target.id });
+      const spell = this.abilityInfo(u).find(
+        (a) => !a.passive && !a.cd && a.mp <= u.mp,
+      );
+      if (spell)
+        this.command(i, { kind: "cast", id: spell.id, target: target.id });
+    }
+  }
+  tick() {
+    if (this.result) return;
+    const e = this.e;
+    e.tick(DT);
+    this.frame++;
+    if (this.drafting) {
+      if (this.frame % 15 === 0)
+        this.roster.forEach((p, i) => {
+          if (p.bot && this.mayDraft(i)) e.invoke(e.f.O2, e.players[i]);
+        });
+      this.drafting = !this.roster.every(
+        (p, i) => this.hero(i) && !this.hero(i).hidden,
+      );
+      if (this.drafting) return;
+    }
+    if (this.frame % 15 === 0) {
+      for (let i = 0; i < this.roster.length; i++)
+        if (this.roster[i].bot) this.bot(i);
+    }
+    if (this.ready.size === this.roster.length && this.prep()) {
+      this.ready.clear();
+      for (
+        let j = 0;
+        j < 3200 && this.prep() && e.api.TimerGetRemaining(e.g.nr) > 1;
+        j++
+      )
+        e.tick(DT);
+      e.events.length = 0;
+    }
+    if (this.prevWave !== e.g.Vr || !this.prep()) {
+      this.ready.clear();
+      this.prevWave = e.g.Vr;
+    }
+    const results = e.results || {};
+    if (this.roster.every((p, i) => results[i] !== undefined))
+      this.result = Object.values(results).some((r) => r === 0)
+        ? "victory"
+        : "defeat";
+  }
+  snapshot() {
+    const e = this.e;
+    if (this.drafting)
+      return {
+        phase: "draft",
+        wave: 1,
+        time: n(e.time - this.started),
+        fx: [],
+        units: [],
+        loot: [],
+        players: this.roster.map((p, i) => ({
+          name: p.name,
+          hero: this.hero(i)?.type,
+          turn: this.mayDraft(i),
+        })),
+        draft: {
+          ban: !!e.g.hn,
+          round: e.g.Jn,
+          available: data.heroes.filter((id, j) => e.invoke(e.f.v2, j + 1)),
+          banned: data.heroes.filter((id, j) => e.g.Ln[j + 1]),
+        },
+        logs: e.logs.slice(-5),
+      };
+    const people = this.roster.map((p, i) => {
+      const u = this.hero(i),
+        pl = e.obj(e.players[i]);
+      if (!u) return { name: p.name, hero: p.hero, dead: true };
+      const s = e.api.calc(u),
+        panel = e.obj(e.g.da[i + 1]);
+      const inventory = (z) =>
+        (z.inventory || Array(6).fill(0)).map((k) => {
+          const it = e.obj(k);
+          return it.id
+            ? {
+                id: it.type,
+                count: it.charges || 0,
+                cd: Math.max(
+                  0,
+                  (u.cooldowns["item-" + (it.def.cooldownID || it.type)] || 0) -
+                    e.time,
+                ),
+              }
+            : null;
+        });
+      return {
+        name: p.name,
+        hero: u.type,
+        uid: u.id,
+        dead: u.dead,
+        level: u.level,
+        xp: u.xp,
+        points: u.skillPoints,
+        hp: n(u.hp),
+        hpMax: n(s.hp),
+        mp: n(u.mp),
+        mpMax: n(s.mp),
+        gold: pl.state[1] || 0,
+        souls: pl.state[2] || 0,
+        atk: n(s.atk + ((u.def.dice1 || 1) * ((u.def.sides1 || 1) + 1)) / 2),
+        armor: n(s.armor),
+        skills: this.abilityInfo(u),
+        learn: list(u.def.heroAbilList).map((id) => ({
+          id,
+          level: u.abilities[id] || 0,
+          req:
+            (Number(data.abilities[id]?.reqLevel) || 1) +
+            (u.abilities[id] || 0) * (data.abilities[id]?.levelSkip || 2),
+          max: data.abilities[id]?.levels || 1,
+        })),
+        inv: inventory(u),
+        bag: inventory(panel),
+        research: this.upgrades(i),
+        quick: !!e.g.Ix[i + 1],
+        ready: this.ready.has(i),
+        bet:
+          e.obj(e.g.Te).enabled && !e.g.HH[i + 1]
+            ? { side: e.g.FH[i + 1], gold: e.g.fH[i + 1] }
+            : null,
+        dialog: pl.dialog
+          ? {
+              id: pl.dialog,
+              title: ru(e.obj(pl.dialog).message),
+              buttons: (e.obj(pl.dialog).buttons || []).map((h) => ({
+                id: h,
+                text: ru(e.obj(h).text),
+              })),
+            }
+          : null,
+      };
+    });
+    const heroIds = new Set(people.map((p) => p.uid));
+    const locations = people
+      .map((p) => e.obj(p.uid))
+      .filter((u) => Number.isFinite(u.x));
+    const nearPlayers = (entity, radius) =>
+      locations.some(
+        (u) =>
+          Math.abs(u.x - entity.x) < radius &&
+          Math.abs(u.y - entity.y) < radius,
+      );
+    const units = [];
+    for (const u of e.units.values()) {
+      const player = e.obj(u.owner).index;
+      if (scenery[u.type] && !u.hidden && !u.dead) {
+        units.push({
+          id: u.id,
+          t: u.type,
+          p: player,
+          x: n(u.x),
+          y: n(u.y),
+          f: n(u.facing),
+          h: n(u.hp),
+          m: n(e.api.calc(u).hp),
+          form:
+            u.type === "h016" && u.alpha !== undefined
+              ? "echo"
+              : scenery[u.type],
+          ...(u.type === "n02S" ? { locked: u.tint === 0x64ffff } : {}),
+          size: u.scale,
+          dead: false,
+        });
+        continue;
+      }
+      if (
+        u.hidden ||
+        ((u.abilities.Aloc || u.alpha === 0 || u.def.file === "_") &&
+          !heroIds.has(u.id)) ||
+        (!heroIds.has(u.id) &&
+          ((u.dead && e.time - u.deadAt > 1.3) ||
+            (!u.def.weapsOn && !visibleSupport.has(u.type)) ||
+            u.stockItems.size ||
+            u.stockUnits.size ||
+            player === 15))
+      )
+        continue;
+      const s = e.api.calc(u);
+      units.push({
+        id: u.id,
+        t: u.type,
+        p: player,
+        control:
+          player < 6 && !heroIds.has(u.id)
+            ? { name: ru(u.def.Name), mp: n(u.mp), skills: this.abilityInfo(u) }
+            : null,
+        x: n(u.x),
+        y: n(u.y),
+        f: n(u.facing),
+        h: n(u.hp),
+        m: n(s.hp),
+        a: u.animation,
+        seq: u.attackSerial,
+        ...(u.type === "O006" && u.abilities.A077 ? { spinning: true } : {}),
+        z: n(u.fly),
+        boss:
+          player === 11 &&
+          (u.user === 1 ||
+            u.user === 2 ||
+            ((e.g.Vr || 0) % 5 === 0 && s.hp > 2000)),
+        size: u.scale,
+        dead: u.dead,
+      });
+    }
+    const loot = [...e.items.values()]
+      .filter((it) => !it.carrier && nearPlayers(it, 2800))
+      .slice(-200)
+      .map((it) => ({ id: it.id, t: it.type, x: n(it.x), y: n(it.y) }));
+    const timer = e.obj(e.currentTimer);
+    const ready = this.prep();
+    const board = e.obj(e.visibleBoard);
+    const safeRect = e.g.sd
+      ? e.obj(e.g[["", "zE", "ZE", "vX", "eX"][e.g.Qd]])
+      : null;
+    return {
+      wave: clamp(e.g.Vr || 1, 1, 30),
+      waveName: ru(data.waveNames[clamp((e.g.Vr || 1) - 1, 0, 29)]),
+      phase:
+        this.result || (ready ? "prep" : e.g.Jr || e.g.vi ? "duel" : "battle"),
+      left: ready
+        ? Math.ceil(e.api.TimerGetRemaining(e.g.nr))
+        : timer.visible
+          ? Math.ceil(e.api.TimerGetRemaining(timer.timer))
+          : 0,
+      time: n(e.time - this.started),
+      altars: e.g.tB || 0,
+      safeZone:
+        safeRect?.kind === "rect"
+          ? {
+              x1: safeRect.x1,
+              y1: safeRect.y1,
+              x2: safeRect.x2,
+              y2: safeRect.y2,
+            }
+          : null,
+      pulses: !!e.g.Ud,
+      remaining: Math.max(0, e.g.bD || 0),
+      portals:
+        e.g.Vr === 26
+          ? [
+              [64, 2624],
+              [-1984, 576],
+              [1734, 1224],
+            ].map(([x, y], j) => ({ x, y, closed: !!e.g.Ad[j + 1] }))
+          : null,
+      clans: this.settings.mode > 1 ? [e.g.PD || 0, e.g.qD || 0] : null,
+      winningClan:
+        this.settings.mode > 1
+          ? e.g.PD === e.g.qD
+            ? 0
+            : e.g.PD > e.g.qD
+              ? 1
+              : 2
+          : null,
+      fighters: e.obj(e.g.Te).enabled
+        ? [1, 2].map((j) => e.obj(e.obj(e.g.ui[j]).owner).name || "Гладиатор")
+        : null,
+      board: board.visible
+        ? {
+            title: ru(board.title),
+            rows: Array.from(
+              { length: Math.min(16, board.rows || 0) },
+              (_, r) =>
+                Array.from(
+                  { length: Math.min(16, board.columns || 0) },
+                  (_, c) =>
+                    ru(e.obj(board.cells?.get(r + "," + c)).value) || "",
+                ),
+            ),
+          }
+        : null,
+      props: [...e.destructibles.values()]
+        .filter(
+          (d) =>
+            !d.dead && !d.hidden && propForms[d.type] && nearPlayers(d, 1600),
+        )
+        .map((d) => ({
+          id: d.id,
+          t: d.type,
+          x: n(d.x),
+          y: n(d.y),
+          f: n(d.facing),
+          form: propForms[d.type],
+          size: d.scale,
+        })),
+      beams: [...e.lightnings.values()]
+        .filter((l) => l.alpha > 0)
+        .map((l) => ({
+          id: l.id,
+          x: l.x,
+          y: l.y,
+          z: l.z,
+          tx: l.tx,
+          ty: l.ty,
+          tz: l.tz,
+          color: l.color,
+          alpha: l.alpha,
+        })),
+      players: people,
+      units,
+      loot,
+      fx: e.events.splice(0, 450).slice(-75),
+      shops: this.shops().map((s) => ({
+        id: s.type,
+        name: ru(s.def.Name),
+        items: [...s.stockItems],
+      })),
+      logs: e.logs.slice(-14),
+      result: this.result,
+    };
+  }
+}
+module.exports = { Match, DT };
