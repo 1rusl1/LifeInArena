@@ -1455,7 +1455,7 @@ window.addEventListener("keydown", (ev) => {
     aim = k === "A" ? "order:attackMove" : "order:patrol";
     toast(k === "A" ? "Укажите точку атаки с движением" : "Укажите точку патруля");
   } else if (k === "H") issue("hold", {}, ev.shiftKey);
-  else if (k === "S") issue("stop");
+  else if (k === "S") issue("stop", {}, ev.shiftKey);
   else if (/^Digit[1-6]$/.test(k)) use(Number(k.slice(-1)) - 1);
   else {
     const a = controlled().skills.find((s) => s.key === k && !s.passive);

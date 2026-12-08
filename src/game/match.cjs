@@ -417,7 +417,7 @@ class Match {
     if (!["stop", "hold"].includes(order.kind) && !order.target && order.x === undefined) return;
 
     const active = this.orders.get(u.id);
-    if (input.queue === true && active && active.serial === u.orderSerial && input.kind !== "stop") {
+    if (input.queue === true && active && active.serial === u.orderSerial) {
       if (active.queue.length >= orderQueueLimit) return "Очередь приказов заполнена";
       active.queue.push(order);
       return;
