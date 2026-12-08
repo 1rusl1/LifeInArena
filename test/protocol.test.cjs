@@ -17,6 +17,12 @@ test("v1 validates a live lobby, battle, delta and resynchronization", { timeout
     assert.ok(fromClient(packet), JSON.stringify(fromClient.errors));
     ws.send(JSON.stringify(packet));
   };
+  assert.ok(fromClient({t:"input",kind:"tactic",target:42,id:"n06N"}));
+  assert.equal(fromClient({t:"input",kind:"tactic",id:"n06N"}),false);
+  const effect = ajv.compile({ $ref: "arena#/definitions/effect" });
+  const spell = { kind:"spell", skill:"PS03", x:0, y:0, target:1, id:1, color:"phone" };
+  assert.ok(effect(spell));
+  assert.equal(effect({...spell, skill:3}), false);
   assert.equal(fromClient({ t: "input", kind: "patrol", x: 1 }), false);
   assert.equal(fromServer({ t: "state", revision: 1, s: { wave: 1 } }), false);
   await new Promise((resolve, reject) => {
