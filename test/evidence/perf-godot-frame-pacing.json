@@ -1,0 +1,241 @@
+{
+  "seed": 11,
+  "cpu": "Apple M1 Pro",
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "sampleSeconds": 16,
+  "results": [
+    {
+      "scenario": "wave",
+      "fixture": {
+        "wave": 21,
+        "descendants": 72,
+        "mages": 2,
+        "summons": [
+          [
+            1,
+            "n06C",
+            13
+          ],
+          [
+            1,
+            "n01O",
+            4
+          ],
+          [
+            2,
+            "e00A",
+            4
+          ],
+          [
+            5,
+            "n06C",
+            13
+          ],
+          [
+            5,
+            "n01O",
+            4
+          ],
+          [
+            3,
+            "E00E",
+            6
+          ],
+          [
+            4,
+            "n01Q",
+            2
+          ],
+          [
+            4,
+            "o009",
+            4
+          ]
+        ]
+      },
+      "beam": false,
+      "phaseIII": false,
+      "render": {
+        "device": "Apple M1 Pro (Apple7)",
+        "frames": 1883,
+        "guestBytes": {
+          "average": 1457.28301886792,
+          "peak": 5930,
+          "samples": 159
+        },
+        "longestFramesMs": [
+          12.597,
+          12.891,
+          13.576,
+          13.646,
+          13.903,
+          13.971,
+          14.162,
+          14.457,
+          16.325,
+          18.101
+        ],
+        "maxFrameMs": 18.101,
+        "meanFps": 117.708268152562,
+        "onePercentLowFps": 75.4788937177725,
+        "peakDrawCalls": 2118,
+        "peakUnits": 155,
+        "renderer": "mobile",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "slowFrames": []
+      },
+      "stepMs": {
+        "samples": 480,
+        "average": 0.7689378520833903,
+        "peak": 162.91591699999844
+      },
+      "guestBytes": [
+        {
+          "samples": 159,
+          "average": 1457.2830188679245,
+          "peak": 5930
+        },
+        {
+          "samples": 159,
+          "average": 1457.2830188679245,
+          "peak": 5930
+        },
+        {
+          "samples": 159,
+          "average": 1457.2830188679245,
+          "peak": 5930
+        },
+        {
+          "samples": 159,
+          "average": 1457.2830188679245,
+          "peak": 5930
+        },
+        {
+          "average": 1457.28301886792,
+          "peak": 5930,
+          "samples": 159
+        }
+      ],
+      "pass": false
+    },
+    {
+      "scenario": "ereb",
+      "fixture": {
+        "wave": 25,
+        "threshold": 0.56,
+        "summons": [
+          [
+            1,
+            "n06C",
+            13
+          ],
+          [
+            1,
+            "n01O",
+            4
+          ],
+          [
+            2,
+            "e00A",
+            4
+          ],
+          [
+            5,
+            "n06C",
+            13
+          ],
+          [
+            5,
+            "n01O",
+            4
+          ],
+          [
+            3,
+            "E00E",
+            6
+          ],
+          [
+            4,
+            "n01Q",
+            2
+          ],
+          [
+            4,
+            "o009",
+            4
+          ]
+        ]
+      },
+      "beam": true,
+      "phaseIII": true,
+      "render": {
+        "device": "Apple M1 Pro (Apple7)",
+        "frames": 1920,
+        "guestBytes": {
+          "average": 1238.66875,
+          "peak": 4700,
+          "samples": 160
+        },
+        "longestFramesMs": [
+          9.124,
+          9.136,
+          9.151,
+          9.153,
+          9.301,
+          9.365,
+          9.43,
+          9.448,
+          9.465,
+          19.047
+        ],
+        "maxFrameMs": 19.047,
+        "meanFps": 119.983434787035,
+        "onePercentLowFps": 103.390697938906,
+        "peakDrawCalls": 344,
+        "peakUnits": 33,
+        "renderer": "mobile",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "slowFrames": []
+      },
+      "stepMs": {
+        "samples": 480,
+        "average": 0.34934619166679115,
+        "peak": 3.329250000002503
+      },
+      "guestBytes": [
+        {
+          "samples": 160,
+          "average": 1224.5375,
+          "peak": 4700
+        },
+        {
+          "samples": 160,
+          "average": 1224.5375,
+          "peak": 4700
+        },
+        {
+          "samples": 160,
+          "average": 1224.5375,
+          "peak": 4700
+        },
+        {
+          "samples": 160,
+          "average": 1224.5375,
+          "peak": 4700
+        },
+        {
+          "average": 1238.66875,
+          "peak": 4700,
+          "samples": 160
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "TZ01": {
+    "Art": "default",
+    "code": "AHad",
+    "Name": "Молчаливая подруга",
+    "Hotkey": "W",
+    "levels": 3,
+    "reqLevel": 2,
+    "Ubertip": "Снижает защиту врагов в радиусе 700 на 3/6/9.",
+    "Area": 700,
+    "targs": "enemy,air,ground",
+    "DataA1": -3,
+    "DataA2": -6,
+    "DataA3": -9
+  },
+  "TZ02": {
+    "Art": "default",
+    "code": "TZhp",
+    "Name": "Декретный отпуск",
+    "Hotkey": "E",
+    "levels": 3,
+    "reqLevel": 2,
+    "Ubertip": "Каждый уровень героя даёт 15/20/25 здоровья и снижает скорость на 0,2%, до 10%.",
+    "DataA1": 15,
+    "DataA2": 20,
+    "DataA3": 25,
+    "DataB": 0.002,
+    "DataC": 0.1
+  },
+  "TZ03": {
+    "Art": "default",
+    "code": "TZgr",
+    "Name": "Мать года",
+    "Hotkey": "R",
+    "levels": 3,
+    "reqLevel": 5,
+    "Ubertip": "На 6 с снижает входящий урон на 40/55/70% и восстанавливает 20/35/50 здоровья за попадание.",
+    "Dur": 6,
+    "DataA1": 0.4,
+    "DataA2": 0.55,
+    "DataA3": 0.7,
+    "DataB1": 20,
+    "DataB2": 35,
+    "DataB3": 50,
+    "Cool1": 100,
+    "Cool2": 90,
+    "Cool3": 80,
+    "Cost1": 130,
+    "Cost2": 150,
+    "Cost3": 170,
+    "levelSkip": 4
+  }
+}

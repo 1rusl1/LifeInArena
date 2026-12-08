@@ -11,3 +11,7 @@ __pycache__/
 /src/content/objects.json.gz
 /src/content/scenario.js.gz
 /assets/icons/
+
+/client-godot/.godot/
+/client-godot/content/
+/art/mixamo/

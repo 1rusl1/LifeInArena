@@ -13,6 +13,7 @@ async function application(dest) {
   for (const name of ["src", "assets"])
     await fs.cp(path.join(root, name), path.join(dest, name), {
       recursive: true,
+      filter: (source) => source !== path.join(root, "assets/icons"),
     });
   await fs.writeFile(
     path.join(dest, "package.json"),

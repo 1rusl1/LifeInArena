@@ -54,6 +54,10 @@ test("the opt-in Pono skills learn in the donor slots and apply aura, blind and 
   const outside = enemy(720, -500);
   hero.mp = 300;
   assert.equal(match.command(0, { kind: "cast", id: "PS02", x: 900, y: -500 }), undefined);
+  const cone = match.e.events.findLast(event => event.skill === "PS02");
+  assert.equal(cone.x,hero.x);
+  assert.equal(cone.y,hero.y);
+  assert.equal(cone.heading,Math.atan2(-500-hero.y,900-hero.x));
   assert.equal(front.buffs.blind.power, 0.6);
   assert.equal(back.buffs.blind, undefined);
   assert.equal(edge.buffs.blind, undefined);
@@ -79,4 +83,15 @@ test("the cosmetic manifest leaves the full seed 11 campaign report unchanged", 
   const campaign = path.resolve(__dirname, "../scripts/check-campaign.cjs");
   const { stdout } = await promisify(execFile)(process.execPath, [campaign, "--roster", "--cosmetic"]);
   assert.deepEqual(JSON.parse(stdout), require("./evidence/roster-seed11-easy.json"));
+});
+
+test("disabling the bundled skins reproduces the stage 1 reports", {timeout: 180000}, async () => {
+  const run = require("node:util").promisify(require("node:child_process").execFile);
+  for (const level of ["easy", "standard"]) {
+    const flags = ["--roster", "--pono"];
+    if (level === "standard") flags.push("--standard");
+    const {stdout} = await run(process.execPath, [require.resolve("../scripts/check-campaign.cjs"), ...flags],
+      {env: {...process.env, LIA_DISABLE_SKINS: "1"}});
+    assert.deepEqual(JSON.parse(stdout), require("./evidence/roster-seed11-" + level + ".json"));
+  }
 });
