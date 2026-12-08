@@ -2,6 +2,10 @@ extends Node
 
 const Connection := preload("res://Connection.gd")
 const World := preload("res://World.gd")
+var sound := preload("res://Audio.gd").new()
+var prior_phase := ""
+var hud := preload("res://Hud.gd").new()
+var aimed_slot := -1
 var net := Connection.new()
 var world := World.new()
 var canvas := CanvasLayer.new()
@@ -36,15 +40,21 @@ var active_dialog := ""
 var last_dialog_id := -1
 
 func _ready() -> void:
+	add_child(sound)
 	add_child(world)
 	add_child(net)
 	add_child(canvas)
 	canvas.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.theme = hud.create_theme()
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.arena = self
+	hud.arena=self
+	screen.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.hide()
 	screen.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -73,6 +83,11 @@ func _ready() -> void:
 	journal.offset_top = -170
 	journal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dialog)
+	dialog.theme = screen.theme
+	dialog.transient = true
+	dialog.exclusive = true
+	dialog.window_input.connect(func(event):
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE: _close_dialog())
 	dialog.size = Vector2i(640,450)
 	dialog.visible = false
 	dialog.close_requested.connect(_close_dialog)
@@ -120,17 +135,47 @@ func entry(box: Node, placeholder: String, value := "") -> LineEdit:
 
 func menu() -> void:
 	mode = "menu"
+	world.reset_match()
+	groups.clear()
+	aim=""
+	prior_phase=""
+	hud.hide()
+	status.show()
 	clear(body)
 	clear(toolbar)
 	panel.show()
 	wave.text = ""
 	journal.text = ""
-	label(body,"Жизнь на арене",38)
-	nickname = entry(body,"Имя игрока",net.user_name)
-	address = entry(body,"Адрес сервера","127.0.0.1:47630")
-	button(body,"Создать лобби",func(): net.user_name = nickname.text; net.create_lobby())
-	button(body,"Присоединиться",func(): net.user_name = nickname.text; net.join_server(address.text))
-	button(body,"Выйти",func(): get_tree().quit())
+	panel.custom_minimum_size = Vector2(minf(490,screen.size.x*0.42),0)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	panel.offset_left=clampf(screen.size.x*0.07,35,145)
+	panel.grow_vertical=Control.GROW_DIRECTION_BOTH
+	world.set_preview(true)
+	label(body,"КООПЕРАТИВНОЕ ВЫЖИВАНИЕ",11)
+	var heading := label(body,"Жизнь\nна арене",82)
+	heading.add_theme_font_override("font",hud.serif)
+	heading.add_theme_constant_override("line_spacing",-22)
+	var lead := label(body,"Соберите отряд гладиаторов, переживите 30 волн и бросьте вызов Орну.",16)
+	lead.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label(body,"1–6 игроков    ·    Карта 3.9c",13)
+	button(body,"Создать лобби   →",func(): connect_form(true))
+	button(body,"Присоединиться   ↗",func(): connect_form(false))
+	var actions := HBoxContainer.new()
+	body.add_child(actions)
+	button(actions,"Звук вкл." if sound.enabled else "Звук выкл.",func(): sound.toggle(); menu())
+	button(actions,"Полный экран",func(): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN))
+	button(actions,"Выйти",func(): get_tree().quit())
+
+func connect_form(creating: bool) -> void:
+	clear(body)
+	label(body,"Создать лобби" if creating else "Присоединиться",32)
+	nickname=entry(body,"Имя игрока",net.user_name)
+	if not creating: address=entry(body,"Адрес ведущего","127.0.0.1:47630")
+	button(body,"Создать" if creating else "Подключиться",func():
+		net.user_name=nickname.text
+		if creating: net.create_lobby()
+		else: net.join_server(address.text))
+	button(body,"Назад",menu)
 
 func _catalog(value: Dictionary) -> void:
 	catalog = value
@@ -143,6 +188,9 @@ func _packet(data: Dictionary) -> void:
 		"lobby":
 			lobby = data
 			if not data.started:
+				if mode == "match":
+					world.reset_match()
+					_close_dialog()
 				show_lobby()
 		"start":
 			me = net.roster.find(float(net.slot))
@@ -154,6 +202,7 @@ func _packet(data: Dictionary) -> void:
 				show_draft()
 			else:
 				if mode != "match":
+					world.set_preview(false)
 					mode = "match"
 					_close_dialog()
 					panel.hide()
@@ -169,29 +218,45 @@ func hero_name(id: String) -> String:
 
 func show_lobby() -> void:
 	mode = "lobby"
+	hud.hide()
+	status.show()
 	panel.show()
 	clear(body)
 	clear(toolbar)
-	label(body,"Лобби",32)
-	label(body," · ".join(lobby.addresses),14)
-	for seat in lobby.slots:
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal=Control.GROW_DIRECTION_BOTH
+	panel.custom_minimum_size=Vector2(minf(1250,screen.size.x*0.89),0)
+	label(body,"СЕТЕВАЯ ИГРА",11)
+	label(body,"Лобби арены",42).add_theme_font_override("font",hud.serif)
+	var columns:=HBoxContainer.new()
+	body.add_child(columns)
+	columns.add_theme_constant_override("separation",24)
+	var team := VBoxContainer.new()
+	var options := VBoxContainer.new()
+	for column in [team,options]:
+		columns.add_child(column)
+		column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(team,"Отряд",26)
+	for i in lobby.slots.size():
+		var seat = lobby.slots[i]
+		var line := HBoxContainer.new()
+		team.add_child(line)
 		if seat is Dictionary:
-			var line := HBoxContainer.new()
-			body.add_child(line)
-			label(line,"%s   %s   %s" % [seat.name, hero_name(seat.hero), "✓" if seat.ready else "…"])
-			if seat.bot and net.slot == lobby.owner:
-				button(line,"Убрать",func(): net.send({"t":"removeBot","slot":seat.id}))
+			label(line,"%d   %s   ·   %s   %s" % [i+1,seat.name,hero_name(seat.hero),"✓" if seat.ready else "…"],15)
+			if seat.bot and net.slot == lobby.owner: button(line,"Убрать",func(): net.send({"t":"removeBot","slot":seat.id}))
+		else: label(line,"%d   Свободно" % (i+1),15)
+	if net.slot == lobby.owner: button(team,"+ Добавить союзника ИИ",func(): net.send({"t":"bot"}))
+	for ip in lobby.addresses:
+		button(team,ip+"    ·    Копировать",func(): DisplayServer.clipboard_set(ip))
 	var own = lobby.slots[net.slot]
-	if not own.ready:
-		button(body,"Выбрать героя",func(): open_panel("Герои"))
-	button(body,"Отменить готовность" if own.ready else "Готов",func(): net.send({"t":"ready","ready":not own.ready}))
+	label(options,"Ваш гладиатор",26)
+	label(options,hero_name(own.hero),21)
+	if not own.ready: button(options,"Выбрать героя   →",func(): open_panel("Герои"))
 	if net.slot == lobby.owner:
-		var actions := HBoxContainer.new()
-		body.add_child(actions)
-		button(actions,"Добавить ИИ",func(): net.send({"t":"bot"}))
-		button(actions,"Правила",func(): open_panel("Правила"))
-		button(actions,"Начать матч",func(): net.send({"t":"start"}))
-	button(body,"Назад",func(): net.leave(); menu())
+		button(options,"Правила карты",func(): open_panel("Правила"))
+	button(options,"Отменить готовность" if own.ready else "Готов",func(): net.send({"t":"ready","ready":not own.ready}))
+	if net.slot == lobby.owner: button(options,"Начать игру   →",func(): net.send({"t":"start"}))
+	button(body,"Выйти из лобби",func(): net.leave(); menu())
 
 func show_draft() -> void:
 	mode = "draft"
@@ -208,10 +273,11 @@ func show_draft() -> void:
 		label(body,"Ход другого игрока")
 
 func build_toolbar() -> void:
-	clear(toolbar)
-	for title in ["Навыки","Лавки","Рюкзак","Исследования","Таблица","Чат","Меню"]:
-		button(toolbar,title,func(): open_panel(title))
-	button(toolbar,"Готов",func(): order("skip"))
+	hud.show()
+	status.hide()
+	wave.hide()
+	toolbar.hide()
+
 func person() -> Dictionary:
 	return state.players[me] if me >= 0 and me < state.get("players",[]).size() else {}
 
@@ -219,13 +285,19 @@ func update_hud() -> void:
 	var p := person()
 	if not p.has("uid"):
 		return
-	wave.text = "Волна %d · %s    %d с    Алтари %d" % [state.wave,state.waveName,state.left,state.altars]
-	status.text = "%s  ·  ур. %d\nЗдоровье %d / %d    Мана %d / %d\nЗолото %d    Души %d" % [hero_name(p.hero),p.level,p.hp,p.hpMax,p.mp,p.mpMax,p.gold,p.souls]
+	hud.update_snapshot(state,p)
+	if prior_phase != state.phase and state.phase == "battle": sound.tone(142,0.30)
+	prior_phase=state.phase
+	for effect in state.fx:
+		if effect.kind=="hit" and effect.target==p.uid: sound.hit()
+	journal.position = Vector2(screen.size.x*0.035,screen.size.y-172)
 	var lines := PackedStringArray()
 	for log in state.logs:
 		if -1 in log.recipients or me in log.recipients:
 			lines.append(log.text.left(95))
 	journal.text = "\n".join(lines.slice(maxi(0,lines.size()-3)))
+	if p.get("bet") and state.get("fighters"):
+		journal.text+="\nСтавка · %s · %d золота · ← → ↑ ↓"%[" / ".join(state.fighters),p.bet.gold]
 	if p.dialog and p.dialog.id != last_dialog_id:
 		last_dialog_id = int(p.dialog.id)
 		open_panel("Выбор")
@@ -240,6 +312,7 @@ func order(kind: String, fields := {}) -> void:
 func open_panel(title: String) -> void:
 	active_dialog = title
 	dialog.title = title
+	dialog.size = Vector2i(mini(1000,int(screen.size.x*0.92)) if title in ["Лавки","Таблица","Герои"] else mini(510,int(screen.size.x*0.92)), mini(700,int(screen.size.y*0.84)))
 	clear(dialog_body)
 	var p := person()
 	match title:
@@ -284,7 +357,6 @@ func open_panel(title: String) -> void:
 		"Чат":
 			chat = entry(dialog_body,"Сообщение или команда карты")
 			chat.text_submitted.connect(func(value): order("chat",{"text":value}); _close_dialog())
-			chat.grab_focus.call_deferred()
 		"Навыки":
 			for skill in p.get("learn",[]):
 				var title_skill: String = skill.id
@@ -343,11 +415,13 @@ func open_panel(title: String) -> void:
 			for choice in p.dialog.buttons:
 				button(dialog_body,choice.text,func(): order("dialog",{"button":choice.id}); _close_dialog())
 		"Меню":
+			button(dialog_body,"Звук включён" if sound.enabled else "Звук выключен",func(): sound.toggle(); open_panel(title))
 			button(dialog_body,"Во весь экран",func(): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN))
 			button(dialog_body,"Вернуться в главное меню",func(): net.leave(); state={}; _close_dialog(); menu())
 	button(dialog_body,"Закрыть",_close_dialog)
 	if not dialog.visible:
 		dialog.popup_centered()
+	if title=="Чат": chat.grab_focus()
 
 func choose_cast(skill: Dictionary) -> void:
 	_close_dialog()
@@ -412,7 +486,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var number := key-KEY_1+1
 			if event.ctrl_pressed: groups[number] = world.selected.duplicate()
 			elif event.alt_pressed: world.selected.assign(groups.get(number,[]).filter(func(id): return world.controllable(id,me)))
-			elif number<=6: order("use",{"slot":number-1})
+			elif number<=6: use_item(number-1)
 			return
 		match key:
 			KEY_F1: world.selected.assign([world.hero_id])
@@ -443,9 +517,12 @@ func issue_at(point: Vector2, kind: String, queue: bool) -> void:
 	var map := world.ground_point(point)
 	var fields := {"x":map.x,"y":map.y}
 	var target := world.nearest(point)
-	if target > 0 and kind in ["move","cast"]:
+	if target > 0 and kind in ["move","cast","use"]:
 		fields.target = target
-	if kind == "cast":
+	if kind == "use":
+		fields.slot=aimed_slot
+		order(kind,fields)
+	elif kind == "cast":
 		fields.id=cast_id
 		fields.actor=world.selected.front() if world.selected.size() else 0
 		order(kind,fields)
@@ -458,3 +535,12 @@ func group_order(kind: String, fields: Dictionary, queue: bool) -> void:
 			var payload := fields.duplicate()
 			payload.merge({"actor":id,"queue":queue})
 			order(kind,payload)
+
+func use_item(slot: int) -> void:
+	var p := person()
+	if not p.has("inv") or p.inv[slot] == null: return
+	if catalog.get("items",{}).get(p.inv[slot].id,{}).get("aimed",false):
+		aim = "use"
+		aimed_slot = slot
+	else:
+		order("use",{"slot":slot})

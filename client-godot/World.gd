@@ -17,6 +17,7 @@ var focus := Vector3.ZERO
 var initialized := false
 var material_cache := {}
 var model_cache := {}
+var prop_meshes := {}
 var demo_mode := false
 
 func _ready() -> void:
@@ -67,9 +68,8 @@ func _build_ground() -> void:
 	surface.generate_normals()
 	var ground := MeshInstance3D.new()
 	ground.mesh = surface.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://Terrain.gdshader")
 	ground.material_override = mat
 	add_child(ground)
 
@@ -137,9 +137,23 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 		return holder
 	if group == "props" or row.has("form"):
 		var form: String = row.get("form","")
-		var tint := Color("#71af90") if form in ["crystal","portal"] else Color("#87755e")
-		var mesh: Mesh = PrismMesh.new() if form in ["crystal","ice"] else CylinderMesh.new()
-		shape(holder,mesh,tint,Vector3.UP*0.4,Vector3(0.65,0.7,0.65))
+		holder.scale *= clampf(float(row.get("size",1)),0.5,2.4)
+		var base := Color("#6a4c32")
+		if form in ["barrel","powder"]:
+			var wood := cylinder("barrel",0.30,0.29,0.82,10)
+			shape(holder,wood,base,Vector3.UP*0.41,Vector3.ONE)
+			for height in [0.18,0.64]:
+				shape(holder,cylinder("band",0.306,0.306,0.075,10),Color("#343936"),Vector3.UP*height,Vector3.ONE)
+			if form == "powder":
+				shape(holder,cylinder("fuse",0.04,0.04,0.19,5),Color("#c79558"),Vector3.UP*0.90,Vector3.ONE)
+		elif form=="crate":
+			shape(holder,BoxMesh.new(),Color("#8b6744"),Vector3.UP*0.42,Vector3(0.85,0.84,0.85))
+			for height in [0.13,0.69]:
+				shape(holder,BoxMesh.new(),Color("#59452f"),Vector3.UP*height,Vector3(0.88,0.09,0.88))
+		elif form in ["crystal","ice","portal","rift","pulseRune"]:
+			shape(holder,cylinder("spire",0.0,0.52,1.7,5),Color("#4fb7ac") if form=="crystal" else Color("#81acc3"),Vector3.UP*0.85,Vector3.ONE)
+		else:
+			shape(holder,cylinder("stone",0.36,0.62,0.62,6),Color("#70776d"),Vector3.UP*0.31,Vector3.ONE)
 		return holder
 	var models = catalog.get("models",{})
 	var descriptor: Dictionary = models.get("heroes",{}).get(row.t,models.get("bosses",{}).get(row.t,models.get("creeps",{}).get(row.t,{})))
@@ -208,6 +222,10 @@ func ground_point(screen: Vector2) -> Vector2:
 	return Vector2(point.x*SCALE,-point.z*SCALE)
 
 func _position_camera() -> void:
+	if demo_mode:
+		camera.position=Vector3(2.4,4.2,11)
+		camera.look_at(Vector3(0,1,0))
+		return
 	camera.position = focus + Vector3(0,zoom*0.92,zoom*0.79)
 	camera.look_at(focus)
 
@@ -219,3 +237,45 @@ func _process(delta: float) -> void:
 	if actors.has(id):
 		focus = focus.lerp(actors[id].position,1-exp(-8*delta))
 	_position_camera()
+
+func set_preview(enabled: bool) -> void:
+	demo_mode=enabled
+	if has_node("Preview"):
+		get_node("Preview").visible=enabled
+		return
+	if not enabled: return
+	var preview := Node3D.new()
+	preview.name="Preview"
+	add_child(preview)
+	for spec in [["Knight",Vector3(3.2,0,1.0),-0.8],["Barbarian",Vector3(6.6,0,-0.6),-0.2],["Mage",Vector3(5,0,-3.3),-0.5]]:
+		var scene: PackedScene = load("res://content/models/%s.glb"%spec[0])
+		var actor: Node3D = scene.instantiate()
+		preview.add_child(actor)
+		actor.position=spec[1]
+		actor.position.y=floor_height(actor.position.x*SCALE,-actor.position.z*SCALE)
+		actor.rotation.y=spec[2]
+		actor.scale=Vector3.ONE*1.6
+		for anim in actor.find_children("*","AnimationPlayer",true,false):
+			if anim.has_animation("Idle"): anim.play("Idle")
+
+func cylinder(key: String, top: float, bottom: float, height: float, sides: int) -> CylinderMesh:
+	if not prop_meshes.has(key):
+		var mesh := CylinderMesh.new()
+		mesh.top_radius=top
+		mesh.bottom_radius=bottom
+		mesh.height=height
+		mesh.radial_segments=sides
+		mesh.rings=1
+		prop_meshes[key]=mesh
+	return prop_meshes[key]
+
+func reset_match() -> void:
+	for id in actors:
+		actors[id].queue_free()
+	actors.clear()
+	targets.clear()
+	starts.clear()
+	rows.clear()
+	selected.clear()
+	hero_id=-1
+	initialized=false

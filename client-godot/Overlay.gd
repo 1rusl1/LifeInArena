@@ -36,7 +36,7 @@ func _draw() -> void:
 			draw_string(font,point-Vector2(5,45),str(int(r.mark)),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.GOLD)
 	if arena.dragging:
 		draw_rect(Rect2(arena.pressed_at,mouse-arena.pressed_at).abs(),Color("#8de7a6"),false,1)
-	map_box = Rect2(size.x-153,size.y-153,140,140)
+	map_box = Rect2(size.x-size.x*0.035-114,size.y-203,114,91)
 	draw_rect(map_box,Color("#142025e8"))
 	draw_rect(map_box,Color("#978966"),false,1)
 	for id in world.rows:
