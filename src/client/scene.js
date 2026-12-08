@@ -1106,9 +1106,9 @@ class Arena3D {
     for (const fx of state.fx.slice(-24)) {
       if (fx.kind === "bolt") {
         const tgt = state.units.find((u) => u.id === fx.target);
-        if (tgt) this.effect("bolt", fx.x, fx.y, fx.color, tgt);
+        if (tgt) this.effect("bolt", fx.x, fx.y, fx.color, tgt, fx.tint);
       } else if (fx.kind === "spell" || fx.kind === "death")
-        this.effect(fx.kind, fx.x, fx.y, fx.color);
+        this.effect(fx.kind, fx.x, fx.y, fx.color, undefined, fx.tint);
     }
   }
   syncBeams(beams) {
@@ -1142,10 +1142,10 @@ class Arena3D {
         this.beams.delete(id);
       }
   }
-  effect(kind, x, y, color, target) {
+  effect(kind, x, y, color, target, tint) {
     if (this.effects.length > 65) return;
     let mesh;
-    const col =
+    const col = tint || (
       kind === "click"
         ? "#9aeac4"
         : kind === "bolt"
@@ -1154,7 +1154,7 @@ class Arena3D {
             ? "#8aefae"
             : kind === "death"
               ? "#d78b6a"
-              : "#82cae1";
+              : color === "ponoAura" ? "#9bc53d" : "#82cae1");
     if (kind === "bolt") {
       mesh = new T.Mesh(geometry("orb"), mat(col));
       mesh.scale.setScalar(0.17);
@@ -1290,7 +1290,7 @@ class Arena3D {
         if (u.loot || u.dead || !u.m) continue;
         const hovered = this.hoveredId === u.id;
         const mine = this.state.players.find((p) => p.uid === u.id);
-        if (!this.showAllBars && !hovered && !mine && !u.boss && u.h >= u.m && !this.selected?.has(u.id)) continue;
+        if (!this.showAllBars && !hovered && !mine && !u.boss && !u.mark && u.h >= u.m && !this.selected?.has(u.id)) continue;
         const pos = a.root.position.clone();
         pos.y += u.boss ? 2.7 : u.p < 8 ? 2.4 : 1.55;
         pos.project(this.camera);
@@ -1304,6 +1304,12 @@ class Arena3D {
         if (hovered) {
           const name = mine?.name || u.control?.name;
           if (name) span.append(document.createTextNode(name));
+        }
+        if (u.mark) {
+          const mark = document.createElement("div");
+          mark.className = "phoneMark";
+          mark.textContent = "☎ " + u.mark;
+          span.append(mark);
         }
         const bar = document.createElement("b");
         bar.style.setProperty(
@@ -1471,17 +1477,17 @@ class Arena2D {
         a.lineWidth = 1;
       }
       const player = s.players.find((p) => p.uid === u.id);
-      if (!u.dead && u.m && (this.showAllBars || this.hoveredId === u.id || player || u.boss || u.h < u.m || this.selected?.has(u.id))) {
+      if (!u.dead && u.m && (this.showAllBars || this.hoveredId === u.id || player || u.boss || u.mark || u.h < u.m || this.selected?.has(u.id))) {
         a.fillStyle = "#101818";
         a.fillRect(x - 12, y - 17, 24, 3);
         a.fillStyle = "#7ed6a4";
         a.fillRect(x - 12, y - 17, (24 * u.h) / u.m, 3);
         const name = player?.name || u.control?.name;
-        if (name && this.hoveredId === u.id) {
+        if (u.mark || (name && this.hoveredId === u.id)) {
           a.fillStyle = "#f4efd9";
           a.font = "11px Inter, sans-serif";
           a.textAlign = "center";
-          a.fillText(name, x, y - 22);
+          a.fillText(u.mark ? "☎ " + u.mark : name, x, y - 22);
         }
       }
     }

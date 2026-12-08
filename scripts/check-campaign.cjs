@@ -2,10 +2,18 @@
 const assert = require("node:assert/strict");
 const { Match } = require("../src/game/match.cjs");
 const { pub } = require("../src/game/catalog.cjs");
+const { parseHeroSkins } = require("../src/game/hero-skins.cjs");
 const createPartyController = require("../test/pilots/survival.cjs");
 
 const useMainRoster = process.argv.includes("--roster");
 const difficulty = process.argv.includes("--standard") ? 2 : 1;
+const metrics = process.argv.includes("--metrics");
+const variant = process.argv.includes("--pono") ? "pono" : process.argv.includes("--cosmetic") ? "cosmetic" : "base";
+if (variant !== "base") assert(useMainRoster, "Use --roster with a hero variant");
+const profile = require("../test/fixtures/pono-sina.json").E00C;
+const heroSkins = variant === "base" ? {} : parseHeroSkins({
+  E00C: { ...profile, abilityOverrides: variant === "pono" ? profile.abilityOverrides : {} },
+});
 const heroes = useMainRoster
   ? ["E00C", "H002", "H001", "N0A0", "O001", "N00H"]
   : ["H01Z", "O003", "O000", "H00Z", "H00F", "H02Y"];
@@ -13,7 +21,7 @@ const seed = 11;
 const roster = heroes.map((hero, seat) => ({ name: "P" + (seat + 1), hero }));
 const match = new Match(
   roster,
-  { difficulty, mode: 1, showAllHeroes: !useMainRoster },
+  { difficulty, mode: 1, showAllHeroes: !useMainRoster, heroSkins },
   seed,
 );
 const commands = new Set([
@@ -36,6 +44,21 @@ const play = createPartyController((seat, order) => {
   return match.command(seat, order);
 });
 
+const damageByBracket = [0, 0, 0];
+let deaths = 0;
+if (metrics) {
+  const { e } = match;
+  e.onDamage = (source, target, amount) => {
+    if (source.owner !== e.players[0] || target.owner !== e.players[11]) return;
+    const index = Math.floor((e.g.Vr - 1) / 10);
+    if (index >= 0 && index < damageByBracket.length) damageByBracket[index] += amount;
+  };
+  const dispatch = e.event.bind(e);
+  e.event = (kind, unit, context) => {
+    if (kind === "DEATH" && unit === match.hero(0)?.id) deaths++;
+    return dispatch(kind, unit, context);
+  };
+}
 const waveStarts = new Map(),
   portals = new Set();
 let facedOrn = false;
@@ -92,6 +115,7 @@ try {
           remainingEnemies: end.remaining,
           alive: end.players.filter((p) => !p.dead).length,
         }),
+        ...(metrics && { comparison: { variant, damageByBracket: damageByBracket.map(Math.round), deaths } }),
         scenarioTestMode: match.e.g.bi,
         seconds: end.time,
         waves: waveStarts.size,

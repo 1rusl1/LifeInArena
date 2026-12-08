@@ -1,7 +1,7 @@
 "use strict";
 const fs = require("node:fs"),
   path = require("node:path");
-const { data, clean, tooltip, list } = require("../engine/data.cjs");
+const { data, clean, tooltip, list, heroAbilities } = require("../engine/data.cjs");
 const iconIndex = path.join(__dirname, "../../assets/icons/index.json");
 const icons = fs.existsSync(iconIndex) ? JSON.parse(fs.readFileSync(iconIndex)) : {};
 const charmap = {
@@ -43,12 +43,15 @@ const icon = (o) =>
   ] || "";
 const desc = (o, lv = 1) =>
   ru(tooltip(o?.Ubertip || o?.Researchubertip || o?.Description, lv));
-const heroes = data.heroes.map((id) => {
+const { abilityAppearance } = require("./hero-skins.cjs");
+const heroes = data.heroes.map((id) => heroView(id));
+function heroView(id, skin) {
   const u = data.units[id];
   return {
     id,
-    name: ru(u.Name),
-    person: ru(String(u.Propernames || "").split(",")[0]),
+    name: skin?.name || ru(u.Name),
+    person: skin?.properName || ru(String(u.Propernames || "").split(",")[0]),
+    ...(skin && { role: skin.role, portrait: skin.portrait, voice: skin.voice }),
     attr: u.Primary,
     range: u.rangeN1 || 100,
     str: u.STR || 0,
@@ -58,14 +61,14 @@ const heroes = data.heroes.map((id) => {
     mp: (u.manaN || 0) + 10 * (u.INT || 0),
     icon: icon(u),
     story: desc(u).replace(/^Сложность[^\n]*\n?/i, ""),
-    skills: list(u.heroAbilList).map((k) => ({
+    skills: heroAbilities(u, skin).map((k) => abilityAppearance({
       id: k,
       name: ru(data.abilities[k]?.Name),
       desc: desc(data.abilities[k]),
       icon: icon(data.abilities[k]),
-    })),
+    }, skin)),
   };
-});
+}
 const item = {};
 for (const [id, d] of Object.entries(data.items)) {
   item[id] = {
@@ -98,4 +101,4 @@ const pub = {
   waves: data.waveNames,
   waveDescriptions: data.waveDescriptions.slice(0, 30).map(ru),
 };
-module.exports = { pub, ru, icon, desc };
+module.exports = { pub, ru, icon, desc, heroView };

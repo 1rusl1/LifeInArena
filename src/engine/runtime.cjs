@@ -14,7 +14,9 @@ const buildScenario = new vm.Script(
   { filename: "life-in-arena-3.9c.jass.js" },
 ).runInThisContext();
 class Runtime {
-  constructor(roster, seed = Date.now()) {
+  constructor(roster, seed = Date.now(), heroSkins = {}) {
+    this.heroSkins = heroSkins;
+    this.rosterSize = roster.length;
     this.handles = new Map();
     this.units = new Map();
     this.items = new Map();
@@ -347,9 +349,11 @@ class Runtime {
     });
     if (this.logs.length > 45) this.logs.shift();
   }
-  fx(kind, x, y, target = 0, color = "") {
-    if (Number.isFinite(x + y) && this.events.length < 450)
-      this.events.push({ kind, x, y, target, color, id: ++this.revision });
+  fx(kind, x, y, target = 0, color = "", source = 0) {
+    if (Number.isFinite(x + y) && this.events.length < 450) {
+      const tint = this.heroSkins[this.units.get(source)?.type]?.vfxTint;
+      this.events.push({ kind, x, y, target, color, ...(tint ? { tint } : {}), id: ++this.revision });
+    }
   }
   dispose() {
     this.timerQueue.length = 0;

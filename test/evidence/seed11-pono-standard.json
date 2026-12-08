@@ -1,0 +1,83 @@
+{
+  "map": "3.9c",
+  "mode": "Выживание",
+  "difficulty": "Стандарт",
+  "seed": 11,
+  "result": "defeat",
+  "lastWave": 12,
+  "lastPhase": "defeat",
+  "altars": 0,
+  "remainingEnemies": 35,
+  "alive": 0,
+  "comparison": {
+    "variant": "pono",
+    "damageByBracket": [
+      95571,
+      43336,
+      0
+    ],
+    "deaths": 6
+  },
+  "scenarioTestMode": false,
+  "seconds": 1731,
+  "waves": 12,
+  "portalsClosed": 0,
+  "players": [
+    {
+      "seat": 1,
+      "hero": "E00C",
+      "name": "Морлок",
+      "result": "defeat",
+      "commands": 3103
+    },
+    {
+      "seat": 2,
+      "hero": "H002",
+      "name": "Паладин",
+      "result": "defeat",
+      "commands": 3265
+    },
+    {
+      "seat": 3,
+      "hero": "H001",
+      "name": "Повелитель Огня",
+      "result": "defeat",
+      "commands": 5265
+    },
+    {
+      "seat": 4,
+      "hero": "N0A0",
+      "name": "Эльфийская Лучница",
+      "result": "defeat",
+      "commands": 2194
+    },
+    {
+      "seat": 5,
+      "hero": "O001",
+      "name": "Вождь Орков",
+      "result": "defeat",
+      "commands": 3459
+    },
+    {
+      "seat": 6,
+      "hero": "N00H",
+      "name": "Некромант",
+      "result": "defeat",
+      "commands": 4869
+    }
+  ],
+  "battleStartSeconds": {
+    "1": 87,
+    "2": 168,
+    "3": 252,
+    "4": 339,
+    "5": 653,
+    "6": 742,
+    "7": 812,
+    "8": 961,
+    "9": 1030,
+    "10": 1399,
+    "11": 1513,
+    "12": 1646
+  }
+}

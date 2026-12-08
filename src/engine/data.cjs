@@ -6,6 +6,7 @@ const root = path.join(__dirname, "../content");
 const data = JSON.parse(
   zlib.gunzipSync(fs.readFileSync(path.join(root, "objects.json.gz"))),
 );
+Object.assign(data.abilities, require("../content/pono-abilities.json"));
 const constant = (name, fallback) => Number(data.misc.Misc[name] ?? fallback);
 function groundHeight(x, y) {
   const t = data.terrain,
@@ -46,6 +47,8 @@ const list = (value) =>
   String(value || "")
     .split(",")
     .filter((k) => k.length === 4);
+const heroAbilities = (definition, skin) => list(definition.heroAbilList)
+  .map((id, i) => skin?.abilityOverrides?.[i + 1] || id);
 function field(a, key, level = 1, def = 0) {
   if (!a) return def;
   if (a[key + level] != null) return a[key + level];
@@ -85,6 +88,7 @@ module.exports = {
   clean,
   list,
   field,
+  heroAbilities,
   orderNames,
   objects,
   tooltip,

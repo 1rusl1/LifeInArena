@@ -48,6 +48,7 @@ const damageTables = [
     .map(Number);
 });
 const passiveCodes = new Set([
+  "PSau",
   "AHbh",
   "AEev",
   "Aamk",
@@ -225,6 +226,7 @@ module.exports = function combat(e) {
       e.depth--;
     }
     if (!v.dead) {
+      if (e.onDamage && amount > 0) e.onDamage(u, v, Math.min(v.hp, amount));
       v.hp = Math.min(e.api.calc(v).hp, v.hp - amount);
       if (v.hp <= 0.405) {
         if (u.owner && obj(v.owner).state?.[7]) {
@@ -455,6 +457,32 @@ module.exports = function combat(e) {
       for (const id of list(field(a, "BuffID", l, ""))) buff(who, id, duration);
     };
     switch (a.code) {
+      case "PSbl": {
+        const heading = Math.atan2(y - u.y, x - u.x);
+        const cos = Math.cos((B / 2) * Math.PI / 180);
+        for (const other of enemies(u, area)) {
+          const ox = other.x - u.x, oy = other.y - u.y;
+          if (ox * Math.cos(heading) + oy * Math.sin(heading) >= cos * Math.hypot(ox, oy))
+            buff(other, "blind", duration, A);
+        }
+        break;
+      }
+      case "PSmk": {
+        const targets = enemies(u, area);
+        for (const other of targets) {
+          other.ponoMarks ||= new Map();
+          other.ponoMarks.set(u.id, e.time + duration);
+        }
+        e.after(duration, () => {
+          for (const other of targets) {
+            other.ponoMarks.delete(u.id);
+            if (other.dead || !e.units.has(other.id)) continue;
+            e.invoke(e.f.hL, u.id, other.id, A, 2);
+            e.fx("spell", other.x, other.y, other.id, "phone", u.id);
+          }
+        });
+        break;
+      }
       case "AIam":
       case "AIim":
       case "AIsm":
@@ -1053,7 +1081,7 @@ module.exports = function combat(e) {
     y = Number.isFinite(y) ? y : (t.y ?? u.y);
     const range = asNum(a, "Rng", l);
     if (
-      !options.script &&
+      !options.script && a.code !== "PSbl" &&
       range > 0 &&
       Math.hypot(x - u.x, y - u.y) > range + 65
     )
@@ -1081,7 +1109,7 @@ module.exports = function combat(e) {
         asNum(data.abilities[shield], "Cool", t.abilities[shield] || 1);
       e.fx("spell", t.x, t.y, t.id, "shield");
     } else abilityEffect(u, a, l, target, x, y);
-    e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane");
+    e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h);
     e.event("SPELL_FINISH", h, ctx);
     e.event("SPELL_ENDCAST", h, ctx);
     return true;
@@ -1300,7 +1328,19 @@ module.exports = function combat(e) {
           delete u.buffs[k];
           e.api.invalidate(u);
         }
-      if (u.paused || u.buffs.stun) continue;
+      if (u.paused) {
+        if (u.abilities.PS01) u.ponoAuraAt = undefined;
+        continue;
+      }
+      const auraLevel = u.abilities.PS01;
+      if (auraLevel && (u.ponoAuraAt ??= e.time + 1) <= e.time) {
+        u.ponoAuraAt += 1;
+        const aura = data.abilities.PS01;
+        for (const target of enemies(u, field(aura, "Area", auraLevel)))
+          e.invoke(e.f.hL, u.id, target.id, field(aura, "DataA", auraLevel), 2);
+        e.fx("spell", u.x, u.y, u.id, "ponoAura", u.id);
+      }
+      if (u.buffs.stun) continue;
       const s = e.api.calc(u);
       if (u.hp < s.hp)
         u.hp = Math.min(
