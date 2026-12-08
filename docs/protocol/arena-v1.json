@@ -1,0 +1,975 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Life in Arena /arena v1",
+  "anyOf": [{"$ref": "#/definitions/client"}, {"$ref": "#/definitions/server"}],
+  "definitions": {
+    "options": {
+      "type": "object",
+      "properties": {
+        "altars": {"type": "integer", "minimum": 1, "maximum": 2},
+        "gold": {"type": "integer", "minimum": 1, "maximum": 2},
+        "mages": {"type": "integer", "minimum": 1, "maximum": 2},
+        "runes": {"type": "integer", "minimum": 1, "maximum": 2},
+        "explosives": {"type": "integer", "minimum": 1, "maximum": 2},
+        "barrels": {"type": "integer", "minimum": 1, "maximum": 3},
+        "curse": {"type": "integer", "minimum": 1, "maximum": 2},
+        "acolyte": {"type": "integer", "minimum": 1, "maximum": 2},
+        "center": {"type": "integer", "minimum": 1, "maximum": 2},
+        "shops": {"type": "integer", "minimum": 1, "maximum": 2},
+        "pick": {"type": "integer", "minimum": 1, "maximum": 4}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "ability": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 4, "maxLength": 4},
+        "name": {"type": "string"},
+        "icon": {"type": "string"},
+        "desc": {"type": "string"},
+        "modIcon": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      },
+      "required": ["id", "name", "icon", "desc"],
+      "additionalProperties": false
+    },
+    "hero": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "person": {"type": "string"},
+        "attr": {"type": "string"},
+        "icon": {"type": "string"},
+        "story": {"type": "string"},
+        "role": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "voice": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "portrait": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "range": {"type": "number"},
+        "str": {"type": "number"},
+        "agi": {"type": "number"},
+        "int": {"type": "number"},
+        "hp": {"type": "number"},
+        "mp": {"type": "number"},
+        "id": {"type": "string", "minLength": 4, "maxLength": 4},
+        "skills": {"type": "array", "items": {"$ref": "#/definitions/ability"}}
+      },
+      "required": ["name", "id", "person", "attr", "icon", "story", "range", "str", "agi", "int", "hp", "mp", "skills"],
+      "additionalProperties": false
+    },
+    "seat": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer", "minimum": 0, "maximum": 5},
+        "name": {"type": "string"},
+        "hero": {"type": "string", "minLength": 4, "maxLength": 4},
+        "ready": {"type": "boolean"},
+        "bot": {"type": "boolean"},
+        "online": {"type": "boolean"}
+      },
+      "required": ["id", "name", "hero", "ready", "bot", "online"],
+      "additionalProperties": false
+    },
+    "skill": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 4, "maxLength": 4},
+        "name": {"type": "string"},
+        "icon": {"type": "string"},
+        "desc": {"type": "string"},
+        "modIcon": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "l": {"type": "number"},
+        "mp": {"type": "number"},
+        "cd": {"type": "number"},
+        "range": {"type": "number"},
+        "key": {"type": "string"},
+        "order": {"type": "string"},
+        "point": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+        "passive": {"type": "boolean"},
+        "direction": {"type": "boolean"}
+      },
+      "required": ["id", "name", "l", "mp", "cd", "range", "point", "key", "order", "passive", "icon", "desc"],
+      "additionalProperties": false
+    },
+    "inventoryItem": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 4, "maxLength": 4},
+        "count": {"type": "number"},
+        "cd": {"type": "number"}
+      },
+      "required": ["id", "count", "cd"],
+      "additionalProperties": false
+    },
+    "upgrade": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 4, "maxLength": 4},
+        "name": {"type": "string"},
+        "icon": {"type": "string"},
+        "desc": {"type": "string"},
+        "level": {"type": "number"},
+        "max": {"type": "number"},
+        "cost": {"type": "number"},
+        "locked": {"type": "boolean"}
+      },
+      "required": ["id", "name", "icon", "desc", "level", "max", "cost", "locked"],
+      "additionalProperties": false
+    },
+    "player": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "hero": {"type": "string", "minLength": 4, "maxLength": 4},
+        "uid": {"type": "number"},
+        "level": {"type": "number"},
+        "xp": {"type": "number"},
+        "points": {"type": "number"},
+        "hp": {"type": "number"},
+        "hpMax": {"type": "number"},
+        "mp": {"type": "number"},
+        "mpMax": {"type": "number"},
+        "gold": {"type": "number"},
+        "souls": {"type": "number"},
+        "atk": {"type": "number"},
+        "armor": {"type": "number"},
+        "dead": {"type": "boolean"},
+        "quick": {"type": "boolean"},
+        "ready": {"type": "boolean"},
+        "skills": {"type": "array", "items": {"$ref": "#/definitions/skill"}},
+        "learn": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 4, "maxLength": 4},
+              "level": {"type": "number"},
+              "req": {"type": "number"},
+              "max": {"type": "number"}
+            },
+            "required": ["id", "level", "req", "max"],
+            "additionalProperties": false
+          }
+        },
+        "inv": {"type": "array", "items": {"anyOf": [{"$ref": "#/definitions/inventoryItem"}, {"type": "null"}]}},
+        "bag": {"type": "array", "items": {"anyOf": [{"$ref": "#/definitions/inventoryItem"}, {"type": "null"}]}},
+        "research": {"type": "array", "items": {"$ref": "#/definitions/upgrade"}},
+        "bet": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {"side": {"type": "number"}, "gold": {"type": "number"}},
+              "required": ["side", "gold"],
+              "additionalProperties": false
+            },
+            {"type": "null"}
+          ]
+        },
+        "dialog": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "title": {"type": "string"},
+                "buttons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"id": {"type": "integer"}, "text": {"type": "string"}},
+                    "required": ["id", "text"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["id", "title", "buttons"],
+              "additionalProperties": false
+            },
+            {"type": "null"}
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "hero",
+        "uid",
+        "level",
+        "xp",
+        "points",
+        "hp",
+        "hpMax",
+        "mp",
+        "mpMax",
+        "gold",
+        "souls",
+        "atk",
+        "armor",
+        "dead",
+        "quick",
+        "ready",
+        "skills",
+        "learn",
+        "inv",
+        "bag",
+        "research",
+        "bet",
+        "dialog"
+      ],
+      "additionalProperties": false
+    },
+    "unit": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer"},
+        "t": {"type": "string", "minLength": 4, "maxLength": 4},
+        "p": {"type": "number"},
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "f": {"type": "number"},
+        "h": {"type": "number"},
+        "m": {"type": "number"},
+        "size": {"type": "number"},
+        "seq": {"type": "number"},
+        "z": {"type": "number"},
+        "belly": {"type": "number"},
+        "mark": {"type": "number"},
+        "boss": {"type": "boolean"},
+        "dead": {"type": "boolean"},
+        "locked": {"type": "boolean"},
+        "spinning": {"type": "boolean"},
+        "friendAura": {"type": "boolean"},
+        "motherGuard": {"type": "boolean"},
+        "form": {"type": "string"},
+        "a": {"type": "string"},
+        "control": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "mp": {"type": "number"},
+                "skills": {"type": "array", "items": {"$ref": "#/definitions/skill"}}
+              },
+              "required": ["name", "mp", "skills"],
+              "additionalProperties": false
+            },
+            {"type": "null"}
+          ]
+        }
+      },
+      "required": ["id", "t", "p", "x", "y", "f", "h", "m", "dead"],
+      "additionalProperties": false
+    },
+    "loot": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer"},
+        "t": {"type": "string", "minLength": 4, "maxLength": 4},
+        "x": {"type": "number"},
+        "y": {"type": "number"}
+      },
+      "required": ["id", "t", "x", "y"],
+      "additionalProperties": false
+    },
+    "prop": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer"},
+        "t": {"type": "string", "minLength": 4, "maxLength": 4},
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "f": {"type": "number"},
+        "size": {"type": "number"},
+        "form": {"type": "string"}
+      },
+      "required": ["id", "t", "x", "y", "f", "size", "form"],
+      "additionalProperties": false
+    },
+    "beam": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "number"},
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "z": {"type": "number"},
+        "tx": {"type": "number"},
+        "ty": {"type": "number"},
+        "tz": {"type": "number"},
+        "alpha": {"type": "number"},
+        "color": {"type": "array", "items": {"type": "number"}}
+      },
+      "required": ["id", "x", "y", "z", "tx", "ty", "tz", "alpha", "color"],
+      "additionalProperties": false
+    },
+    "log": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer"},
+        "text": {"type": "string"},
+        "time": {"type": "number"},
+        "recipients": {"type": "array", "items": {"type": "integer"}}
+      },
+      "required": ["id", "text", "time", "recipients"],
+      "additionalProperties": false
+    },
+    "effect": {
+      "type": "object",
+      "properties": {
+        "kind": {"enum": ["hit", "death", "bolt", "spell"]},
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "target": {"type": "number"},
+        "id": {"type": "number"},
+        "color": {"type": ["number", "string"]},
+        "tint": {"type": "string"}
+      },
+      "required": ["kind", "x", "y", "target", "id", "color"],
+      "additionalProperties": false
+    },
+    "draftState": {
+      "type": "object",
+      "properties": {
+        "wave": {"type": "integer"},
+        "time": {"type": "number"},
+        "units": {"type": "array", "items": {"$ref": "#/definitions/unit"}},
+        "loot": {"type": "array", "items": {"$ref": "#/definitions/loot"}},
+        "logs": {"type": "array", "items": {"$ref": "#/definitions/log"}},
+        "fx": {"type": "array", "items": {"$ref": "#/definitions/effect"}},
+        "phase": {"const": "draft"},
+        "players": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "hero": {"type": "string", "minLength": 4, "maxLength": 4},
+              "turn": {"type": "boolean"}
+            },
+            "required": ["name", "turn"],
+            "additionalProperties": false
+          }
+        },
+        "draft": {
+          "type": "object",
+          "properties": {
+            "ban": {"type": "boolean"},
+            "round": {"type": "number"},
+            "available": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}},
+            "banned": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}}
+          },
+          "required": ["ban", "round", "available", "banned"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["wave", "time", "units", "loot", "logs", "fx", "phase", "players", "draft"],
+      "additionalProperties": false
+    },
+    "matchState": {
+      "type": "object",
+      "properties": {
+        "wave": {"type": "integer"},
+        "time": {"type": "number"},
+        "units": {"type": "array", "items": {"$ref": "#/definitions/unit"}},
+        "loot": {"type": "array", "items": {"$ref": "#/definitions/loot"}},
+        "logs": {"type": "array", "items": {"$ref": "#/definitions/log"}},
+        "fx": {"type": "array", "items": {"$ref": "#/definitions/effect"}},
+        "phase": {"enum": ["prep", "duel", "battle", "victory", "defeat"]},
+        "waveName": {"type": "string"},
+        "left": {"type": "number"},
+        "altars": {"type": "number"},
+        "remaining": {"type": "number"},
+        "pulses": {"type": "boolean"},
+        "safeZone": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "x1": {"type": "number"},
+                "y1": {"type": "number"},
+                "x2": {"type": "number"},
+                "y2": {"type": "number"}
+              },
+              "required": ["x1", "y1", "x2", "y2"],
+              "additionalProperties": false
+            },
+            {"type": "null"}
+          ]
+        },
+        "portals": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "closed": {"type": "boolean"}},
+                "required": ["x", "y", "closed"],
+                "additionalProperties": false
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "clans": {"anyOf": [{"type": "array", "items": {"type": "number"}}, {"type": "null"}]},
+        "winningClan": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+        "fighters": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]},
+        "board": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "title": {"type": "string"},
+                "rows": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}
+              },
+              "required": ["title", "rows"],
+              "additionalProperties": false
+            },
+            {"type": "null"}
+          ]
+        },
+        "props": {"type": "array", "items": {"$ref": "#/definitions/prop"}},
+        "beams": {"type": "array", "items": {"$ref": "#/definitions/beam"}},
+        "erebRay": {"type": "array", "items": {"$ref": "#/definitions/beam"}},
+        "players": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"$ref": "#/definitions/player"},
+              {
+                "type": "object",
+                "properties": {
+                  "name": {"type": "string"},
+                  "hero": {"type": "string", "minLength": 4, "maxLength": 4},
+                  "dead": {"const": true}
+                },
+                "required": ["name", "hero", "dead"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "shops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 4, "maxLength": 4},
+              "name": {"type": "string"},
+              "items": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}}
+            },
+            "required": ["id", "name", "items"],
+            "additionalProperties": false
+          }
+        },
+        "result": {"enum": [null, "victory", "defeat"]}
+      },
+      "required": [
+        "wave",
+        "time",
+        "units",
+        "loot",
+        "logs",
+        "fx",
+        "phase",
+        "waveName",
+        "left",
+        "altars",
+        "remaining",
+        "pulses",
+        "safeZone",
+        "portals",
+        "clans",
+        "winningClan",
+        "fighters",
+        "board",
+        "props",
+        "beams",
+        "players",
+        "shops",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "client": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "join"},
+            "v": {"const": 1},
+            "name": {"type": "string"},
+            "token": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "hostTicket": {"type": "string"},
+            "heroCatalogHash": {"type": "string"},
+            "stateDeltas": {"type": "boolean"}
+          },
+          "required": ["t", "v"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "hero"}, "hero": {"type": "string", "minLength": 4, "maxLength": 4}},
+          "required": ["t", "hero"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "ready"}, "ready": {"type": "boolean"}},
+          "required": ["t", "ready"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "settings"},
+            "difficulty": {"enum": [1, 2, 3, 4]},
+            "mode": {"enum": [1, 2, 3]},
+            "showAllHeroes": {"type": "boolean"},
+            "options": {"$ref": "#/definitions/options"}
+          },
+          "required": ["t"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "removeBot"}, "slot": {"type": "integer", "minimum": 0, "maximum": 5}},
+          "required": ["t", "slot"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "ping"}, "at": {}},
+          "required": ["t"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"enum": ["start", "bot", "reset", "syncState", "leave"]}},
+          "required": ["t"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["move", "attack"]},
+            "actor": {"type": "integer"},
+            "target": {"type": "integer"},
+            "x": {"type": "number"},
+            "y": {"type": "number"},
+            "queue": {"type": "boolean"}
+          },
+          "required": ["t", "kind"],
+          "additionalProperties": false,
+          "anyOf": [{"required": ["target"]}, {"required": ["x", "y"]}]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["attackMove", "patrol"]},
+            "actor": {"type": "integer"},
+            "x": {"type": "number"},
+            "y": {"type": "number"},
+            "queue": {"type": "boolean"}
+          },
+          "required": ["t", "kind", "x", "y"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["hold", "stop"]},
+            "actor": {"type": "integer"},
+            "queue": {"type": "boolean"}
+          },
+          "required": ["t", "kind"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["cast"]},
+            "actor": {"type": "integer"},
+            "target": {"type": "integer"},
+            "x": {"type": "number"},
+            "y": {"type": "number"},
+            "id": {"type": "string", "minLength": 4, "maxLength": 4}
+          },
+          "required": ["t", "kind", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "input"}, "kind": {"enum": ["chat"]}, "text": {"type": "string"}},
+          "required": ["t", "kind", "text"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "input"}, "kind": {"enum": ["quickbuy", "skip"]}},
+          "required": ["t", "kind"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["learn", "draft", "research"]},
+            "id": {"type": "string", "minLength": 4, "maxLength": 4}
+          },
+          "required": ["t", "kind", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["buy"]},
+            "id": {"type": "string", "minLength": 4, "maxLength": 4},
+            "bag": {"type": "boolean"}
+          },
+          "required": ["t", "kind", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["drop", "sell", "transfer"]},
+            "bag": {"type": "boolean"},
+            "slot": {"type": "integer", "minimum": 0, "maximum": 5}
+          },
+          "required": ["t", "kind", "slot"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["use"]},
+            "bag": {"type": "boolean"},
+            "slot": {"type": "integer", "minimum": 0, "maximum": 5},
+            "x": {"type": "number"},
+            "y": {"type": "number"},
+            "target": {"type": "integer"}
+          },
+          "required": ["t", "kind", "slot"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "input"},
+            "kind": {"enum": ["betKey"]},
+            "key": {"enum": ["LEFT", "RIGHT", "UP", "DOWN"]},
+            "held": {"type": "boolean"}
+          },
+          "required": ["t", "kind", "key", "held"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "input"}, "kind": {"enum": ["dialog"]}, "button": {"type": "integer"}},
+          "required": ["t", "kind", "button"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "server": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "welcome"},
+            "slot": {"type": "integer", "minimum": 0, "maximum": 5},
+            "token": {"type": "string"},
+            "session": {"type": "string"},
+            "heroes": {"type": "array", "items": {"$ref": "#/definitions/hero"}}
+          },
+          "required": ["t", "slot", "session", "token"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "lobby"},
+            "id": {"type": "string"},
+            "owner": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 5}, {"type": "null"}]},
+            "slots": {
+              "type": "array",
+              "items": {"anyOf": [{"$ref": "#/definitions/seat"}, {"type": "null"}]},
+              "minItems": 6,
+              "maxItems": 6
+            },
+            "settings": {
+              "type": "object",
+              "properties": {
+                "difficulty": {"enum": [1, 2, 3, 4]},
+                "mode": {"enum": [1, 2, 3]},
+                "showAllHeroes": {"type": "boolean"},
+                "options": {"$ref": "#/definitions/options"}
+              },
+              "required": ["difficulty", "mode", "showAllHeroes"],
+              "additionalProperties": false
+            },
+            "heroPool": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}},
+            "started": {"type": "boolean"},
+            "addresses": {"type": "array", "items": {"type": "string"}}
+          },
+          "required": ["t", "id", "owner", "slots", "settings", "heroPool", "started", "addresses"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "start"},
+            "roster": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 5}}
+          },
+          "required": ["t", "roster"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "state"},
+            "revision": {"type": "integer"},
+            "s": {"oneOf": [{"$ref": "#/definitions/matchState"}, {"$ref": "#/definitions/draftState"}]}
+          },
+          "required": ["t", "revision", "s"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "t": {"const": "stateDelta"},
+            "base": {"type": "integer"},
+            "revision": {"type": "integer"},
+            "values": {
+              "type": "object",
+              "properties": {
+                "wave": {"type": "integer"},
+                "time": {"type": "number"},
+                "units": {"type": "array", "items": {"$ref": "#/definitions/unit"}},
+                "loot": {"type": "array", "items": {"$ref": "#/definitions/loot"}},
+                "logs": {"type": "array", "items": {"$ref": "#/definitions/log"}},
+                "fx": {"type": "array", "items": {"$ref": "#/definitions/effect"}},
+                "phase": {"enum": ["draft", "prep", "duel", "battle", "victory", "defeat"]},
+                "waveName": {"type": "string"},
+                "left": {"type": "number"},
+                "altars": {"type": "number"},
+                "remaining": {"type": "number"},
+                "pulses": {"type": "boolean"},
+                "safeZone": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "x1": {"type": "number"},
+                        "y1": {"type": "number"},
+                        "x2": {"type": "number"},
+                        "y2": {"type": "number"}
+                      },
+                      "required": ["x1", "y1", "x2", "y2"],
+                      "additionalProperties": false
+                    },
+                    {"type": "null"}
+                  ]
+                },
+                "portals": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "closed": {"type": "boolean"}},
+                        "required": ["x", "y", "closed"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {"type": "null"}
+                  ]
+                },
+                "clans": {"anyOf": [{"type": "array", "items": {"type": "number"}}, {"type": "null"}]},
+                "winningClan": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+                "fighters": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]},
+                "board": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {"type": "string"},
+                        "rows": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}
+                      },
+                      "required": ["title", "rows"],
+                      "additionalProperties": false
+                    },
+                    {"type": "null"}
+                  ]
+                },
+                "props": {"type": "array", "items": {"$ref": "#/definitions/prop"}},
+                "beams": {"type": "array", "items": {"$ref": "#/definitions/beam"}},
+                "erebRay": {"type": "array", "items": {"$ref": "#/definitions/beam"}},
+                "players": {"type": "array"},
+                "shops": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {"type": "string", "minLength": 4, "maxLength": 4},
+                      "name": {"type": "string"},
+                      "items": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}}
+                    },
+                    "required": ["id", "name", "items"],
+                    "additionalProperties": false
+                  }
+                },
+                "result": {"enum": [null, "victory", "defeat"]},
+                "draft": {
+                  "type": "object",
+                  "properties": {
+                    "ban": {"type": "boolean"},
+                    "round": {"type": "number"},
+                    "available": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}},
+                    "banned": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}}
+                  },
+                  "required": ["ban", "round", "available", "banned"],
+                  "additionalProperties": false
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "removed": {"type": "array", "items": {"type": "string"}},
+            "rows": {
+              "type": "object",
+              "properties": {
+                "units": {
+                  "type": "object",
+                  "properties": {
+                    "edits": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": [
+                          {"type": "integer"},
+                          {"type": "object"},
+                          {"type": "array", "items": {"type": "string"}}
+                        ]
+                      }
+                    },
+                    "ids": {"type": "array", "items": {"type": "integer"}}
+                  },
+                  "required": ["edits"],
+                  "additionalProperties": false
+                },
+                "players": {
+                  "type": "object",
+                  "properties": {
+                    "edits": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": [
+                          {"type": "integer"},
+                          {"type": "object"},
+                          {"type": "array", "items": {"type": "string"}}
+                        ]
+                      }
+                    },
+                    "ids": {"type": "array", "items": {"type": "integer"}}
+                  },
+                  "required": ["edits"],
+                  "additionalProperties": false
+                },
+                "props": {
+                  "type": "object",
+                  "properties": {
+                    "edits": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": [
+                          {"type": "integer"},
+                          {"type": "object"},
+                          {"type": "array", "items": {"type": "string"}}
+                        ]
+                      }
+                    },
+                    "ids": {"type": "array", "items": {"type": "integer"}}
+                  },
+                  "required": ["edits"],
+                  "additionalProperties": false
+                },
+                "loot": {
+                  "type": "object",
+                  "properties": {
+                    "edits": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": [
+                          {"type": "integer"},
+                          {"type": "object"},
+                          {"type": "array", "items": {"type": "string"}}
+                        ]
+                      }
+                    },
+                    "ids": {"type": "array", "items": {"type": "integer"}}
+                  },
+                  "required": ["edits"],
+                  "additionalProperties": false
+                },
+                "beams": {
+                  "type": "object",
+                  "properties": {
+                    "edits": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": [
+                          {"type": "integer"},
+                          {"type": "object"},
+                          {"type": "array", "items": {"type": "string"}}
+                        ]
+                      }
+                    },
+                    "ids": {"type": "array", "items": {"type": "integer"}}
+                  },
+                  "required": ["edits"],
+                  "additionalProperties": false
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": ["t", "base", "revision", "values", "rows"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "pong"}, "at": {}},
+          "required": ["t"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"t": {"const": "error"}, "message": {"type": "string"}},
+          "required": ["t", "message"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}
