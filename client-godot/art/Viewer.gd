@@ -14,6 +14,7 @@ func _ready() -> void:
 	add_child(world)
 	var source: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://content/models.json"))
 	world.catalog={"models":source}
+	world.skins={"E00C":true,"H00M":true}
 	world.zoom=6
 	world.focus=Vector3.UP
 	var hud:=CanvasLayer.new()

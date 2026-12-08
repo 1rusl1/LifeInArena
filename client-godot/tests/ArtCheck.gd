@@ -36,8 +36,10 @@ func run() -> void:
 		var id: String = entry.id if entry is Dictionary else entry
 		if id in ["E00C", "H00M"]: world.skins[id] = true
 		var descriptor: Dictionary = catalog.models.heroes[id]
+		if descriptor.get("external"):
+			var defaults = JSON.parse_string(FileAccess.get_file_as_string("res://content/models.json"))
+			descriptor = defaults.heroes[id]
 		var file: String = "Rogue.glb" if id == "E00C" else descriptor.file
-		if descriptor.get("external"): continue
 		var model: Node3D = load("res://content/models/" + file).instantiate()
 		var holder := Node3D.new()
 		world.add_child(holder)
@@ -46,6 +48,18 @@ func run() -> void:
 			printerr("Неполный набор движений ",id)
 			quit(1)
 			return
+		var baked_id := id + "-team" if world.skins.has(id) else id
+		if ResourceLoader.exists("res://content/motions/" + baked_id + ".res") or OS.get_environment("ARENA_REQUIRE_MIXAMO") == "1":
+			var motion = holder.get_meta("motion")
+			for action in motion.clips:
+				if motion.clips[action] != "mixamo/" + action:
+					printerr("Требуется Mixamo: ", baked_id, " ", action)
+					quit(1)
+					return
+				var clip: Animation = motion.player.get_animation(motion.clips[action])
+				if clip.get_track_count()<12 or clip.length <= 0:
+					quit(1)
+					return
 		holder.free()
 	if roster.size()!=16: quit(1);return
 	print("ROSTER 16 · 5 состояний на героя")

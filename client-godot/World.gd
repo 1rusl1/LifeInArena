@@ -114,7 +114,7 @@ func apply(snapshot: Dictionary, index: int) -> void:
 			targets[id] = target
 			actors[id].rotation.y = deg_to_rad(float(row.get("f",90))-90)
 			if actors[id].has_meta("belly"):
-				actors[id].get_meta("belly").scale=Vector3(0.60,0.48,0.44)*float(row.get("belly",1))
+				actors[id].get_meta("belly").scale=Vector3(0.72,0.61,0.62)*float(row.get("belly",1))
 			var action = row.get("a","idle")
 			if actors[id].has_meta("motion"):
 				var motion = actors[id].get_meta("motion")
@@ -187,31 +187,96 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 		_load_mod.call_deferred(weakref(holder),row,descriptor)
 	else:
 		shape(holder,CapsuleMesh.new(),color,Vector3.UP*0.65,Vector3(0.65,0.7,0.65))
-	if team_skin and row.t=="H00M":
-		var belly:=shape(holder,SphereMesh.new(),Color("#795278"),Vector3(0,0.88,0.21),Vector3(0.60,0.48,0.44))
-		holder.set_meta("belly",belly)
-		shape(holder,SphereMesh.new(),Color("#bc8d66"),Vector3(0.30,1.52,0),Vector3(0.39,0.47,0.37))
-		shape(holder,SphereMesh.new(),Color("#be965b"),Vector3(0.30,1.66,-0.05),Vector3(0.42,0.32,0.4))
-	if team_skin and row.t=="E00C":
-		shape(holder,PrismMesh.new(),Color("#d0b35d"),Vector3(0,1.61,0.04),Vector3(0.54,0.28,0.45))
-		for link in 4:
-			shape(holder,SphereMesh.new(),Color("#e6bc50"),Vector3((link-1.5)*0.065,1.17+absf(link-1.5)*0.035,0.22),Vector3.ONE*0.075)
+	if team_skin and model:
+		_team_costume(holder,model,row.t)
 	if int(row.get("p",11)) < 6:
 		shape(holder,cylinder("team",0.58,0.58,0.035,24),color,Vector3.UP*0.025,Vector3.ONE)
 		var look: Dictionary=descriptor.get("look",{})
-		if not look.is_empty():
+		if not look.is_empty() and not (team_skin and row.t=="E00C"):
+			var gear := _costume_anchor(holder,model,"chest")
 			var accent:=Color(look.accent)
 			var detail: String=look.detail
 			if detail in ["banner","relic","staff","flame"]:
-				shape(holder,cylinder("staff",0.035,0.035,1.8,7),accent,Vector3(0.41,0.9,0),Vector3.ONE)
-				shape(holder,PrismMesh.new(),accent,Vector3(0.41,1.9,0),Vector3(0.36,0.45,0.17))
+				shape(gear,cylinder("staff",0.035,0.035,1.8,7),accent,Vector3(0.41,0.9,0),Vector3.ONE)
+				shape(gear,PrismMesh.new(),accent,Vector3(0.41,1.9,0),Vector3(0.36,0.45,0.17))
 			elif detail in ["horns","fins","antlers","wings"]:
 				for side in [-1,1]:
-					var fin:=shape(holder,PrismMesh.new(),accent,Vector3(side*0.35,1.15,-0.12),Vector3(0.22,0.56,0.24))
+					var fin:=shape(gear,PrismMesh.new(),accent,Vector3(side*0.35,1.15,-0.12),Vector3(0.22,0.56,0.24))
 					fin.rotation.z=side*-0.39
 			else:
-				shape(holder,BoxMesh.new(),accent,Vector3(0.31,0.86,0.13),Vector3(0.27,0.4,0.23))
+				shape(gear,BoxMesh.new(),accent,Vector3(0.31,0.86,0.13),Vector3(0.27,0.4,0.23))
 	return holder
+
+func _team_tint(mesh: MeshInstance3D, accent: Color, hair: bool, dark_suit: bool) -> void:
+	var original := mesh.mesh.surface_get_material(0) as BaseMaterial3D
+	if not original or not original.albedo_texture: return
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://art/TeamColors.gdshader")
+	paint.set_shader_parameter("atlas",original.albedo_texture)
+	paint.set_shader_parameter("accent",accent)
+	paint.set_shader_parameter("hair",hair)
+	paint.set_shader_parameter("dark_suit",dark_suit)
+	mesh.material_override = paint
+
+func _team_costume(holder: Node3D, model: Node3D, id: String) -> void:
+	var pono := id == "E00C"
+	var prefix := "Rogue_" if pono else "Barbarian_"
+	for part in model.find_children("*","MeshInstance3D",true,false):
+		var n := str(part.name)
+		part.visible = n.begins_with(prefix) and not n.ends_with("Cape") and not n.ends_with("Hat") and not n.ends_with("Shield")
+		if not part.visible: continue
+		if n.ends_with("_Head"):
+			if pono: _team_tint(part,Color("#dfbc61"),true,false)
+			else: part.hide()
+		else: _team_tint(part,Color("#282b33") if pono else Color("#654367"),false,pono)
+	if pono:
+		var chest := _costume_anchor(holder,model,"chest")
+		for i in 9:
+			var x := (i-4)*0.065
+			shape(chest,SphereMesh.new(),Color("#ddb044"),Vector3(x,0.98+x*x,0.27-x*x),Vector3.ONE*0.079)
+		return
+	var head := _costume_anchor(holder,model,"head")
+	var donor: Node3D = preload("res://content/models/Rogue.glb").instantiate()
+	var face: MeshInstance3D = donor.find_child("Rogue_Head",true,false)
+	for side in [-1,1]:
+		var twin := MeshInstance3D.new()
+		twin.mesh = face.mesh
+		twin.scale = Vector3.ONE*0.60
+		twin.position = Vector3(side*0.27,0.45,0.04)
+		twin.rotation.y = side*0.09
+		head.add_child(twin)
+		_team_tint(twin,Color("#d3ae65") if side<0 else Color("#3d2c2b"),true,false)
+	donor.free()
+	var torso := _costume_anchor(holder,model,"spine")
+	var belly := shape(torso,SphereMesh.new(),Color("#795278"),Vector3(0,0.78,0.24),Vector3(0.72,0.61,0.62))
+	holder.set_meta("belly",belly)
+	var palm := _costume_anchor(holder,model,"hand.r")
+	var hand: Skeleton3D = model.find_children("*","Skeleton3D",true,false)[0]
+	var wrist := model.transform * hand.get_bone_global_rest(hand.find_bone("hand.r")).origin
+	shape(palm,BoxMesh.new(),Color("#824c40"),wrist+Vector3(0,0.02,0.04),Vector3(0.23,0.065,0.32))
+	shape(palm,BoxMesh.new(),Color("#e4d3a6"),wrist+Vector3(0,0.02,0.052),Vector3(0.214,0.043,0.31))
+
+# Shape coordinates are authored in the actor's rest pose. Keep their local axes
+# in that frame while the selected joint carries them through the animation.
+func _costume_anchor(holder: Node3D, model: Node3D, bone: String) -> Node3D:
+	if not model: return holder
+	var rigs := model.find_children("*","Skeleton3D",true,false)
+	if rigs.is_empty(): return holder
+	var rig: Skeleton3D = rigs[0]
+	var index := rig.find_bone(bone)
+	if index < 0: return holder
+	var bind := rig.get_bone_global_rest(index)
+	var ancestor: Node3D = rig
+	while ancestor != holder:
+		bind = ancestor.transform * bind
+		ancestor = ancestor.get_parent()
+	var attachment := BoneAttachment3D.new()
+	rig.add_child(attachment)
+	attachment.bone_name = bone
+	var anchor := Node3D.new()
+	attachment.add_child(anchor)
+	anchor.transform = bind.affine_inverse()
+	return anchor
 
 func screen_position(id: int) -> Vector2:
 	return camera.unproject_position(actors[id].position + Vector3.UP*0.65)

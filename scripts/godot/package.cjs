@@ -55,6 +55,10 @@ function build() {
     fs.mkdirSync(windows);
     const app = path.join(stage,"Life in Arena.app");
     exec(engine,["--headless","--editor","--path",project,"--import"],stdio);
+    const motionSources = process.env.MIXAMO_DIR || path.join(root, "art/mixamo");
+    if (fs.existsSync(motionSources) || process.env.MIXAMO_DIR) {
+      exec(engine, ["--headless", "--path", project, "--script", "res://art/BakeMotions.gd"], stdio);
+    }
     for(const [preset,target] of [["Windows x64",path.join(windows,"LifeInArena.exe")],["macOS arm64",app]])
       exec(engine,["--headless","--path",project,"--export-release",preset,target],stdio);
     const macBinDir = path.join(app,"Contents/MacOS");

@@ -48,7 +48,8 @@ func bake() -> void:
 		var library:=AnimationLibrary.new()
 		var profile: Dictionary=job.profile
 		for action in ACTIONS:
-			var clip:=retarget(folder.path_join(profile[action]+".fbx"),rig,relative)
+			var window := Vector2(4.9, 5.85) if id == "E00C-team" and action == "cast" else Vector2.ZERO
+			var clip:=retarget(folder.path_join(profile[action]+".fbx"),rig,relative,window)
 			if not clip:
 				printerr("Не удалось перенести ",id," ",action)
 				quit(1)
@@ -65,7 +66,7 @@ func bake() -> void:
 		return
 	quit()
 
-func retarget(file: String, target: Skeleton3D, relative: NodePath) -> Animation:
+func retarget(file: String, target: Skeleton3D, relative: NodePath, window: Vector2) -> Animation:
 	if not source_cache.has(file):
 		var loader:=FBXDocument.new()
 		var state:=FBXState.new()
@@ -90,7 +91,8 @@ func retarget(file: String, target: Skeleton3D, relative: NodePath) -> Animation
 	var source_bones:={}
 	var tracks:={}
 	var clip:=Animation.new()
-	clip.length=player.get_animation(take).length
+	var duration := player.get_animation(take).length
+	clip.length = duration if window == Vector2.ZERO else minf(window.y,duration) - window.x
 	for i in target.get_bone_count():
 		var bone:=str(target.get_bone_name(i))
 		var key: String=bone_map.get(bone,bone)
@@ -99,15 +101,28 @@ func retarget(file: String, target: Skeleton3D, relative: NodePath) -> Animation
 		tracks[i]=clip.add_track(Animation.TYPE_ROTATION_3D)
 		clip.track_set_path(tracks[i],NodePath(str(relative)+":"+bone))
 	if source_bones.size()<12: return null
+	var hips := target.find_bone("hips")
+	if not source_bones.has(hips): return null
+	var source_hip: int = source_bones[hips]
+	var hip_rest := rig.to_global(rig.get_bone_global_rest(source_hip).origin)
+	var target_hip := target.to_global(target.get_bone_global_rest(hips).origin)
+	var parent := target.get_bone_parent(hips)
+	var parent_basis := target.global_transform.basis
+	if parent >= 0: parent_basis *= target.get_bone_global_rest(parent).basis
+	var unit_rise := parent_basis.inverse() * Vector3.UP * ((target_hip.y-target.global_position.y)/maxf(0.001,hip_rest.y-rig.global_position.y))
+	var rise := clip.add_track(Animation.TYPE_POSITION_3D)
+	clip.track_set_path(rise, NodePath(str(relative)+":hips"))
 	player.play(take)
 	var sample_count:=maxi(1,ceili(clip.length*30))
 	for frame in range(sample_count+1):
 		var time:=clip.length*frame/sample_count
-		player.seek(time,true)
+		player.seek(window.x+time,true)
+		var height := rig.to_global(rig.get_bone_global_pose(source_hip).origin).y - hip_rest.y
+		clip.position_track_insert_key(rise,time,target.get_bone_rest(hips).origin+unit_rise*height)
 		var poses:={}
 		for i in target.get_bone_count():
-			var parent:=target.get_bone_parent(i)
-			var parent_pose: Quaternion=poses.get(parent,Quaternion.IDENTITY)
+			var parent_index:=target.get_bone_parent(i)
+			var parent_pose: Quaternion=poses.get(parent_index,Quaternion.IDENTITY)
 			var local:=target.get_bone_rest(i).basis.orthonormalized().get_rotation_quaternion()
 			if source_bones.has(i):
 				var j: int=source_bones[i]
