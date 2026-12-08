@@ -15,13 +15,13 @@
       "3": "PS02",
       "4": "PS03"
     },
-    "portrait": "portraits/pono_sina.png"
+    "portrait": "portraits/pono_sina.jpg"
   },
   "H00M": {
     "name": "Таня Забраева",
     "properName": "Таня Забраева",
     "role": "Танк",
-    "portrait": "portraits/tanya_zabraeva.png",
+    "portrait": "portraits/tanya_zabraeva.jpg",
     "vfxTint": "#dfa65a",
     "abilities": {
       "A0JI": {

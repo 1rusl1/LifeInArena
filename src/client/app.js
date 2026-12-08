@@ -1,3 +1,4 @@
+import { applyStateDelta } from "./state-delta.mjs";
 import { createScene } from "./scene.js";
 const $ = (selector) => document.querySelector(selector);
 const esc = (v) =>
@@ -155,6 +156,8 @@ function art(o, cls = "sloticon", kind = "") {
     return `<img class="${cls}" src="/assets/icons/${esc(o.icon)}" alt="">`;
   if (o?.id && heroMap.has(o.id)) {
     const model = catalog.models.heroes[o.id];
+    if (model?.portrait && !model.external)
+      return `<img class="${cls}" src="/assets/portraits/${encodeURIComponent(model.portrait)}" alt="">`;
     const portraits = { Skeleton_Mage: "Mage", Skeleton_Minion: "Barbarian", Skeleton_Rogue: "Rogue", Skeleton_Warrior: "Knight" };
     const f = model?.external
       ? { STR: "Knight", INT: "Mage", AGI: "Rogue" }[o.attr] || "Knight"
@@ -293,6 +296,7 @@ function connect(url, resume = false) {
   const old = socket;
   socket = ws;
   old?.close();
+  let revision = 0;
   let accepted = false,
     reason = "";
   const timeout = setTimeout(() => {
@@ -305,6 +309,8 @@ function connect(url, resume = false) {
     ws.send(
       JSON.stringify({
         t: "join",
+        stateDeltas: true,
+        heroCatalogHash: catalog.heroCatalogHash,
         v: 1,
         name: nameOf(),
         ...(hosted && url === endpoint && new URL(url).hostname === "127.0.0.1"
@@ -318,6 +324,8 @@ function connect(url, resume = false) {
     if (ws !== socket) return;
     const m = JSON.parse(ev.data);
     if (m.t === "welcome") {
+      heroMap.clear();
+      for (const hero of m.heroes || catalog.heroes) heroMap.set(hero.id, hero);
       clearTimeout(timeout);
       accepted = true;
       retry = 0;
@@ -359,9 +367,14 @@ function connect(url, resume = false) {
       stage("game");
       close();
     }
-    if (m.t === "state") {
+    if (m.t === "stateDelta" && (!state || m.base !== revision)) {
+      send({ t: "syncState" });
+      return;
+    }
+    if (m.t === "state" || m.t === "stateDelta") {
       const wasAlive = current() && !current().dead;
-      state = m.s;
+      state = m.t === "state" ? m.s : applyStateDelta(state, m);
+      revision = m.revision;
       if (wasAlive && current()?.dead) playVoice(current().hero, "death");
       if (state.fx?.some((fx) => fx.color === "phone")) {
         tone(525, 0.11, 0.05, "triangle");
