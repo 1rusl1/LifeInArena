@@ -18,7 +18,7 @@ function stats(values) {
 }
 async function measure(scenario) {
   const ticks = [], sizes = heroes.slice(1,5).map(()=>[]);
-  let fixture, beam = false, phaseIII = false, measuring = false;
+  let fixture, beam = false, phaseIII = false;
   class StressMatch extends Match {
     constructor(...args) { super(...args); fixture = prepare(this, scenario); }
     tick() {
@@ -28,7 +28,7 @@ async function measure(scenario) {
         this.e.withContext({GetSpellAbilityUnit:this.e.g.AD},()=>this.e.invoke(this.e.f.aXv));
         phaseIII=true;
       }
-      if (measuring) ticks.push(performance.now()-start);
+      ticks.push([Date.now(),performance.now()-start]);
     }
     snapshot() {
       const state=super.snapshot();
@@ -52,7 +52,7 @@ async function measure(scenario) {
           started=true;
           ws.send(JSON.stringify({t:"start"}));
         }
-        if(i>0 && measuring && (m.t==="stateDelta"||m.t==="state")) sizes[i-1].push(raw.length);
+        if(i>0 && (m.t==="stateDelta"||m.t==="state")) sizes[i-1].push([Date.now(),raw.length]);
       });
       const welcome=once(ws,"message");
       ws.send(JSON.stringify({t:"join",v:1,stateDeltas:true,name:"Stress "+(i+1)}));
@@ -61,23 +61,30 @@ async function measure(scenario) {
       ws.send(JSON.stringify({t:"hero",hero:heroes[i]}));
       ws.send(JSON.stringify({t:"ready",ready:true}));
     }
-    client=spawn(engine,["--path",path.join(root,"client-godot"),"--resolution","1920x1080","--audio-driver","Dummy","--script","res://tests/Stress.gd"],{env:{...process.env,ARENA_TEST_ADDRESS:address},timeout:65000,stdio:["ignore","pipe","pipe"]});
+    const packaged = process.env.ARENA_STRESS_CLIENT;
+    const project = path.join(root,"client-godot");
+    const launchArgs = packaged ? [] : ["--path",project];
+    client=spawn(packaged||engine,[...launchArgs,"--resolution","1920x1080","--audio-driver","Dummy","--","--benchmark"],{env:{...process.env,ARENA_TEST_ADDRESS:address},timeout:65000,stdio:["ignore","pipe","pipe"]});
     client.stderr.on("data",b=>{ errors+=b; });
     readline.createInterface({input:client.stdout}).on("line",line=>{
-      if(line==="MEASURING")measuring=true;
-      if(line.startsWith("BENCH ")) {measuring=false;render=JSON.parse(line.slice(6));}
+      if(line.startsWith("BENCH ")) render=JSON.parse(line.slice(6));
     });
     const [code]=await once(client,"exit");
     assert.equal(code,0,errors.slice(0,2000));
     assert(!/SCRIPT ERROR|^ERROR:/m.test(errors),errors.slice(0,2000));
     assert(render?.frames>0 && render.peakDrawCalls>0,"Missing rendered frames");
-    assert.deepEqual(render.resolution,[1920,1080]);
+    const targetResolution = render.resolution[0]===1920 && render.resolution[1]===1080;
+    if (!targetResolution) console.warn("Expected 1920x1080, actual "+render.resolution.join("x")+".");
     if(scenario==="ereb")assert(beam&&phaseIII,"Missing Ereb beam or phase III");
-    const guestBytes=[...sizes.map(stats),render.guestBytes];
+    // Export templates can buffer stdout until shutdown. Use the actual frame window.
+    const windowStats = samples => stats(samples
+      .filter(([time]) => time >= render.startMs && time <= render.endMs)
+      .map(([,value]) => value));
+    const guestBytes=[...sizes.map(windowStats),render.guestBytes];
     assert(render.guestBytes.samples>0);
-    const stepMs=stats(ticks);
-    const pass=render.meanFps>=60 && render.onePercentLowFps>=30 && render.maxFrameMs<=33 && stepMs.average<=10 && stepMs.peak<=25 && guestBytes.every(x=>x.peak<=30000);
-    return {scenario,fixture,beam,phaseIII,render,stepMs,guestBytes,pass};
+    const stepMs=windowStats(ticks);
+    const pass=targetResolution && render.meanFps>=60 && render.onePercentLowFps>=30 && render.maxFrameMs<=33 && stepMs.average<=10 && stepMs.peak<=25 && guestBytes.every(x=>x.peak<=30000);
+    return {scenario,fixture,beam,phaseIII,render,stepMs,guestBytes,targetResolution,pass};
   } finally {
     if(client?.exitCode===null)client.kill();
     for(const ws of peers)ws.terminate();
@@ -93,7 +100,11 @@ async function measure(scenario) {
     results.push(report);
     console.log(scenario,JSON.stringify(report.render),JSON.stringify(report.stepMs),report.pass);
   }
-  const data={seed:11,cpu:os.cpus()[0].model,engine:execFileSync(engine,["--version"],{encoding:"utf8"}).trim(),sampleSeconds:16,results};
-  fs.writeFileSync(path.join(root,"test/evidence/perf-"+name+".json"),JSON.stringify(data,null,2)+"\n");
+  const data={seed:11,platform:process.platform,osRelease:os.release(),cpu:os.cpus()[0].model,client:process.env.ARENA_STRESS_CLIENT?"export":"editor",engine:execFileSync(process.env.ARENA_STRESS_CLIENT||engine,["--version"],{encoding:"utf8"}).trim(),sampleSeconds:16,results};
+  const reports = process.env.ARENA_STRESS_REPORT_DIR || path.join(root,"test/evidence");
+  fs.mkdirSync(reports,{recursive:true});
+  const file=path.join(reports,"perf-"+name+".json");
+  fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");
+  console.log(file);
   if(results.some(s=>!s.pass))process.exitCode=2;
 })().catch(err=>{console.error(err);process.exitCode=1;});

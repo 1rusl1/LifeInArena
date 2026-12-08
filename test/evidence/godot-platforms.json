@@ -1,0 +1,19 @@
+{
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "macOS": {
+    "client": "Mach-O 64-bit executable arm64",
+    "node": "v24.23.0",
+    "signature": "codesign --verify --deep --strict",
+    "sha256Pck": "2a28bc44d92dacf2e4b7dd27b64587b0c3dc2b60dc2b9ceebd8be573ae87a3e1",
+    "hostAndGuest": true
+  },
+  "Windows": {
+    "client": "PE32+ executable (GUI) x86-64 (stripped to external PDB), for MS Windows",
+    "node": "PE32+ executable (console) x86-64, for MS Windows",
+    "environment": "wine-11.23",
+    "hostAndGuest": true,
+    "sha256Zip": "4a4d0dca5786376ef4ce5a84dcd9e9c5d007f65f0062e25d4682f5f864e19e80",
+    "sha256Exe": "5e804157af713abf9c92b686195eece5230e042ff70bf6408e8b741c2092e218"
+  },
+  "distribution": "Проверены целостность ZIP, присутствие встроенного Node и отсутствие отдельных файлов Electron и исходных FBX."
+}

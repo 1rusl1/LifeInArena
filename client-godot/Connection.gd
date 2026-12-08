@@ -46,7 +46,10 @@ func create_lobby(port := 47630) -> void:
 		executable = OS.get_environment("ARENA_NODE")
 		if executable.is_empty():
 			executable = "node"
-	pid = OS.create_process(executable, [script, discovery, ticket, str(OS.get_process_id()), str(port)], false)
+	var adjacent := OS.get_executable_path().get_base_dir()
+	if OS.get_name()=="macOS": adjacent=adjacent.path_join("../../..").simplify_path()
+	var mods := ProjectSettings.globalize_path("res://../mods") if OS.has_feature("editor") else adjacent.path_join("mods")
+	pid = OS.create_process(executable, [script, discovery, ticket, str(OS.get_process_id()), str(port), mods], false)
 	host_start = Time.get_ticks_msec()
 	if pid < 0:
 		discovery = ""

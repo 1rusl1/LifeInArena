@@ -139,6 +139,10 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 	if row.has("p") and row.p >= 0 and row.p < TEAM.size():
 		color = TEAM[int(row.p)]
 	if group == "loot":
+		var item: Dictionary = catalog.get("models",{}).get("items",{}).get(row.t,{})
+		if item.get("external",false):
+			_load_mod.call_deferred(weakref(holder),row,item)
+			return holder
 		shape(holder,PrismMesh.new(),Color.GOLD,Vector3.UP*0.2,Vector3(0.38,0.45,0.38))
 		return holder
 	if group == "props" or row.has("form"):

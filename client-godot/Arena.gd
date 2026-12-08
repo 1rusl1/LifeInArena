@@ -47,6 +47,7 @@ func _ready() -> void:
 	add_child(sound)
 	add_child(media)
 	add_child(world)
+	if "--benchmark" in OS.get_cmdline_user_args(): net.session_store=""
 	add_child(net)
 	add_child(canvas)
 	canvas.add_child(screen)
@@ -108,6 +109,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--join="):
 			net.join_server(arg.trim_prefix("--join="))
+		if arg == "--benchmark":
+			add_child(preload("res://Benchmark.gd").new())
 		if arg == "--host":
 			net.create_lobby()
 
@@ -303,6 +306,8 @@ func update_hud() -> void:
 	if not p.has("uid"):
 		return
 	hud.update_snapshot(state,p)
+	if active_dialog=="Лавки" and dialog_body.has_node("QuickBuy"):
+		dialog_body.get_node("QuickBuy").text="Быстрая сборка · "+("вкл." if p.quick else "выкл.")
 	if p.get("dead",false) and not previously_dead: speak("death")
 	previously_dead=p.get("dead",false)
 	if prior_phase != state.phase and state.phase == "battle": sound.tone(142,0.30)
@@ -320,7 +325,7 @@ func update_hud() -> void:
 	journal.position = Vector2(screen.size.x*0.035,screen.size.y-172)
 	var lines := PackedStringArray()
 	for log in state.logs:
-		if -1 in log.recipients or me in log.recipients:
+		if log.recipients.any(func(recipient): return int(recipient) in [-1,me]):
 			lines.append(log.text.left(95))
 	journal.text = "\n".join(lines.slice(maxi(0,lines.size()-3)))
 	if p.get("bet") and state.get("fighters"):
@@ -393,6 +398,8 @@ func open_panel(title: String) -> void:
 				if not skill.passive:
 					button(dialog_body,"Применить "+skill.name,func(): choose_cast(skill))
 		"Лавки":
+			var quick := button(dialog_body,"Быстрая сборка · "+("вкл." if p.quick else "выкл."),func(): order("quickbuy"))
+			quick.name="QuickBuy"
 			var search := entry(dialog_body,"Найти товар или рецепт")
 			var list_box := VBoxContainer.new()
 			dialog_body.add_child(list_box)
@@ -533,7 +540,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					var d: Vector2 = {KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,KEY_UP:Vector2.DOWN,KEY_DOWN:Vector2.UP}[key]
 					group_order("move",{"x":r.x+d.x*180,"y":r.y+d.y*180},event.shift_pressed)
 				else:
-					for skill in person().get("skills",[]):
+					var actor: Dictionary = world.rows.get(world.selected.front(),{}) if not world.selected.is_empty() else {}
+					var bindings: Array = actor.control.skills if actor.get("control") is Dictionary else person().get("skills",[])
+					for skill in bindings:
 						if not skill.passive and skill.key == OS.get_keycode_string(key):
 							choose_cast(skill); break
 

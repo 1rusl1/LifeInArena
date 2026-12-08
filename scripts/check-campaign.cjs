@@ -60,6 +60,23 @@ if (metrics) {
     return dispatch(kind, unit, context);
   };
 }
+// Optionally keep representative production packets for the native-client parity test.
+const capturePath = process.env.ARENA_CAMPAIGN_REPLAY;
+const examples = {};
+function capture(state) {
+  function keep(key) { if (!examples[key]) examples[key] = state; }
+  if (state.phase === "battle") keep("battle");
+  if (state.safeZone) keep("safeZone");
+  if (state.erebRay?.length) keep("erebRay");
+  if (state.portals?.length) keep("portals");
+  if (state.pulses) keep("pulses");
+  if (state.fighters && state.players.some(p=>p.bet)) keep("bet");
+  for (const unit of state.units) {
+    if (unit.form) keep(unit.form);
+    if (unit.spinning) keep("whirlwind");
+    if (unit.locked) keep("lockedIce");
+  }
+}
 const waveStarts = new Map(),
   portals = new Set();
 let facedOrn = false;
@@ -67,6 +84,7 @@ try {
   for (let frame = 0; frame < 500000 && !match.result; frame++) {
     if (frame % 12 === 0) {
       const state = match.snapshot();
+      if (capturePath) capture(state);
       assert.equal(state.players.length, 6);
       assert.equal(
         match.e.g.bi,
@@ -93,6 +111,11 @@ try {
     match.tick();
   }
   const end = match.snapshot();
+  if (capturePath) {
+    examples.end = end;
+    const catalog = {...pub, models:require("../assets/models.json")};
+    require("node:fs").writeFileSync(capturePath, JSON.stringify({catalog,examples}));
+  }
   if (!useMainRoster || match.result === "victory") {
     assert.deepEqual([...waveStarts.keys()], Array.from({ length: 30 }, (_, i) => i + 1));
     assert.deepEqual([...portals].sort(), [1, 2, 3]);
