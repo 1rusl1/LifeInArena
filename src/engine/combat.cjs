@@ -49,6 +49,7 @@ const damageTables = [
 });
 const passiveCodes = new Set([
   "PSau",
+  "TZhp",
   "AHbh",
   "AEev",
   "Aamk",
@@ -178,7 +179,9 @@ module.exports = function combat(e) {
       return true;
     }
     if (v.kind !== "unit") return false;
+    const guard = v.buffs.motherGuard;
     if (amount > 0) {
+      if (guard && guard.until > e.time) amount *= 1 - guard.power;
       const s = e.api.calc(v);
       if (v.buffs.vulnerability) amount *= 1 + v.buffs.vulnerability.power;
       if (dtype !== 26)
@@ -239,6 +242,9 @@ module.exports = function combat(e) {
             e.api.SetPlayerState(u.owner, 1, (obj(u.owner).state[1] || 0) + n);
         }
         e.api.kill(target, source);
+      } else if (amount > 0 && guard && guard.until > e.time) {
+        e.api.life(target, v.hp + guard.heal);
+        e.fx("spell", v.x, v.y, target, "motherHeal");
       }
     }
     if (amount > 1 && (u.hero || v.hero))
@@ -457,6 +463,10 @@ module.exports = function combat(e) {
       for (const id of list(field(a, "BuffID", l, ""))) buff(who, id, duration);
     };
     switch (a.code) {
+      case "TZgr":
+        buff(u, "motherGuard", duration, A);
+        u.buffs.motherGuard.heal = B;
+        break;
       case "PSbl": {
         const heading = Math.atan2(y - u.y, x - u.x);
         const cos = Math.cos((B / 2) * Math.PI / 180);

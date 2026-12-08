@@ -732,6 +732,9 @@ class Match {
             ((e.g.Vr || 0) % 5 === 0 && s.hp > 2000)),
         size: u.scale,
         dead: u.dead,
+        ...(u.abilities.TZ02 && { belly: 1 + 0.4 * (u.level - 1) / 49 }),
+        ...(u.abilities.TZ01 && { friendAura: true }),
+        ...(u.buffs.motherGuard && { motherGuard: true }),
         ...(u.ponoMarks?.size && { mark: Math.max(0, Math.ceil(Math.max(...u.ponoMarks.values()) - e.time - 1e-8)) }),
       });
     }

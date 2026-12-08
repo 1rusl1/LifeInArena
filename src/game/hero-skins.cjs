@@ -15,7 +15,7 @@ const imagePath = (value) => {
   const name = localPath(value);
   return name && /\.(?:png|webp|jpe?g)$/i.test(name) ? name : null;
 };
-const ponoSlots = { 2: "PS01", 3: "PS02", 4: "PS03" };
+const slots = { E00C: { 2: "PS01", 3: "PS02", 4: "PS03" }, H00M: { 2: "TZ01", 3: "TZ02", 4: "TZ03" } };
 
 function parseHeroSkins(input) {
   const skins = {};
@@ -39,8 +39,8 @@ function parseHeroSkins(input) {
         desc: shortText(appearance.tooltip, 1500),
       };
     }
-    if (id === "E00C") {
-      for (const [slot, ability] of Object.entries(ponoSlots)) {
+    if (slots[id]) {
+      for (const [slot, ability] of Object.entries(slots[id])) {
         if (value.abilityOverrides?.[slot] === ability) skin.abilityOverrides[slot] = ability;
       }
     }
@@ -49,13 +49,33 @@ function parseHeroSkins(input) {
   return skins;
 }
 
-function loadHeroSkins(modRoot) {
+function loadHeroSkins(modRoot, disabled = process.env.LIA_DISABLE_SKINS === "1") {
+  if (disabled) return {};
+  const skins = parseHeroSkins(require("../../assets/heroes.json"));
+  for (const skin of Object.values(skins)) {
+    if (skin.portrait) skin.portrait = "/assets/" + skin.portrait;
+    if (skin.voice) skin.voice = "/assets/" + skin.voice;
+    for (const ability of Object.values(skin.abilities))
+      if (ability.modIcon) ability.modIcon = "/assets/" + ability.modIcon;
+  }
+  if (!modRoot) return skins;
   try {
-    return parseHeroSkins(JSON.parse(fs.readFileSync(path.join(modRoot, "heroes.json"), "utf8")));
+    const mods = parseHeroSkins(JSON.parse(fs.readFileSync(path.join(modRoot, "heroes.json"), "utf8")));
+    for (const [id, mod] of Object.entries(mods)) {
+      const base = skins[id] ||= { abilities: {}, abilityOverrides: {} };
+      Object.assign(base.abilityOverrides, mod.abilityOverrides);
+      for (const [ability, appearance] of Object.entries(mod.abilities)) {
+        const merged = base.abilities[ability] ||= {};
+        for (const [key, value] of Object.entries(appearance))
+          if (value != null) merged[key] = value;
+      }
+      for (const key of ["name", "properName", "role", "portrait", "voice", "vfxTint"])
+        if (mod[key] != null) base[key] = mod[key];
+    }
   } catch (error) {
     if (error.code !== "ENOENT") console.warn("heroes.json", error.message);
-    return {};
   }
+  return skins;
 }
 
 function abilityAppearance(defaults, skin) {

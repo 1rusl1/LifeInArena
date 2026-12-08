@@ -999,6 +999,21 @@ class Arena3D {
       view.x = u.x / SCALE;
       view.z = -u.y / SCALE;
       view.u = u;
+      if (u.belly && view.rig && !view.belly) {
+        view.belly = view.rig.root.getObjectByName("Belly") ||
+          piece(view.rig.root, "orb", "#95475e", 0, 0.92, 0.28, 0.48, 0.43, 0.31);
+        view.bellyBase = view.belly.scale.clone();
+      }
+      if (view.belly) view.belly.scale.copy(view.bellyBase).multiplyScalar(u.belly || 1);
+      if (u.friendAura && !view.friendAura) {
+        view.friendAura = new T.Mesh(new T.RingGeometry(700 / SCALE - 0.08, 700 / SCALE, 64),
+          new T.MeshBasicMaterial({ color: "#63516f", transparent: true, opacity: 0.32, depthWrite: false }));
+        view.friendAura.rotation.x = -Math.PI / 2;
+        view.friendAura.position.y = 0.06;
+        view.root.add(view.friendAura);
+      }
+      if (view.friendAura) view.friendAura.visible = !!u.friendAura && !u.dead;
+      if (view.circle && u.t === "H00M") view.circle.material.color.set(u.motherGuard ? "#ffd970" : colors[u.p % 6]);
       if (u.spinning && !view.whirlwind) {
         view.whirlwind = form("whirlwind");
         view.root.add(view.whirlwind);
@@ -1038,6 +1053,8 @@ class Arena3D {
       if (!seen.has(id)) {
         this.scene.remove(view.root);
         view.rig?.dispose();
+        view.friendAura?.geometry.dispose();
+        view.friendAura?.material.dispose();
         view.circle?.geometry.dispose();
         view.circle?.material.dispose();
         this.views.delete(id);
@@ -1125,7 +1142,7 @@ class Arena3D {
             ? "#8aefae"
             : kind === "death"
               ? "#d78b6a"
-              : color === "ponoAura" ? "#9bc53d" : "#82cae1");
+              : color === "motherHeal" ? "#70e291" : color === "ponoAura" ? "#9bc53d" : "#82cae1");
     if (kind === "bolt") {
       mesh = new T.Mesh(geometry("orb"), mat(col));
       mesh.scale.setScalar(0.17);

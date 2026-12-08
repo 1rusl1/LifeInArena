@@ -129,7 +129,7 @@ $("#full").onclick = () => {
   else if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
 };
-const modPath = (file) => "/mods/" + file.split("/").map(encodeURIComponent).join("/");
+const modPath = (file) => (file.startsWith("/assets/") ? "" : "/mods/") + file.split("/").map(encodeURIComponent).join("/");
 let voicePlayer, lastVoice = 0, voiceIndex = 0, selectionTime = 0, selectionClicks = 0;
 function playVoice(hero, action, variations = 1) {
   const directory = heroMap.get(hero)?.voice;

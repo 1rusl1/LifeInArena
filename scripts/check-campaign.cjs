@@ -1,21 +1,22 @@
 "use strict";
 const assert = require("node:assert/strict");
 const { Match } = require("../src/game/match.cjs");
-const { pub } = require("../src/game/catalog.cjs");
-const { parseHeroSkins } = require("../src/game/hero-skins.cjs");
+const { pub, heroView } = require("../src/game/catalog.cjs");
+const { loadHeroSkins } = require("../src/game/hero-skins.cjs");
 const createPartyController = require("../test/pilots/survival.cjs");
 
 const useMainRoster = process.argv.includes("--roster");
 const difficulty = process.argv.includes("--standard") ? 2 : 1;
 const metrics = process.argv.includes("--metrics");
-const variant = process.argv.includes("--pono") ? "pono" : process.argv.includes("--cosmetic") ? "cosmetic" : "base";
+const variant = ["pono", "tanya", "highlander", "cosmetic"].find((v) => process.argv.includes("--" + v)) || "base";
 if (variant !== "base") assert(useMainRoster, "Use --roster with a hero variant");
-const profile = require("../test/fixtures/pono-sina.json").E00C;
-const heroSkins = variant === "base" ? {} : parseHeroSkins({
-  E00C: { ...profile, abilityOverrides: variant === "pono" ? profile.abilityOverrides : {} },
-});
+const heroSkins = loadHeroSkins(null, ["base", "highlander"].includes(variant) || process.env.LIA_DISABLE_SKINS === "1");
+if (variant === "cosmetic") {
+  for (const skin of Object.values(heroSkins)) skin.abilityOverrides = {};
+}
+const firstHero = ["tanya", "highlander"].includes(variant) ? "H00M" : "E00C";
 const heroes = useMainRoster
-  ? ["E00C", "H002", "H001", "N0A0", "O001", "N00H"]
+  ? [firstHero, "H002", "H001", "N0A0", "O001", "N00H"]
   : ["H01Z", "O003", "O000", "H00Z", "H00F", "H02Y"];
 const seed = 11;
 const roster = heroes.map((hero, seat) => ({ name: "P" + (seat + 1), hero }));
@@ -123,7 +124,7 @@ try {
         players: roster.map(({ hero }, seat) => ({
           seat: seat + 1,
           hero,
-          name: pub.heroes.find((h) => h.id === hero).name,
+          name: (variant === "cosmetic" ? pub.heroes.find((h) => h.id === hero) : heroView(hero, heroSkins[hero])).name,
           result: match.e.results[seat] === 0 ? "victory" : match.result || "time-limit",
           commands: inputs[seat],
         })),
