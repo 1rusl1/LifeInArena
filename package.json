@@ -12,7 +12,11 @@
     "check:campaign": "node scripts/check-campaign.cjs",
     "package": "node scripts/package.cjs",
     "stress": "node scripts/stress.cjs",
-    "model-viewer": "node scripts/model-viewer.cjs"
+    "model-viewer": "node scripts/model-viewer.cjs",
+    "godot:prepare": "node scripts/godot/prepare.cjs",
+    "godot:check": "node scripts/godot/check.cjs",
+    "godot:package": "node scripts/godot/package.cjs",
+    "godot:renderers": "node scripts/godot/renderers.cjs"
   },
   "dependencies": {
     "three": "0.187.0",
