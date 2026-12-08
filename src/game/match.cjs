@@ -145,6 +145,11 @@ class Match {
       (u) => !u.dead && !u.hidden && u.stockItems.size > 0,
     );
   }
+  tactician() {
+    const e = this.e;
+    const seller = e.units.get(e.g.jB);
+    if (e.obj(e.g.lb).enabled && seller?.type === "u00O" && !seller.dead && !seller.hidden) return seller;
+  }
   abilityInfo(u) {
     const e = this.e;
     const result = [];
@@ -170,6 +175,7 @@ class Match {
         desc: desc(a, level),
         passive,
         mp: field(a, "Cost", level),
+        cooldown: field(a, "Cool", level),
         cd: Math.max(0, (u.cooldowns[id] || 0) - e.time),
         range: field(a, "Rng", level),
         order: a.Order || "",
@@ -253,6 +259,17 @@ class Match {
     if (m.kind === "draft") return this.draftChoice(i, m.id);
     if (this.drafting && m.kind !== "chat") return;
     if (!u && m.kind !== "chat") return;
+    if (m.kind === "tactic") {
+      const seller = this.tactician();
+      if (!seller || seller.id !== m.target || !seller.stockUnits.has(m.id)) return "Область тактика недоступна";
+      const token = e.api.CreateUnit(p.id, four(m.id), seller.x, seller.y, seller.facing);
+      // This shop issues tactic tokens. The generic tavern sale handler removes non-hero tokens.
+      e.process(e.g.lb, {
+        GetTriggerUnit:seller.id, GetTriggerPlayer:seller.owner, GetTriggerEventId:e.g.EVENT_PLAYER_UNIT_SELL,
+        GetSellingUnit:seller.id, GetSoldUnit:token, GetBuyingUnit:u.id,
+      });
+      return;
+    }
     if (m.kind === "skip") {
       if (!this.prep()) return;
       this.ready.add(i);
@@ -673,8 +690,16 @@ class Match {
           Math.abs(u.y - entity.y) < radius,
       );
     const units = [];
+    const erebRay = [];
     for (const u of e.units.values()) {
       const player = e.obj(u.owner).index;
+      // Vev emits h05V at 0.094 s intervals. n8v removes each front at a crystal.
+      if (e.g.Vr === 25 && e.g.Zd && player === 11 && u.type === "h05V" && !u.dead) {
+        const angle = u.facing * Math.PI / 180;
+        erebRay.push({ id: -100 - erebRay.length, x: n(u.x - 100 * Math.cos(angle)),
+          y: n(u.y - 100 * Math.sin(angle)), z: 50, tx: n(u.x), ty: n(u.y), tz: 50,
+          color: [1, 0.25, 0.08], alpha: 0.9 });
+      }
       if (scenery[u.type] && !u.hidden && !u.dead) {
         units.push({
           id: u.id,
@@ -723,6 +748,7 @@ class Match {
         m: n(s.hp),
         a: u.animation,
         seq: u.attackSerial,
+        ...(u.attackPeriod && { attackPeriod: u.attackPeriod }),
         ...(u.type === "O006" && u.abilities.A077 ? { spinning: true } : {}),
         z: n(u.fly),
         boss:
@@ -732,6 +758,9 @@ class Match {
             ((e.g.Vr || 0) % 5 === 0 && s.hp > 2000)),
         size: u.scale,
         dead: u.dead,
+        ...(u.abilities.TZ02 && { belly: 1 + 0.4 * (u.level - 1) / 49 }),
+        ...(u.abilities.TZ01 && { friendAura: true }),
+        ...(u.buffs.motherGuard && { motherGuard: true }),
         ...(u.ponoMarks?.size && { mark: Math.max(0, Math.ceil(Math.max(...u.ponoMarks.values()) - e.time - 1e-8)) }),
       });
     }
@@ -745,6 +774,26 @@ class Match {
     const safeRect = e.g.sd
       ? e.obj(e.g[["", "zE", "ZE", "vX", "eX"][e.g.Qd]])
       : null;
+    const props = [...e.destructibles.values()]
+        .filter(
+          (d) =>
+            !d.dead && !d.hidden && propForms[d.type] && nearPlayers(d, 1600),
+        )
+        .map((d) => ({
+          id: d.id,
+          t: d.type,
+          x: n(d.x),
+          y: n(d.y),
+          f: n(d.facing),
+          form: propForms[d.type],
+          size: d.scale,
+        }));
+    const seller = this.tactician();
+    if (seller) props.push({
+      id:seller.id, t:seller.type, x:n(seller.x), y:n(seller.y), f:n(seller.facing),
+      size:seller.scale, form:"tactician",
+      areas:[...seller.stockUnits].map(id => ({id, name:ru(data.units[id].Tip)})),
+    });
     return {
       wave: clamp(e.g.Vr || 1, 1, 30),
       waveName: ru(data.waveNames[clamp((e.g.Vr || 1) - 1, 0, 29)]),
@@ -802,20 +851,8 @@ class Match {
             ),
           }
         : null,
-      props: [...e.destructibles.values()]
-        .filter(
-          (d) =>
-            !d.dead && !d.hidden && propForms[d.type] && nearPlayers(d, 1600),
-        )
-        .map((d) => ({
-          id: d.id,
-          t: d.type,
-          x: n(d.x),
-          y: n(d.y),
-          f: n(d.facing),
-          form: propForms[d.type],
-          size: d.scale,
-        })),
+      props,
+      ...(erebRay.length && { erebRay }),
       beams: [...e.lightnings.values()]
         .filter((l) => l.alpha > 0)
         .map((l) => ({
