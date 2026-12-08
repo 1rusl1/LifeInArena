@@ -1,0 +1,23 @@
+{
+  "E00C": {
+    "idle": "c9c79d1f-b96c-11e4-a802-0aaa78deedf9",
+    "walk": "c9c8a862-b96c-11e4-a802-0aaa78deedf9",
+    "attack": "c9c9b7c5-b96c-11e4-a802-0aaa78deedf9",
+    "cast": "c9c7a014-b96c-11e4-a802-0aaa78deedf9",
+    "death": "c9cdb40b-b96c-11e4-a802-0aaa78deedf9"
+  },
+  "H00M": {
+    "idle": "c9c6d0d5-b96c-11e4-a802-0aaa78deedf9",
+    "walk": "c9c68f62-b96c-11e4-a802-0aaa78deedf9",
+    "attack": "c9ced340-b96c-11e4-a802-0aaa78deedf9",
+    "cast": "c9cb09fa-b96c-11e4-a802-0aaa78deedf9",
+    "death": "c9cdb348-b96c-11e4-a802-0aaa78deedf9"
+  },
+  "default": {
+    "idle": "c9c6d0d5-b96c-11e4-a802-0aaa78deedf9",
+    "walk": "c9c609a9-b96c-11e4-a802-0aaa78deedf9",
+    "attack": "c9ced340-b96c-11e4-a802-0aaa78deedf9",
+    "cast": "c9c7a014-b96c-11e4-a802-0aaa78deedf9",
+    "death": "c9cdb40b-b96c-11e4-a802-0aaa78deedf9"
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "seed": 11,
+  "cpu": "Apple M1 Pro",
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "sampleSeconds": 16,
+  "results": [
+    {
+      "scenario": "ereb",
+      "fixture": {
+        "wave": 25,
+        "threshold": 0.56,
+        "summons": [
+          [
+            1,
+            "n06C",
+            13
+          ],
+          [
+            1,
+            "n01O",
+            4
+          ],
+          [
+            2,
+            "e00A",
+            4
+          ],
+          [
+            5,
+            "n06C",
+            13
+          ],
+          [
+            5,
+            "n01O",
+            4
+          ],
+          [
+            3,
+            "E00E",
+            6
+          ],
+          [
+            4,
+            "n01Q",
+            2
+          ],
+          [
+            4,
+            "o009",
+            4
+          ]
+        ]
+      },
+      "beam": true,
+      "phaseIII": true,
+      "render": {
+        "device": "Apple M1 Pro (Apple7)",
+        "frames": 4455,
+        "guestBytes": {
+          "average": 1223.95,
+          "peak": 4651,
+          "samples": 160
+        },
+        "longestFramesMs": [
+          11.154,
+          11.32,
+          11.455,
+          11.473,
+          13.058,
+          17.823,
+          21.964,
+          30.357,
+          57.457,
+          191.685
+        ],
+        "maxFrameMs": 191.685,
+        "meanFps": 278.4663734821,
+        "onePercentLowFps": 59.4519324520355,
+        "peakDrawCalls": 331,
+        "peakUnits": 33,
+        "renderer": "mobile",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "slowFrames": [
+          {
+            "atSeconds": 2.844647,
+            "dialog": "",
+            "ms": 30.357,
+            "stateUpdateMs": 0,
+            "units": 15,
+            "wave": 25
+          },
+          {
+            "atSeconds": 5.808995,
+            "dialog": "",
+            "ms": 57.457,
+            "stateUpdateMs": 0,
+            "units": 14,
+            "wave": 25
+          },
+          {
+            "atSeconds": 12.787612,
+            "dialog": "",
+            "ms": 191.685,
+            "stateUpdateMs": 0,
+            "units": 11,
+            "wave": 25
+          }
+        ]
+      },
+      "stepMs": {
+        "samples": 479,
+        "average": 0.3895200167014304,
+        "peak": 10.829666999998153
+      },
+      "guestBytes": [
+        {
+          "samples": 159,
+          "average": 1207.1069182389938,
+          "peak": 4651
+        },
+        {
+          "samples": 159,
+          "average": 1207.1069182389938,
+          "peak": 4651
+        },
+        {
+          "samples": 159,
+          "average": 1207.1069182389938,
+          "peak": 4651
+        },
+        {
+          "samples": 159,
+          "average": 1207.1069182389938,
+          "peak": 4651
+        },
+        {
+          "average": 1223.95,
+          "peak": 4651,
+          "samples": 160
+        }
+      ],
+      "pass": false
+    }
+  ]
+}
