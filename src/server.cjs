@@ -3,7 +3,7 @@ const http = require("node:http"),
   fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
-const { randomBytes } = require("node:crypto");
+const { randomBytes, createHash } = require("node:crypto");
 const { WebSocketServer, WebSocket } = require("ws");
 const { Match, DT } = require("./game/match.cjs");
 const { loadHeroSkins } = require("./game/hero-skins.cjs");
@@ -47,6 +47,7 @@ function service({
   uiOnly = false,
   hostTicket = "",
   seed,
+  matchClass = Match,
   modRoot = path.join(ROOT, "mods"),
 } = {}) {
   const models = Object.fromEntries(
@@ -81,7 +82,8 @@ function service({
   }
   const heroSkins = loadHeroSkins(modRoot);
   const heroes = pub.heroes.map((hero) => heroSkins[hero.id] ? heroView(hero.id, heroSkins[hero.id]) : hero);
-  const catalog = Buffer.from(JSON.stringify({ ...pub, heroes, models }));
+  const heroCatalogHash = createHash("sha256").update(JSON.stringify(heroes)).digest("hex");
+  const catalog = Buffer.from(JSON.stringify({ ...pub, heroes, models, heroCatalogHash }));
   const compressedCatalog = require("node:zlib").gzipSync(catalog);
   const slots = Array(cap).fill(null),
     sockets = new Set();
@@ -267,7 +269,7 @@ function service({
     if (settings.mode === 3 && ![4, 6].includes(rosterSlots.length))
       return error(ws, "Для турнира кланов нужны четыре или шесть участников");
     try {
-      match = new Match(
+      match = new matchClass(
         rosterSlots.map((i) => slots[i]),
         { ...settings, heroSkins },
         seed,
@@ -343,6 +345,7 @@ function service({
           clearTimeout(helloDeadline);
           own(ws, {
             t: "welcome",
+            ...(typeof m.heroCatalogHash === "string" && m.heroCatalogHash !== heroCatalogHash && { heroes }),
             slot: p.id,
             token: p.token,
             session: sessionId,

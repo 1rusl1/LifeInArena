@@ -155,6 +155,8 @@ function art(o, cls = "sloticon", kind = "") {
     return `<img class="${cls}" src="/assets/icons/${esc(o.icon)}" alt="">`;
   if (o?.id && heroMap.has(o.id)) {
     const model = catalog.models.heroes[o.id];
+    if (model?.portrait && !model.external)
+      return `<img class="${cls}" src="/assets/portraits/${encodeURIComponent(model.portrait)}" alt="">`;
     const portraits = { Skeleton_Mage: "Mage", Skeleton_Minion: "Barbarian", Skeleton_Rogue: "Rogue", Skeleton_Warrior: "Knight" };
     const f = model?.external
       ? { STR: "Knight", INT: "Mage", AGI: "Rogue" }[o.attr] || "Knight"
@@ -305,6 +307,7 @@ function connect(url, resume = false) {
     ws.send(
       JSON.stringify({
         t: "join",
+        heroCatalogHash: catalog.heroCatalogHash,
         v: 1,
         name: nameOf(),
         ...(hosted && url === endpoint && new URL(url).hostname === "127.0.0.1"
@@ -318,6 +321,8 @@ function connect(url, resume = false) {
     if (ws !== socket) return;
     const m = JSON.parse(ev.data);
     if (m.t === "welcome") {
+      heroMap.clear();
+      for (const hero of m.heroes || catalog.heroes) heroMap.set(hero.id, hero);
       clearTimeout(timeout);
       accepted = true;
       retry = 0;

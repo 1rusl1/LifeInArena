@@ -1,7 +1,7 @@
 {
   "name": "life-in-arena",
   "productName": "Life in Arena",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Самостоятельная кооперативная игра по карте Жизнь на арене 3.9c",
   "main": "src/desktop.cjs",
@@ -11,6 +11,7 @@
     "test": "node --test test/*.test.cjs",
     "check:campaign": "node scripts/check-campaign.cjs",
     "package": "node scripts/package.cjs",
+    "stress": "node scripts/stress.cjs",
     "model-viewer": "node scripts/model-viewer.cjs"
   },
   "dependencies": {

@@ -1059,7 +1059,7 @@ class Arena3D {
         view.circle?.material.dispose();
         this.views.delete(id);
       }
-    this.syncBeams(state.beams || []);
+    this.syncBeams(state.erebRay ? state.beams.concat(state.erebRay) : state.beams || []);
     const zone = state.safeZone;
     if (zone && !this.safeZone) {
       this.safeZone = new T.Mesh(
@@ -1236,7 +1236,7 @@ class Arena3D {
           1 - Math.exp(-dt * 16),
         );
         if (a.circle && a.u.p === this.index) {
-          a.circle.material.color.set(this.selected?.has(a.u.id) ? "#9de2b5" : colors[this.index % 6]);
+          a.circle.material.color.set(a.u.motherGuard ? "#ffd970" : this.selected?.has(a.u.id) ? "#9de2b5" : colors[this.index % 6]);
           a.circle.material.opacity = this.selected?.has(a.u.id) ? 1 : 0.5;
         }
         if (a.rig) {
@@ -1400,7 +1400,7 @@ class Arena2D {
         (z.y2 - z.y1) * this.scale,
       );
     }
-    for (const l of s.beams || []) {
+    for (const l of s.erebRay ? s.beams.concat(s.erebRay) : s.beams || []) {
       a.strokeStyle =
         "rgba(" +
         l.color.map((k) => Math.round(255 * k)).join(",") +

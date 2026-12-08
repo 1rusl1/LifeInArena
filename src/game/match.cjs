@@ -673,8 +673,16 @@ class Match {
           Math.abs(u.y - entity.y) < radius,
       );
     const units = [];
+    const erebRay = [];
     for (const u of e.units.values()) {
       const player = e.obj(u.owner).index;
+      // Vev emits h05V at 0.094 s intervals. n8v removes each front at a crystal.
+      if (e.g.Vr === 25 && e.g.Zd && player === 11 && u.type === "h05V" && !u.dead) {
+        const angle = u.facing * Math.PI / 180;
+        erebRay.push({ id: -100 - erebRay.length, x: n(u.x - 100 * Math.cos(angle)),
+          y: n(u.y - 100 * Math.sin(angle)), z: 50, tx: n(u.x), ty: n(u.y), tz: 50,
+          color: [1, 0.25, 0.08], alpha: 0.9 });
+      }
       if (scenery[u.type] && !u.hidden && !u.dead) {
         units.push({
           id: u.id,
@@ -819,6 +827,7 @@ class Match {
           form: propForms[d.type],
           size: d.scale,
         })),
+      ...(erebRay.length && { erebRay }),
       beams: [...e.lightnings.values()]
         .filter((l) => l.alpha > 0)
         .map((l) => ({
