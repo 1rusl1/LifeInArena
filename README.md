@@ -105,6 +105,12 @@ npm start
 
 Требования к моделям, портретам, иконкам, эффектам и голосу собраны в [арт-библии](docs/ART_BIBLE.md).
 
+### Облики героев
+
+В `mods/heroes.json` задаются `name`, `properName`, `role`, путь к `portrait`, папка `voice`, `vfxTint` и оформление навыков по их ID (`name`, `icon`, `tooltip`). Указывайте пути относительно `mods`, например `portraits/pono.png`. Голосовые файлы OGG называются `select-1.ogg`–`select-3.ogg`, `order-1.ogg`–`order-3.ogg`, `attack-1.ogg`–`attack-2.ogg`, `annoyed-1.ogg`–`annoyed-3.ogg`, `ultimate.ogg` и `death.ogg`. Файлы нужны только для тех опций, которые использует облик.
+
+Пример Pono Sina находится в [тестовом манифесте](test/fixtures/pono-sina.json). `abilityOverrides` у `E00C` включает экспериментальные навыки в слотах 2–4. Для косметического варианта оставьте только оформление. После изменения манифеста перезапустите сервер. Сравнение баланса см. в §16.4.4 [GDD](docs/GDD.md).
+
 ## Разработка
 
 Команда `npm test` выполняет интеграционные проверки. `npm run server` запускает отдельный сервер, порт задаёт `ARENA_PORT`. На macOS команда `npm run package` создаёт переносимую сборку Windows x64 и приложение macOS текущей архитектуры в `dist`.

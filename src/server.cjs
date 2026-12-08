@@ -6,7 +6,8 @@ const http = require("node:http"),
 const { randomBytes } = require("node:crypto");
 const { WebSocketServer, WebSocket } = require("ws");
 const { Match, DT } = require("./game/match.cjs");
-const { pub } = require("./game/catalog.cjs");
+const { loadHeroSkins } = require("./game/hero-skins.cjs");
+const { pub, heroView } = require("./game/catalog.cjs");
 const mainRoster = require("./content/roster.json");
 const { validOptions } = require("./game/rules.cjs");
 const ROOT = path.resolve(__dirname, "..");
@@ -16,6 +17,11 @@ const MIME = {
   ".js": "text/javascript",
   ".json": "application/json",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".ogg": "audio/ogg",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
   ".glb": "model/gltf-binary",
   ".gltf": "model/gltf+json",
   ".bin": "application/octet-stream",
@@ -73,7 +79,9 @@ function service({
   } catch (err) {
     if (err.code !== "ENOENT") console.warn("models.json", err.message);
   }
-  const catalog = Buffer.from(JSON.stringify({ ...pub, models }));
+  const heroSkins = loadHeroSkins(modRoot);
+  const heroes = pub.heroes.map((hero) => heroSkins[hero.id] ? heroView(hero.id, heroSkins[hero.id]) : hero);
+  const catalog = Buffer.from(JSON.stringify({ ...pub, heroes, models }));
   const compressedCatalog = require("node:zlib").gzipSync(catalog);
   const slots = Array(cap).fill(null),
     sockets = new Set();
@@ -261,7 +269,7 @@ function service({
     try {
       match = new Match(
         rosterSlots.map((i) => slots[i]),
-        settings,
+        { ...settings, heroSkins },
         seed,
       );
     } catch (err) {

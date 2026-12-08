@@ -2,6 +2,7 @@
 const { Runtime } = require("../engine/runtime.cjs");
 const { data, four, raw, list, field, tooltip } = require("../engine/data.cjs");
 const { isPassive } = require("../engine/combat.cjs");
+const { abilityAppearance } = require("./hero-skins.cjs");
 const { ru, desc, icon } = require("./catalog.cjs");
 const mainRoster = require("../content/roster.json");
 const { rules, validOptions } = require("./rules.cjs");
@@ -52,7 +53,7 @@ class Match {
     this.heroPool = settings.showAllHeroes === false ? mainRoster : data.heroes;
     this.ready = new Set();
     this.orders = new Map();
-    this.e = new Runtime(this.roster, seed);
+    this.e = new Runtime(this.roster, seed, settings.heroSkins);
     const e = this.e;
     this.frame = 0;
     this.result = null;
@@ -160,7 +161,7 @@ class Match {
         .toUpperCase();
       const passive = isPassive(a);
       if (!hotkey && !passive) continue;
-      result.push({
+      result.push(abilityAppearance({
         id,
         l: level,
         name: ru(a.Name),
@@ -174,8 +175,9 @@ class Match {
         maxLevel: a.levels || level,
         range: field(a, "Rng", level),
         order: a.Order || "",
+        ...(a.code === "PSbl" && { direction: true }),
         point: a.code === "ANcl" ? field(a, "DataB", level) : null,
-      });
+      }, e.heroSkins[u.type]));
     }
     return result;
   }
@@ -377,7 +379,7 @@ class Match {
         !a.cd &&
         u.mp >= a.mp &&
         !u.paused &&
-        a.range > 0 &&
+        a.range > 0 && !a.direction &&
         Math.hypot(x - u.x, y - u.y) > a.range + 65
       ) {
         this.orders.delete(u.id);
@@ -739,6 +741,7 @@ class Match {
             ((e.g.Vr || 0) % 5 === 0 && s.hp > 2000)),
         size: u.scale,
         dead: u.dead,
+        ...(u.ponoMarks?.size && { mark: Math.max(0, Math.ceil(Math.max(...u.ponoMarks.values()) - e.time - 1e-8)) }),
       });
     }
     const loot = [...e.items.values()]

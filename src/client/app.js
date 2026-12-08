@@ -71,6 +71,12 @@ function selectUnits(units) {
 }
 function issue(kind, args = {}, queue = false) {
   const live = ownUnits().filter((u) => selection.has(u.id));
+  if (!live.length || live.some((u) => u.id === current()?.uid)) {
+    const target = state?.units.find((u) => u.id === args.target);
+    if (kind === "attack" || (kind === "move" && target?.p >= 8))
+      playVoice(current()?.hero, "attack", 2);
+    else playVoice(current()?.hero, "order", 3);
+  }
   if (!live.length) return act(kind, { ...args, actor: 0, queue });
   for (const u of live) act(kind, { ...args, actor: u.id, queue });
 }
@@ -123,7 +129,28 @@ $("#full").onclick = () => {
   else if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
 };
+const modPath = (file) => "/mods/" + file.split("/").map(encodeURIComponent).join("/");
+let voicePlayer, lastVoice = 0, voiceIndex = 0, selectionTime = 0, selectionClicks = 0;
+function playVoice(hero, action, variations = 1) {
+  const directory = heroMap.get(hero)?.voice;
+  const now = performance.now();
+  if (action === "select") {
+    selectionClicks = now - selectionTime < 1300 ? selectionClicks + 1 : 1;
+    selectionTime = now;
+    if (selectionClicks >= 3) action = "annoyed";
+  }
+  if (!sound || !directory || now - lastVoice < 380) return;
+  const suffix = variations > 1 ? "-" + (voiceIndex++ % variations + 1) : "";
+  const src = modPath(`${directory}/${action}${suffix}.ogg`);
+  voicePlayer?.pause();
+  voicePlayer = new Audio(src);
+  voicePlayer.volume = 0.6;
+  lastVoice = now;
+  voicePlayer.play().catch(() => {});
+}
 function art(o, cls = "sloticon", kind = "") {
+  if (o?.portrait || o?.modIcon)
+    return `<img class="${cls}" src="${esc(modPath(o.portrait || o.modIcon))}" alt="">`;
   if (o?.icon)
     return `<img class="${cls}" src="/assets/icons/${esc(o.icon)}" alt="">`;
   if (o?.id && heroMap.has(o.id)) {
@@ -333,7 +360,13 @@ function connect(url, resume = false) {
       close();
     }
     if (m.t === "state") {
+      const wasAlive = current() && !current().dead;
       state = m.s;
+      if (wasAlive && current()?.dead) playVoice(current().hero, "death");
+      if (state.fx?.some((fx) => fx.color === "phone")) {
+        tone(525, 0.11, 0.05, "triangle");
+        setTimeout(() => tone(690, 0.13, 0.04, "triangle"), 135);
+      }
       if (state.phase === "draft") {
         stage("draft");
         drawDraft();
@@ -459,7 +492,7 @@ function drawLobby() {
     );
   const h = heroMap.get(me.hero);
   $("#selection").innerHTML =
-    `<div class="selectionTitle">${art(h, "portrait")}<div><small>${esc(h.person)}</small><h3>${esc(h.name)}</h3><span class="role">${attributes[h.attr]} · ${h.range > 200 ? "дальний" : "ближний"} бой</span></div></div><div class="traitgrid"><span>Здоровье <b>${h.hp}</b></span><span>Мана <b>${h.mp}</b></span></div>`;
+    `<div class="selectionTitle">${art(h, "portrait")}<div><small>${esc(h.person)}</small><h3>${esc(h.name)}</h3><span class="role">${h.role ? esc(h.role) + " · " : ""}${attributes[h.attr]} · ${h.range > 200 ? "дальний" : "ближний"} бой</span></div></div><div class="traitgrid"><span>Здоровье <b>${h.hp}</b></span><span>Мана <b>${h.mp}</b></span></div>`;
   $("#difficulty").value = room.settings.difficulty;
   $("#difficulty").disabled = !owner;
   $("#gameMode").value = room.settings.mode;
@@ -615,7 +648,7 @@ $("#heroes").onclick = () => {
       );
     const h = heroMap.get(heroChoice);
     $("#herodetail").innerHTML =
-      `<div class="selectionTitle">${art(h, "portrait")}<div><small>${esc(h.person)}</small><h3>${esc(h.name)}</h3><span class="role">${attributes[h.attr]} · ${h.range > 200 ? "Дальний" : "Ближний"} бой</span></div></div><div class="traitgrid"><span>Сила ${h.str}</span><span>Ловкость ${h.agi}</span><span>Разум ${h.int}</span></div><p class="story">${esc(h.story.split("\n")[0])}</p><div class="smallskills">${h.skills
+      `<div class="selectionTitle">${art(h, "portrait")}<div><small>${esc(h.person)}</small><h3>${esc(h.name)}</h3><span class="role">${h.role ? esc(h.role) + " · " : ""}${attributes[h.attr]} · ${h.range > 200 ? "Дальний" : "Ближний"} бой</span></div></div><div class="traitgrid"><span>Сила ${h.str}</span><span>Ловкость ${h.agi}</span><span>Разум ${h.int}</span></div><p class="story">${esc(h.story.split("\n")[0])}</p><div class="smallskills">${h.skills
         .slice(0, 4)
         .map(
           (a, i) =>
@@ -624,6 +657,7 @@ $("#heroes").onclick = () => {
         .join("")}</div>${button("pickhero", "Выбрать героя")}`;
     $("#pickhero").onclick = () => {
       send({ t: "hero", hero: heroChoice });
+      playVoice(heroChoice, "select", 3);
       close();
     };
   };
@@ -780,7 +814,11 @@ function drawHud() {
   const portraitType = actor?.t || u.hero;
   if (portraitType !== lastPortrait) {
     lastPortrait = portraitType;
-    scene.drawPortrait?.($("#unitPortrait"), portraitType, actor ? "creeps" : "heroes", index);
+    const portrait = actor ? null : heroMap.get(portraitType)?.portrait;
+    show($("#skinPortrait"), !!portrait);
+    show($("#unitPortrait"), !portrait);
+    if (portrait) $("#skinPortrait").src = modPath(portrait);
+    else scene.drawPortrait?.($("#unitPortrait"), portraitType, actor ? "creeps" : "heroes", index);
   }
   $("#skip").textContent = u.ready
     ? "Готов · ожидаем отряд"
@@ -910,6 +948,7 @@ function selectSpell(i) {
   }
   if (!a.range || a.point === 0) {
     act("cast", { id: a.id });
+    if (a.key === "R") playVoice(current()?.hero, "ultimate");
     tone(325);
     return;
   }
@@ -1300,6 +1339,7 @@ canvas.addEventListener("pointerup", (ev) => {
   const ally = own.find((u) => u.id === a.target);
   if (ally) {
     selectUnits([ally]);
+    if (ally.id === current()?.uid) playVoice(current()?.hero, "select", 3);
     drawHud();
   } else if (a.target) {
     issue("move", a, ev.shiftKey);
@@ -1422,6 +1462,7 @@ window.addEventListener("keydown", (ev) => {
     if (a) {
       const dest = scene.aim(lastMouse.x, lastMouse.y);
       act("cast", { id: a.id, ...dest });
+      if (a.key === "R") playVoice(current()?.hero, "ultimate");
       tone(330);
     }
   }

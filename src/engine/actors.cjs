@@ -1,5 +1,5 @@
 "use strict";
-const { data, raw, four, clean, list, field, constant } = require("./data.cjs");
+const { data, raw, four, clean, list, field, constant, heroAbilities } = require("./data.cjs");
 const itemTypes = [
   "Permanent",
   "Charged",
@@ -15,8 +15,12 @@ module.exports = function actors(e) {
     Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0));
   const pos = (h, x, y) => e.move(h, x, y);
   function unit(owner, id, x, y, facing) {
-    const type = raw(id),
-      def = data.units[type] || {};
+    const type = raw(id);
+    const base = data.units[type] || {};
+    const skin = obj(owner).index < e.rosterSize ? e.heroSkins[type] : null;
+    const def = skin && Object.keys(skin.abilityOverrides || {}).length
+      ? { ...base, heroAbilList: heroAbilities(base, skin).join(",") }
+      : base;
     const hero = !!def.Primary && def.Primary !== "_" && /^[A-Z]/.test(type);
     const abilities = Object.fromEntries(list(def.abilList).map((a) => [a, 1]));
     const h = e.make("unit", {
@@ -152,6 +156,9 @@ module.exports = function actors(e) {
           if (depth < 3)
             for (const child of list(field(a, "DataA", lv, "")))
               visit(child, 1, depth + 1);
+          break;
+        case "PSau":
+          hp += B;
           break;
         case "AIab":
         case "Aamk":
@@ -537,7 +544,7 @@ module.exports = function actors(e) {
     u.animation = "death";
     u.deadAt = e.time;
     u.pendingCast = null;
-    e.fx("death", u.x, u.y, h);
+    e.fx("death", u.x, u.y, h, "", h);
     // A resurrection trigger can remove its corpse before the wave's death
     // trigger reads the same dying unit's owner and abilities.
     u.dispatchingDeath = true;

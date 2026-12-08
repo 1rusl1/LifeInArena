@@ -767,6 +767,7 @@ input.search,
   background: linear-gradient(90deg, var(--bar) var(--hp), #251f1ddd var(--hp));
   border: 1px solid #1b251dcc;
 }
+.phoneMark { color: #ceee9b; font-size: 15px; }
 .hpmark.hero b {
   width: 48px;
   height: 5px;
@@ -864,7 +865,7 @@ input.search,
   display: grid;
   align-content: end;
 }
-#unitPortrait {
+#unitPortrait, #skinPortrait {
   position: absolute;
   inset: -4% 0 auto;
   width: 100%;
