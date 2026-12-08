@@ -88,7 +88,7 @@ async function measure(scenario) {
   const name=process.argv[2]||"godot";
   assert(/^[a-zA-Z0-9_-]+$/.test(name));
   const results=[];
-  for(const scenario of ["wave","ereb"]) {
+  for(const scenario of process.env.ARENA_STRESS_SCENARIO ? [process.env.ARENA_STRESS_SCENARIO] : ["wave","ereb"]) {
     const report=await measure(scenario);
     results.push(report);
     console.log(scenario,JSON.stringify(report.render),JSON.stringify(report.stepMs),report.pass);
