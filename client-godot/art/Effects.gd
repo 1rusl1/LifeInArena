@@ -2,6 +2,7 @@ extends Node3D
 
 var pool: Array[GPUParticles3D]=[]
 var templates := {}
+var tinted := {}
 var cursor := 0
 var last_event := -1
 
@@ -20,7 +21,7 @@ func _ready() -> void:
 		add_child(emitter)
 		pool.append(emitter)
 
-func emit_skill(id: String, where: Vector3) -> void:
+func emit_skill(id: String, where: Vector3, tint := "") -> void:
 	if not templates.has(id): return
 	var preset: Array=templates[id]
 	var emitter:=pool[cursor]
@@ -28,7 +29,17 @@ func emit_skill(id: String, where: Vector3) -> void:
 	emitter.emitting=false
 	emitter.position=where
 	emitter.process_material=preset[0]
-	emitter.draw_pass_1=preset[1]
+	var mesh: PrimitiveMesh = preset[1]
+	if Color.html_is_valid(tint):
+		var key := id+tint
+		if not tinted.has(key):
+			var copy := mesh.duplicate() as PrimitiveMesh
+			var mat := mesh.material.duplicate() as ShaderMaterial
+			mat.set_shader_parameter("aura_tint" if id=="TZ03" else "tint",Color(tint))
+			copy.material = mat
+			tinted[key] = copy
+		mesh=tinted[key]
+	emitter.draw_pass_1=mesh
 	emitter.amount=preset[2]
 	emitter.lifetime=preset[3]
 	emitter.restart()
@@ -39,7 +50,7 @@ func apply(events: Array, world: Node3D) -> void:
 		last_event=int(fx.id)
 		if fx.kind!="spell": continue
 		var fallback: String={"fire":"A02I","heal":"A01G","ice":"A0NQ","shield":"A0G4"}.get(fx.color,"A0GD")
-		emit_skill(fx.get("skill",fallback),Vector3(fx.x/80.0,world.floor_height(fx.x,fx.y)+0.4,-fx.y/80.0))
+		emit_skill(fx.get("skill",fallback),Vector3(fx.x/80.0,world.floor_height(fx.x,fx.y)+0.4,-fx.y/80.0),fx.get("tint",""))
 
 func _exit_tree() -> void:
 	for emitter in pool:
@@ -47,3 +58,4 @@ func _exit_tree() -> void:
 		emitter.process_material=null
 		emitter.draw_pass_1=null
 	templates.clear()
+	tinted.clear()

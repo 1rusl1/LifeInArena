@@ -167,6 +167,7 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 		arena.clear(spells)
 		for skill in skills:
 			var b: Button=arena.button(spells,skill.key if not skill.cd else str(ceili(skill.cd)),func(): arena.choose_cast(skill))
+			if skill.get("modIcon"): arena.media.set_icon(b,skill.modIcon)
 			b.tooltip_text=skill.name+"\n"+skill.desc
 			b.disabled=skill.passive or skill.cd>0
 			b.custom_minimum_size=Vector2(40,35)

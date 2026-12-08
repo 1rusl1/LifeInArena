@@ -2,6 +2,9 @@ extends Node
 
 const Connection := preload("res://Connection.gd")
 const World := preload("res://World.gd")
+var media := preload("res://art/HeroMedia.gd").new()
+var hero_by_id := {}
+var previously_dead := false
 var sound := preload("res://Audio.gd").new()
 var marks: Dictionary = {}
 var prior_phase := ""
@@ -42,6 +45,7 @@ var last_dialog_id := -1
 
 func _ready() -> void:
 	add_child(sound)
+	add_child(media)
 	add_child(world)
 	add_child(net)
 	add_child(canvas)
@@ -140,6 +144,7 @@ func menu() -> void:
 	groups.clear()
 	aim=""
 	prior_phase=""
+	previously_dead=false
 	marks.clear()
 	hud.hide()
 	status.show()
@@ -182,9 +187,12 @@ func connect_form(creating: bool) -> void:
 func _catalog(value: Dictionary) -> void:
 	catalog = value
 	world.catalog = value
+	media.endpoint = net.endpoint
+	hero_by_id.clear()
 	world.skins.clear()
 	for hero in value.get("heroes",[]):
-		if hero.get("portrait") and hero.id in ["E00C","H00M"]: world.skins[hero.id]=true
+		hero_by_id[hero.id]=hero
+		if hero.has("role") and hero.id in ["E00C","H00M"]: world.skins[hero.id]=true
 	world.mod_models.endpoint=net.endpoint
 	if mode == "lobby":
 		show_lobby()
@@ -217,10 +225,13 @@ func _packet(data: Dictionary) -> void:
 				update_hud()
 
 func hero_name(id: String) -> String:
-	for hero in catalog.get("heroes",[]):
-		if hero.id == id:
-			return hero.name
-	return id
+	return hero_by_id.get(id,{}).get("name",id)
+
+func speak(action: String, variations := 1, hero := "") -> void:
+	if not sound.enabled: return
+	if hero.is_empty(): hero=person().get("hero","")
+	var directory = hero_by_id.get(hero,{}).get("voice")
+	if directory is String: media.speak(directory,action,variations)
 
 func show_lobby() -> void:
 	mode = "lobby"
@@ -292,6 +303,8 @@ func update_hud() -> void:
 	if not p.has("uid"):
 		return
 	hud.update_snapshot(state,p)
+	if p.get("dead",false) and not previously_dead: speak("death")
+	previously_dead=p.get("dead",false)
 	if prior_phase != state.phase and state.phase == "battle": sound.tone(142,0.30)
 	prior_phase=state.phase
 	var next_marks:={}
@@ -343,14 +356,10 @@ func open_panel(title: String) -> void:
 				clear(list_box)
 				for hero in catalog.get("heroes",[]):
 					if hero.id in lobby.heroPool and (filter_attr == "" or hero.attr == filter_attr) and (query == "" or (hero.name+" "+hero.person).to_lower().contains(query.to_lower())):
-						var pick := button(list_box,hero.name+"  ·  "+hero.person,func(): net.send({"t":"hero","hero":hero.id}); _close_dialog())
-						var file: String = str(hero.get("portrait","")).get_file()
-						if file.is_empty():
-							file = hero.id+".png"
-						var path := "res://content/portraits/"+file
-						if ResourceLoader.exists(path):
-							pick.icon = load(path)
-							pick.add_theme_constant_override("icon_max_width",42)
+						var pick := button(list_box,hero.name+"  ·  "+hero.person,func(): speak("select",3,hero.id); net.send({"t":"hero","hero":hero.id}); _close_dialog())
+						var portrait = hero.get("portrait")
+						media.set_icon(pick,portrait if portrait is String else "/assets/portraits/"+hero.id+".png")
+						pick.add_theme_constant_override("icon_max_width",42)
 			search.text_changed.connect(fill)
 			fill.call(phrase)
 		"Правила":
@@ -438,6 +447,7 @@ func open_panel(title: String) -> void:
 	if title=="Чат": chat.grab_focus()
 
 func choose_cast(skill: Dictionary) -> void:
+	if skill.get("key")=="R": speak("ultimate")
 	_close_dialog()
 	if not skill.range or skill.point == 0:
 		order("cast",{"id":skill.id,"actor":world.selected.front() if world.selected.size() else 0})
@@ -544,6 +554,8 @@ func issue_at(point: Vector2, kind: String, queue: bool) -> void:
 		group_order(kind,fields,queue)
 
 func group_order(kind: String, fields: Dictionary, queue: bool) -> void:
+	if kind=="attackMove" or (fields.has("target") and world.rows.get(fields.target,{}).get("p",me)!=me): speak("attack",2)
+	else: speak("order",3)
 	for id in world.selected if world.selected.size() else [world.hero_id]:
 		if world.controllable(id,me):
 			var payload := fields.duplicate()
