@@ -2,13 +2,14 @@ config_version=5
 
 [application]
 config/name="Жизнь на арене"
+run/max_fps=120
 run/main_scene="res://Arena.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/stretch/mode="canvas_items"
+window/stretch/mode="disabled"
 
 [rendering]
 renderer/rendering_method="mobile"

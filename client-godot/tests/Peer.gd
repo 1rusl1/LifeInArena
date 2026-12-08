@@ -3,6 +3,7 @@ extends SceneTree
 var arena
 var host := false
 var endpoint := ""
+var checked_ui := false
 var started := false
 var skipped := false
 var sent := false
@@ -47,6 +48,15 @@ func handle(m: Dictionary) -> void:
 			started = true
 			arena.net.send({"t":"start"})
 	if m.t != "state" or finished: return
+	if not checked_ui and arena.person().has("uid") and not arena.catalog.is_empty():
+		for title in ["Навыки","Лавки","Рюкзак","Исследования","Таблица","Чат","Меню"]:
+			arena.open_panel(title)
+			if not arena.dialog.visible or arena.dialog_body.get_child_count()<2:
+				printerr("Panel failed: ",title)
+				quit(1)
+				return
+			arena._close_dialog()
+		checked_ui=true
 	if not skipped:
 		skipped=true
 		arena.order("skip")
@@ -54,6 +64,7 @@ func handle(m: Dictionary) -> void:
 	var player: Dictionary = m.s.players[arena.me]
 	var row: Dictionary = arena.world.rows.get(int(player.uid),{})
 	if row.is_empty(): return
+	if not checked_ui: return
 	if not sent:
 		uid = int(player.uid)
 		start_pos=Vector2(row.x,row.y)
