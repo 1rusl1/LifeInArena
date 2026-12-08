@@ -2,23 +2,27 @@
   "heroes": {
     "O000": {
       "file": "Barbarian.glb",
-      "scale": 1
+      "scale": 1.17,
+      "look": { "accent": "#ce8246", "detail": "horns" }
     },
     "H000": {
       "file": "Rogue_Hooded.glb",
       "scale": 1
     },
     "H002": {
-      "file": "Mage.glb",
-      "scale": 1
+      "file": "Knight.glb",
+      "scale": 1.08,
+      "look": { "accent": "#d9be86", "detail": "relic" }
     },
     "N00H": {
-      "file": "Mage.glb",
-      "scale": 1
+      "file": "Skeleton_Mage.glb",
+      "scale": 1.07,
+      "look": { "accent": "#a186c4", "detail": "relic" }
     },
     "O001": {
-      "file": "Rogue.glb",
-      "scale": 1
+      "file": "Barbarian.glb",
+      "scale": 1.08,
+      "look": { "accent": "#909a45", "detail": "banner" }
     },
     "U000": {
       "file": "Knight.glb",
@@ -30,11 +34,13 @@
     },
     "H001": {
       "file": "Mage.glb",
-      "scale": 1
+      "scale": 1.02,
+      "look": { "accent": "#ed5b35", "detail": "flame" }
     },
     "O002": {
       "file": "Mage.glb",
-      "scale": 1
+      "scale": 1.03,
+      "look": { "accent": "#8faf45", "detail": "mask" }
     },
     "E002": {
       "file": "Mage.glb",
@@ -133,8 +139,9 @@
       "scale": 1
     },
     "E00C": {
-      "file": "Knight.glb",
-      "scale": 1
+      "file": "Skeleton_Minion.glb",
+      "scale": 1.07,
+      "look": { "accent": "#8fb55c", "detail": "fins" }
     },
     "O00B": {
       "file": "Rogue_Hooded.glb",
@@ -145,16 +152,19 @@
       "scale": 1
     },
     "E00D": {
-      "file": "Rogue.glb",
-      "scale": 1
+      "file": "Rogue_Hooded.glb",
+      "scale": 0.98,
+      "look": { "accent": "#6d50a2", "detail": "knives" }
     },
     "N02G": {
       "file": "Rogue.glb",
-      "scale": 1
+      "scale": 1.02,
+      "look": { "accent": "#a73352", "detail": "mantle" }
     },
     "U00A": {
       "file": "Mage.glb",
-      "scale": 1
+      "scale": 1.05,
+      "look": { "accent": "#87d5ea", "detail": "crystal" }
     },
     "E00F": {
       "file": "Mage.glb",
@@ -170,11 +180,13 @@
     },
     "H00Z": {
       "file": "Knight.glb",
-      "scale": 1
+      "scale": 1.04,
+      "look": { "accent": "#efd88a", "detail": "mantle" }
     },
     "U00B": {
-      "file": "Knight.glb",
-      "scale": 1
+      "file": "Skeleton_Warrior.glb",
+      "scale": 1.12,
+      "look": { "accent": "#822450", "detail": "horns" }
     },
     "O00G": {
       "file": "Mage.glb",
@@ -249,8 +261,9 @@
       "scale": 1
     },
     "H01Z": {
-      "file": "Knight.glb",
-      "scale": 1
+      "file": "Rogue.glb",
+      "scale": 1.04,
+      "look": { "accent": "#296e9f", "detail": "coat" }
     },
     "U00F": {
       "file": "Knight.glb",
@@ -281,8 +294,9 @@
       "scale": 1
     },
     "N06Y": {
-      "file": "Rogue_Hooded.glb",
-      "scale": 1
+      "file": "Rogue.glb",
+      "scale": 1.0,
+      "look": { "accent": "#b8844f", "detail": "quiver" }
     },
     "H02Y": {
       "file": "Knight.glb",
@@ -318,7 +332,8 @@
     },
     "N0A0": {
       "file": "Rogue_Hooded.glb",
-      "scale": 1
+      "scale": 1.01,
+      "look": { "accent": "#6aaf98", "detail": "bow" }
     },
     "U00Q": {
       "file": "Mage.glb",

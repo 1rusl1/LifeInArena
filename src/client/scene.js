@@ -1,4 +1,5 @@
 import * as T from "three";
+import { animationNames, modelClip } from "./model-clips.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -432,6 +433,50 @@ function visibleGear(m, file) {
     if (hide.test(n.name)) n.visible = false;
   });
 }
+function decorateHero(root, look, playerColor) {
+  const accent = look?.accent || "#8d886a";
+  // The colored plate is part of the silhouette, separate from the ground ring.
+  piece(root, "rock", playerColor, 0.39, 1.24, 0.3, 0.29, 0.24, 0.14, 0.25);
+  switch (look?.detail) {
+    case "mantle":
+    case "coat":
+      piece(root, "box", accent, 0, 0.85, -0.31, 0.64, look.detail === "coat" ? 0.82 : 1.04, 0.16);
+      break;
+    case "horns":
+    case "fins":
+      for (const side of [-1, 1]) {
+        const spike = piece(root, "cone", accent, side * 0.33, 1.79, 0.02, 0.18, 0.47, 0.17);
+        spike.rotation.z = side * (look.detail === "fins" ? 0.84 : 0.43);
+      }
+      break;
+    case "banner":
+      piece(root, "cyl", accent, -0.48, 1.11, -0.37, 0.08, 1.95, 0.08);
+      piece(root, "box", accent, -0.23, 1.86, -0.37, 0.47, 0.47, 0.09);
+      break;
+    case "knives":
+    case "quiver":
+      for (const side of [-1, 1]) {
+        const blade = piece(root, "cyl", accent, side * 0.29, 1.27, -0.39, 0.16, 0.91, 0.17, 0.25);
+        blade.rotation.z = side * 0.39;
+      }
+      break;
+    case "bow":
+      for (const side of [-1, 1]) {
+        const limb = piece(root, "box", accent, 0.51, 0.97 + side * 0.31, -0.21, 0.11, 0.64, 0.13);
+        limb.rotation.z = side * 0.39;
+      }
+      break;
+    case "mask":
+      piece(root, "rock", accent, 0, 1.49, 0.42, 0.36, 0.33, 0.13);
+      break;
+    case "crystal":
+    case "flame":
+    case "relic":
+      piece(root, "cyl", accent, -0.55, 0.93, 0.17, 0.09, 1.65, 0.09, 0.15);
+      piece(root, look.detail === "relic" ? "orb" : "rock", accent, -0.55, 1.83, 0.17, 0.29, 0.44, 0.29, 0.34);
+      break;
+  }
+}
 class Arena3D {
   constructor(canvas, catalog) {
     this.catalog = catalog;
@@ -443,7 +488,7 @@ class Arena3D {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = T.PCFShadowMap;
     this.renderer.outputColorSpace = T.SRGBColorSpace;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.14;
@@ -715,7 +760,7 @@ class Arena3D {
     bake(g);
     s.add(g);
   }
-  async avatar(type, category, detail = true) {
+  async avatar(type, category, detail = true, player) {
     const d = this.catalog.models[category]?.[type] ||
       this.catalog.models.creeps[type] || { prefab: "champion" };
     const root = new T.Group();
@@ -795,34 +840,25 @@ class Arena3D {
         root.remove(placeholder);
         root.add(body);
         mixer = new T.AnimationMixer(body);
-        const find = (...names) =>
-          names
-            .map((n) =>
-              source.animations.find(
-                (c) => c.name.toLowerCase() === n.toLowerCase(),
-              ),
-            )
-            .find(Boolean);
-        for (const [k, n] of Object.entries({
-          idle: ["Idle", "stand"],
-          walk: ["Running_A", "Walking_A", "walk", "run"],
-          attack: ["1H_Melee_Attack_Chop", "attack"],
-          cast: ["Spellcast_Shoot", "Spellcast_Raise", "spell"],
-          death: ["Death_A", "death"],
-        })) {
-          const clip = find(
-            ...(d.animations?.[k] ? [d.animations[k], ...n] : n),
-          );
-          if (clip) actions[k] = mixer.clipAction(clip);
+        for (const action of Object.keys(animationNames)) {
+          const clip = modelClip(source.animations, action, d.animations);
+          if (clip) actions[action] = mixer.clipAction(clip);
         }
         rig.play("idle");
       } catch {
         root.scale.setScalar(multiplier);
       }
     } else root.scale.setScalar(multiplier);
+    if (category === "heroes" && (d.look || Number.isInteger(player))) {
+      const accessories = new T.Group();
+      decorateHero(accessories, d.look, Number.isInteger(player) ? colors[player % 6] : "#dcbf83");
+      const height = new T.Box3().setFromObject(root).getSize(new T.Vector3()).y;
+      if (height > 0) accessories.scale.setScalar(height / (2.05 * root.scale.y));
+      root.add(accessories);
+    }
     return rig;
   }
-  async drawPortrait(canvas, type, category) {
+  async drawPortrait(canvas, type, category, player) {
     const request = (this.portraitRequest || 0) + 1;
     this.portraitRequest = request;
     try {
@@ -833,7 +869,7 @@ class Arena3D {
       }
       const portrait = new T.Scene();
       const camera = new T.PerspectiveCamera(27, 1, 0.05, 30);
-      const rig = await this.avatar(type, category);
+      const rig = await this.avatar(type, category, true, player);
       if (request !== this.portraitRequest) {
         rig.dispose();
         return;
@@ -936,7 +972,7 @@ class Arena3D {
       this.catalog.models[cat]?.[u.t]?.external ||
       [...this.views.values()].filter((view) => !view.u.form && !view.u.loot)
         .length <= 24;
-    const rig = await this.avatar(u.t, cat, detail);
+    const rig = await this.avatar(u.t, cat, detail, u.p);
     if (!this.views.has(u.id) || this.views.get(u.id) !== v0) {
       rig.dispose();
       return;
@@ -1252,18 +1288,23 @@ class Arena3D {
       for (const a of this.views.values()) {
         const u = a.u;
         if (u.loot || u.dead || !u.m) continue;
+        const hovered = this.hoveredId === u.id;
+        const mine = this.state.players.find((p) => p.uid === u.id);
+        if (!this.showAllBars && !hovered && !mine && !u.boss && u.h >= u.m && !this.selected?.has(u.id)) continue;
         const pos = a.root.position.clone();
         pos.y += u.boss ? 2.7 : u.p < 8 ? 2.4 : 1.55;
         pos.project(this.camera);
         if (Math.abs(pos.x) > 1 || Math.abs(pos.y) > 0.94 || pos.z > 1)
           continue;
-        const mine = this.state.players.find((p) => p.uid === u.id),
-          col = mine ? colors[u.p % 6] : u.boss ? "#eda66e" : "#d8766d";
+        const col = mine ? colors[u.p % 6] : u.boss ? "#eda66e" : "#d8766d";
         const span = document.createElement("span");
         span.className = "hpmark" + (mine ? " hero" : "");
         span.style.left = (pos.x * 0.5 + 0.5) * w + "px";
         span.style.top = (-pos.y * 0.5 + 0.5) * h + "px";
-        if (mine) span.append(document.createTextNode(mine.name));
+        if (hovered) {
+          const name = mine?.name || u.control?.name;
+          if (name) span.append(document.createTextNode(name));
+        }
         const bar = document.createElement("b");
         bar.style.setProperty(
           "--hp",
@@ -1429,11 +1470,19 @@ class Arena2D {
         a.stroke();
         a.lineWidth = 1;
       }
-      if (u.m) {
+      const player = s.players.find((p) => p.uid === u.id);
+      if (!u.dead && u.m && (this.showAllBars || this.hoveredId === u.id || player || u.boss || u.h < u.m || this.selected?.has(u.id))) {
         a.fillStyle = "#101818";
         a.fillRect(x - 12, y - 17, 24, 3);
         a.fillStyle = "#7ed6a4";
         a.fillRect(x - 12, y - 17, (24 * u.h) / u.m, 3);
+        const name = player?.name || u.control?.name;
+        if (name && this.hoveredId === u.id) {
+          a.fillStyle = "#f4efd9";
+          a.font = "11px Inter, sans-serif";
+          a.textAlign = "center";
+          a.fillText(name, x, y - 22);
+        }
       }
     }
   }
