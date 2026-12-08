@@ -858,39 +858,6 @@ class Arena3D {
     }
     return rig;
   }
-  async drawPortrait(canvas, type, category, player) {
-    const request = (this.portraitRequest || 0) + 1;
-    this.portraitRequest = request;
-    try {
-      if (!this.portraitRenderer) {
-        this.portraitRenderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
-        this.portraitRenderer.setSize(148, 148, false);
-        this.portraitRenderer.setClearColor(0, 0);
-      }
-      const portrait = new T.Scene();
-      const camera = new T.PerspectiveCamera(27, 1, 0.05, 30);
-      const rig = await this.avatar(type, category, true, player);
-      if (request !== this.portraitRequest) {
-        rig.dispose();
-        return;
-      }
-      rig.tick(0.06);
-      portrait.add(rig.root, new T.HemisphereLight("#d9e7bc", "#544039", 2.1));
-      const key = new T.DirectionalLight("#ffd9a1", 2.3);
-      key.position.set(3, 5, 6);
-      portrait.add(key);
-      const box = new T.Box3().setFromObject(rig.root);
-      const height = Math.max(0.2, box.max.y - box.min.y);
-      const center = box.getCenter(new T.Vector3());
-      const face = box.min.y + height * 0.76;
-      camera.position.set(center.x + height * 0.38, face + height * 0.22, center.z + height * 1.14);
-      camera.lookAt(center.x, face, center.z);
-      this.portraitRenderer.render(portrait, camera);
-      rig.dispose();
-    } catch (error) {
-      console.warn("Portrait rendering", error.message);
-    }
-  }
   async demo() {
     const ids = ["H01Z", "H00F", "H004", "H013"];
     const defs = [

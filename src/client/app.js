@@ -669,15 +669,10 @@ $("#heroes").onclick = () => {
 };
 function square(o, key, tag) {
   if (!o)
-    return `<button class="sq empty" ${tag} aria-label="Пустая ячейка"><kbd>${key}</kbd></button>`;
-  const cooldown = o.cd > 0.1
-    ? `<span class="cool" ${o.skill ? `style="--cool:${Math.min(100, 100 * o.cd / Math.max(o.cooldown || o.cd, 0.1))}%"` : ""}>${Math.ceil(o.cd)}</span>`
-    : "";
-  const rank = o.skill && o.maxLevel > 1 ? `<span class="skillRank">${o.l}/${o.maxLevel}</span>` : "";
-  return `<button class="sq" ${tag} aria-label="${esc(o.name)}" data-tip="${esc(o.name + "\n" + (o.desc || ""))}">${art(o, "spellart", o.skill ? "skill" : "")}<kbd>${esc(key)}</kbd>${cooldown}${rank}${o.count > 1 ? `<span class="qty">${o.count}</span>` : ""}</button>`;
+    return `<button class="sq empty" ${tag} title="Пустая ячейка"><kbd>${key}</kbd></button>`;
+  return `<button class="sq" ${tag} aria-label="${esc(o.name)}" data-tip="${esc(o.name + "\n" + (o.desc || ""))}">${art(o, "spellart", o.skill ? "skill" : "")}<kbd>${esc(key)}</kbd>${o.cd > 0.4 ? `<span class="cool">${Math.ceil(o.cd)}</span>` : ""}${o.count > 1 ? `<span class="qty">${o.count}</span>` : ""}</button>`;
 }
-let lastPortrait = "",
-  lastSpells = "",
+let lastSpells = "",
   lastInv = "",
   lastLog = 0;
 let draftKey = "";
@@ -797,45 +792,38 @@ function drawHud() {
       " · Свет " + state.clans[0] + " / Тьма " + state.clans[1];
   $("#gold").textContent = u.gold;
   $("#souls").textContent = u.souls;
-  const selected = controlled();
-  const actor = state.units.find((v) => v.id === selectedActor && v.control);
-  $("#hudhero").textContent = actor ? selected.name : heroMap.get(u.hero)?.name || u.name;
-  $("#level").textContent = actor ? "" : "Ур. " + u.level;
-  $("#hp").textContent = selected.hp + " / " + selected.hpMax;
-  $("#mp").textContent = selected.mp + " / " + selected.mpMax;
-  $("#hpbar").style.width = (100 * selected.hp) / Math.max(1, selected.hpMax) + "%";
-  $("#mpbar").style.width = (100 * selected.mp) / Math.max(1, selected.mpMax) + "%";
-  $("#stats").textContent = selected.dead ? "Герой пал" : `Урон ${selected.atk} · Броня ${selected.armor}`;
-  $("#attributes").innerHTML = Object.entries(attributes).map(([id, name]) =>
-    `<span ${id === selected.primary ? 'class="primaryAttr"' : ""}>${name} <b>${selected.attrs?.[id] ?? "—"}</b></span>`,
-  ).join("");
-  $("#learn").textContent = u.points ? "+" + u.points : "K";
-  $("#learn").setAttribute("aria-label", u.points ? `Изучить способности (${u.points} очков)` : "Способности · K");
-  const portraitType = actor?.t || u.hero;
-  if (portraitType !== lastPortrait) {
-    lastPortrait = portraitType;
-    const portrait = actor ? null : heroMap.get(portraitType)?.portrait;
-    show($("#skinPortrait"), !!portrait);
-    show($("#unitPortrait"), !portrait);
-    if (portrait) $("#skinPortrait").src = modPath(portrait);
-    else scene.drawPortrait?.($("#unitPortrait"), portraitType, actor ? "creeps" : "heroes", index);
-  }
+  $("#hudhero").textContent = heroMap.get(u.hero)?.name || u.name;
+  $("#level").textContent = "Ур. " + u.level;
+  $("#hp").textContent = u.hp + " / " + u.hpMax;
+  $("#mp").textContent = u.mp + " / " + u.mpMax;
+  $("#hpbar").style.width = (100 * u.hp) / u.hpMax + "%";
+  $("#mpbar").style.width = (100 * u.mp) / Math.max(1, u.mpMax) + "%";
+  $("#stats").textContent = u.dead
+    ? "Герой пал"
+    : "Атака " + u.atk + " · Броня " + u.armor;
+  $("#learn").textContent = u.points ? "Изучить +" + u.points : "Навыки K";
   $("#skip").textContent = u.ready
     ? "Готов · ожидаем отряд"
     : "Готов к волне  ␣";
   show($("#skip"), state.phase === "prep");
-  const spells = Array.from({ length: Math.max(12, selected.skills.length) }, (_, i) => {
-    const a = selected.skills[i];
-    return a
-      ? square({ ...a, skill: true }, a.key || (a.passive ? "◆" : ""), `data-sp="${i}"`)
-      : '<span class="sq empty" aria-hidden="true"></span>';
-  }).join("");
+  const spells =
+    controlled()
+      .skills.map((a, i) =>
+        square(
+          { ...a, skill: true },
+          a.passive ? "◆" : a.key || "•",
+          `data-sp="${i}"`,
+        ),
+      )
+      .join("") ||
+    `<button class="smallbutton" id="firstskill">Изучить способность +</button>`;
   if (spells !== lastSpells) {
     lastSpells = spells;
     $("#spells").innerHTML = spells;
     $("#spells")
       .querySelectorAll("[data-sp]")
       .forEach((b) => (b.onclick = () => selectSpell(Number(b.dataset.sp))));
+    if ($("#firstskill")) $("#firstskill").onclick = learn;
   }
   const inv = u.inv
     .map((it, i) =>

@@ -171,8 +171,6 @@ class Match {
         passive,
         mp: field(a, "Cost", level),
         cd: Math.max(0, (u.cooldowns[id] || 0) - e.time),
-        cooldown: field(a, "Cool", level),
-        maxLevel: a.levels || level,
         range: field(a, "Rng", level),
         order: a.Order || "",
         ...(a.code === "PSbl" && { direction: true }),
@@ -634,8 +632,6 @@ class Match {
         souls: pl.state[2] || 0,
         atk: n(s.atk + ((u.def.dice1 || 1) * ((u.def.sides1 || 1) + 1)) / 2),
         armor: n(s.armor),
-        attrs: { STR: n(s.str), AGI: n(s.agi), INT: n(s.int) },
-        primary: u.def.Primary,
         skills: this.abilityInfo(u),
         learn: list(u.def.heroAbilList).map((id) => ({
           id,
@@ -718,12 +714,7 @@ class Match {
         p: player,
         control:
           player < 6 && !heroIds.has(u.id)
-            ? {
-                name: ru(u.def.Name), hp: n(u.hp), hpMax: n(s.hp),
-                mp: n(u.mp), mpMax: n(s.mp), armor: n(s.armor),
-                atk: n(s.atk + ((u.def.dice1 || 1) * ((u.def.sides1 || 1) + 1)) / 2),
-                skills: this.abilityInfo(u),
-              }
+            ? { name: ru(u.def.Name), mp: n(u.mp), skills: this.abilityInfo(u) }
             : null,
         x: n(u.x),
         y: n(u.y),
