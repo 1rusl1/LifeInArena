@@ -1,0 +1,175 @@
+{
+  "seed": 11,
+  "cpu": "Apple M1 Pro",
+  "os": "darwin 25.3.0",
+  "electron": "45.6.1",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "sampleMs": 16000,
+  "reproduction": "npm run stress; use a 1920×1080 display on an Intel Iris Xe or Apple M1 notebook.",
+  "results": [
+    {
+      "scenario": "wave",
+      "fixture": {
+        "wave": 21,
+        "descendants": 72,
+        "mages": 2,
+        "summons": [
+          [
+            1,
+            "n06C",
+            13
+          ],
+          [
+            1,
+            "n01O",
+            4
+          ],
+          [
+            2,
+            "e00A",
+            4
+          ],
+          [
+            5,
+            "n06C",
+            13
+          ],
+          [
+            5,
+            "n01O",
+            4
+          ],
+          [
+            3,
+            "E00E",
+            6
+          ],
+          [
+            4,
+            "n01Q",
+            2
+          ],
+          [
+            4,
+            "o009",
+            4
+          ]
+        ]
+      },
+      "peakVisibleUnits": 155,
+      "beam": false,
+      "phaseIII": false,
+      "drawsPerFrame": 1776.44,
+      "labelsCreated": 0,
+      "renderBuffer": [
+        1920,
+        1080
+      ],
+      "frames": 1913,
+      "steps": 471,
+      "snapshots": 154,
+      "fps": {
+        "average": 119.53,
+        "onePercentLow": 68.1
+      },
+      "serverStepMs": {
+        "average": 0.27,
+        "peak": 1.94
+      },
+      "snapshotBytesPerGuest": {
+        "average": 1495,
+        "max": 5912,
+        "compressedMax": 1558
+      },
+      "gcMs": {
+        "rendererEvents": 86,
+        "rendererPeak": 3.63,
+        "serverEvents": 14,
+        "serverPeak": 1.06
+      }
+    },
+    {
+      "scenario": "ereb",
+      "fixture": {
+        "wave": 25,
+        "threshold": 0.56,
+        "summons": [
+          [
+            1,
+            "n06C",
+            13
+          ],
+          [
+            1,
+            "n01O",
+            4
+          ],
+          [
+            2,
+            "e00A",
+            4
+          ],
+          [
+            5,
+            "n06C",
+            13
+          ],
+          [
+            5,
+            "n01O",
+            4
+          ],
+          [
+            3,
+            "E00E",
+            6
+          ],
+          [
+            4,
+            "n01Q",
+            2
+          ],
+          [
+            4,
+            "o009",
+            4
+          ]
+        ]
+      },
+      "peakVisibleUnits": 33,
+      "beam": true,
+      "phaseIII": true,
+      "drawsPerFrame": 436.95,
+      "labelsCreated": 0,
+      "renderBuffer": [
+        1920,
+        1080
+      ],
+      "frames": 1922,
+      "steps": 481,
+      "snapshots": 160,
+      "fps": {
+        "average": 120.07,
+        "onePercentLow": 101.99
+      },
+      "serverStepMs": {
+        "average": 0.24,
+        "peak": 1.02
+      },
+      "snapshotBytesPerGuest": {
+        "average": 1241,
+        "max": 4526,
+        "compressedMax": 1641
+      },
+      "gcMs": {
+        "rendererEvents": 31,
+        "rendererPeak": 0.85,
+        "serverEvents": 10,
+        "serverPeak": 0.67
+      }
+    }
+  ]
+}

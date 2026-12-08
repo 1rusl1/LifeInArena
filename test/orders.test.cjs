@@ -61,3 +61,17 @@ test("three queued move points execute in order and patrol returns to its start"
   }
   assert(reached && returned);
 });
+
+test("Shift-stop waits for the current move; plain stop cancels the queue", (t) => {
+  const { match, hero } = fixture(t);
+  const move = () => match.command(0, { kind: "move", x: 750, y: -500 });
+  move();
+  match.command(0, { kind: "stop", queue: true });
+  assert.equal(match.orders.get(hero.id).queue[0].kind, "stop");
+  for (let i = 0; i < 150; i++) match.tick();
+  assert(Math.abs(hero.x - 750) < 10);
+  match.command(0, { kind: "move", x: 100, y: -500 });
+  match.command(0, { kind: "stop" });
+  for (let i = 0; i < 100; i++) match.tick();
+  assert(Math.abs(hero.x - 750) < 10);
+});

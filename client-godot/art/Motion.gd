@@ -1,0 +1,59 @@
+extends AnimationTree
+
+const DEFAULTS := {"idle":["Idle","stand"],"walk":["Running_A","Walking_A","walk","run"],"attack":["1H_Melee_Attack_Chop","attack"],"cast":["Spellcast_Shoot","Spellcast_Raise","cast"],"death":["Death_A","death"]}
+var machine := AnimationNodeStateMachine.new()
+var clips := {}
+var lengths := {}
+var player: AnimationPlayer
+var playing := ""
+
+func setup(model: Node3D, id: String, custom: Dictionary, use_baked: bool) -> bool:
+	var available:=model.find_children("*","AnimationPlayer",true,false)
+	if available.is_empty(): return false
+	player=available[0]
+	var baked := "res://content/motions/"+id+".res"
+	if use_baked and ResourceLoader.exists(baked):
+		player.add_animation_library("mixamo",load(baked))
+	var names:=player.get_animation_list()
+	for action in DEFAULTS:
+		var candidates: Array=[custom.get(action,""),"mixamo/"+action]
+		candidates.append_array(DEFAULTS[action])
+		for name in candidates:
+			if not str(name).is_empty() and name in names:
+				clips[action]=name
+				break
+		if not clips.has(action): continue
+		var anim:=AnimationNodeAnimation.new()
+		anim.animation=clips[action]
+		lengths[action]=player.get_animation(clips[action]).length
+		if action=="attack":
+			var blend:=AnimationNodeBlendTree.new()
+			blend.add_node("Clip",anim)
+			blend.add_node("Rate",AnimationNodeTimeScale.new())
+			blend.connect_node("Rate",0,"Clip")
+			blend.connect_node("output",0,"Rate")
+			machine.add_node(action,blend)
+		else: machine.add_node(action,anim)
+	for a in clips:
+		for b in clips:
+			if a==b: continue
+			var transition:=AnimationNodeStateMachineTransition.new()
+			transition.xfade_time=0.09
+			machine.add_transition(a,b,transition)
+	if clips.is_empty(): return false
+	anim_player=get_path_to(player)
+	root_node=get_path_to(player.get_node(player.root_node))
+	tree_root=machine
+	active=true
+	return true
+
+func show_action(action: String, attack_period: float, restart: bool) -> void:
+	if not active or not clips.has(action): return
+	var playback: AnimationNodeStateMachinePlayback=get("parameters/playback")
+	if not playback: return
+	if action=="attack":
+		set("parameters/attack/Rate/scale",clampf(float(lengths.attack)/maxf(0.15,attack_period),0.3,4.0))
+	if playing!=action:
+		playback.travel(action)
+	elif restart: playback.start(action,true)
+	playing=action
