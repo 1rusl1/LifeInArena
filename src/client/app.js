@@ -128,11 +128,12 @@ function art(o, cls = "sloticon", kind = "") {
     return `<img class="${cls}" src="/assets/icons/${esc(o.icon)}" alt="">`;
   if (o?.id && heroMap.has(o.id)) {
     const model = catalog.models.heroes[o.id];
+    const portraits = { Skeleton_Mage: "Mage", Skeleton_Minion: "Barbarian", Skeleton_Rogue: "Rogue", Skeleton_Warrior: "Knight" };
     const f = model?.external
       ? { STR: "Knight", INT: "Mage", AGI: "Rogue" }[o.attr] || "Knight"
       : model?.file?.replace(/\.glb$/, "");
     if (f)
-      return `<img class="${cls}" src="/assets/portraits/${esc(f)}.png" alt="">`;
+      return `<img class="${cls}" src="/assets/portraits/${esc(portraits[f] || f)}.png" alt="">`;
   }
   const n = String(o?.name || "").toLowerCase();
   const symbol =
@@ -779,7 +780,7 @@ function drawHud() {
   const portraitType = actor?.t || u.hero;
   if (portraitType !== lastPortrait) {
     lastPortrait = portraitType;
-    scene.drawPortrait?.($("#unitPortrait"), portraitType, actor ? "creeps" : "heroes");
+    scene.drawPortrait?.($("#unitPortrait"), portraitType, actor ? "creeps" : "heroes", index);
   }
   $("#skip").textContent = u.ready
     ? "Готов · ожидаем отряд"
@@ -1217,6 +1218,9 @@ function results() {
 }
 function pointer(ev) {
   lastMouse = { x: ev.clientX, y: ev.clientY };
+  scene.showAllBars = ev.altKey;
+  const target = state && !modal && ev.target === scene.canvas;
+  scene.hoveredId = target ? scene.aim(ev.clientX, ev.clientY).target : null;
 }
 $("#wave").onclick = () => {
   if (!state) return;
@@ -1327,13 +1331,15 @@ canvas.addEventListener(
   { passive: false },
 );
 const held = new Set();
-window.addEventListener("blur", () => held.clear());
+window.addEventListener("blur", () => { held.clear(); scene.showAllBars = false; });
 window.addEventListener("keyup", (ev) => {
   held.delete(ev.code);
+  scene.showAllBars = ev.altKey;
   if (current()?.bet && ev.code.startsWith("Arrow"))
     act("betKey", { key: ev.code.slice(5).toUpperCase(), held: false });
 });
 window.addEventListener("keydown", (ev) => {
+  scene.showAllBars = ev.altKey;
   if (
     ev.code === "Tab" &&
     state &&

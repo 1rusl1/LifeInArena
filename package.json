@@ -10,7 +10,8 @@
     "server": "node src/server.cjs",
     "test": "node --test test/*.test.cjs",
     "check:campaign": "node scripts/check-campaign.cjs",
-    "package": "node scripts/package.cjs"
+    "package": "node scripts/package.cjs",
+    "model-viewer": "node scripts/model-viewer.cjs"
   },
   "dependencies": {
     "three": "0.187.0",
