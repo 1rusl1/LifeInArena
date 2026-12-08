@@ -1,3 +1,4 @@
+import { applyStateDelta } from "./state-delta.mjs";
 import { createScene } from "./scene.js";
 const $ = (selector) => document.querySelector(selector);
 const esc = (v) =>
@@ -129,7 +130,7 @@ $("#full").onclick = () => {
   else if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
 };
-const modPath = (file) => "/mods/" + file.split("/").map(encodeURIComponent).join("/");
+const modPath = (file) => (file.startsWith("/assets/") ? "" : "/mods/") + file.split("/").map(encodeURIComponent).join("/");
 let voicePlayer, lastVoice = 0, voiceIndex = 0, selectionTime = 0, selectionClicks = 0;
 function playVoice(hero, action, variations = 1) {
   const directory = heroMap.get(hero)?.voice;
@@ -155,6 +156,8 @@ function art(o, cls = "sloticon", kind = "") {
     return `<img class="${cls}" src="/assets/icons/${esc(o.icon)}" alt="">`;
   if (o?.id && heroMap.has(o.id)) {
     const model = catalog.models.heroes[o.id];
+    if (model?.portrait && !model.external)
+      return `<img class="${cls}" src="/assets/portraits/${encodeURIComponent(model.portrait)}" alt="">`;
     const portraits = { Skeleton_Mage: "Mage", Skeleton_Minion: "Barbarian", Skeleton_Rogue: "Rogue", Skeleton_Warrior: "Knight" };
     const f = model?.external
       ? { STR: "Knight", INT: "Mage", AGI: "Rogue" }[o.attr] || "Knight"
@@ -293,6 +296,7 @@ function connect(url, resume = false) {
   const old = socket;
   socket = ws;
   old?.close();
+  let revision = 0;
   let accepted = false,
     reason = "";
   const timeout = setTimeout(() => {
@@ -305,6 +309,8 @@ function connect(url, resume = false) {
     ws.send(
       JSON.stringify({
         t: "join",
+        stateDeltas: true,
+        heroCatalogHash: catalog.heroCatalogHash,
         v: 1,
         name: nameOf(),
         ...(hosted && url === endpoint && new URL(url).hostname === "127.0.0.1"
@@ -318,6 +324,8 @@ function connect(url, resume = false) {
     if (ws !== socket) return;
     const m = JSON.parse(ev.data);
     if (m.t === "welcome") {
+      heroMap.clear();
+      for (const hero of m.heroes || catalog.heroes) heroMap.set(hero.id, hero);
       clearTimeout(timeout);
       accepted = true;
       retry = 0;
@@ -359,9 +367,14 @@ function connect(url, resume = false) {
       stage("game");
       close();
     }
-    if (m.t === "state") {
+    if (m.t === "stateDelta" && (!state || m.base !== revision)) {
+      send({ t: "syncState" });
+      return;
+    }
+    if (m.t === "state" || m.t === "stateDelta") {
       const wasAlive = current() && !current().dead;
-      state = m.s;
+      state = m.t === "state" ? m.s : applyStateDelta(state, m);
+      revision = m.revision;
       if (wasAlive && current()?.dead) playVoice(current().hero, "death");
       if (state.fx?.some((fx) => fx.color === "phone")) {
         tone(525, 0.11, 0.05, "triangle");
@@ -669,15 +682,10 @@ $("#heroes").onclick = () => {
 };
 function square(o, key, tag) {
   if (!o)
-    return `<button class="sq empty" ${tag} aria-label="Пустая ячейка"><kbd>${key}</kbd></button>`;
-  const cooldown = o.cd > 0.1
-    ? `<span class="cool" ${o.skill ? `style="--cool:${Math.min(100, 100 * o.cd / Math.max(o.cooldown || o.cd, 0.1))}%"` : ""}>${Math.ceil(o.cd)}</span>`
-    : "";
-  const rank = o.skill && o.maxLevel > 1 ? `<span class="skillRank">${o.l}/${o.maxLevel}</span>` : "";
-  return `<button class="sq" ${tag} aria-label="${esc(o.name)}" data-tip="${esc(o.name + "\n" + (o.desc || ""))}">${art(o, "spellart", o.skill ? "skill" : "")}<kbd>${esc(key)}</kbd>${cooldown}${rank}${o.count > 1 ? `<span class="qty">${o.count}</span>` : ""}</button>`;
+    return `<button class="sq empty" ${tag} title="Пустая ячейка"><kbd>${key}</kbd></button>`;
+  return `<button class="sq" ${tag} aria-label="${esc(o.name)}" data-tip="${esc(o.name + "\n" + (o.desc || ""))}">${art(o, "spellart", o.skill ? "skill" : "")}<kbd>${esc(key)}</kbd>${o.cd > 0.4 ? `<span class="cool">${Math.ceil(o.cd)}</span>` : ""}${o.count > 1 ? `<span class="qty">${o.count}</span>` : ""}</button>`;
 }
-let lastPortrait = "",
-  lastSpells = "",
+let lastSpells = "",
   lastInv = "",
   lastLog = 0;
 let draftKey = "";
@@ -797,45 +805,38 @@ function drawHud() {
       " · Свет " + state.clans[0] + " / Тьма " + state.clans[1];
   $("#gold").textContent = u.gold;
   $("#souls").textContent = u.souls;
-  const selected = controlled();
-  const actor = state.units.find((v) => v.id === selectedActor && v.control);
-  $("#hudhero").textContent = actor ? selected.name : heroMap.get(u.hero)?.name || u.name;
-  $("#level").textContent = actor ? "" : "Ур. " + u.level;
-  $("#hp").textContent = selected.hp + " / " + selected.hpMax;
-  $("#mp").textContent = selected.mp + " / " + selected.mpMax;
-  $("#hpbar").style.width = (100 * selected.hp) / Math.max(1, selected.hpMax) + "%";
-  $("#mpbar").style.width = (100 * selected.mp) / Math.max(1, selected.mpMax) + "%";
-  $("#stats").textContent = selected.dead ? "Герой пал" : `Урон ${selected.atk} · Броня ${selected.armor}`;
-  $("#attributes").innerHTML = Object.entries(attributes).map(([id, name]) =>
-    `<span ${id === selected.primary ? 'class="primaryAttr"' : ""}>${name} <b>${selected.attrs?.[id] ?? "—"}</b></span>`,
-  ).join("");
-  $("#learn").textContent = u.points ? "+" + u.points : "K";
-  $("#learn").setAttribute("aria-label", u.points ? `Изучить способности (${u.points} очков)` : "Способности · K");
-  const portraitType = actor?.t || u.hero;
-  if (portraitType !== lastPortrait) {
-    lastPortrait = portraitType;
-    const portrait = actor ? null : heroMap.get(portraitType)?.portrait;
-    show($("#skinPortrait"), !!portrait);
-    show($("#unitPortrait"), !portrait);
-    if (portrait) $("#skinPortrait").src = modPath(portrait);
-    else scene.drawPortrait?.($("#unitPortrait"), portraitType, actor ? "creeps" : "heroes", index);
-  }
+  $("#hudhero").textContent = heroMap.get(u.hero)?.name || u.name;
+  $("#level").textContent = "Ур. " + u.level;
+  $("#hp").textContent = u.hp + " / " + u.hpMax;
+  $("#mp").textContent = u.mp + " / " + u.mpMax;
+  $("#hpbar").style.width = (100 * u.hp) / u.hpMax + "%";
+  $("#mpbar").style.width = (100 * u.mp) / Math.max(1, u.mpMax) + "%";
+  $("#stats").textContent = u.dead
+    ? "Герой пал"
+    : "Атака " + u.atk + " · Броня " + u.armor;
+  $("#learn").textContent = u.points ? "Изучить +" + u.points : "Навыки K";
   $("#skip").textContent = u.ready
     ? "Готов · ожидаем отряд"
     : "Готов к волне  ␣";
   show($("#skip"), state.phase === "prep");
-  const spells = Array.from({ length: Math.max(12, selected.skills.length) }, (_, i) => {
-    const a = selected.skills[i];
-    return a
-      ? square({ ...a, skill: true }, a.key || (a.passive ? "◆" : ""), `data-sp="${i}"`)
-      : '<span class="sq empty" aria-hidden="true"></span>';
-  }).join("");
+  const spells =
+    controlled()
+      .skills.map((a, i) =>
+        square(
+          { ...a, skill: true },
+          a.passive ? "◆" : a.key || "•",
+          `data-sp="${i}"`,
+        ),
+      )
+      .join("") ||
+    `<button class="smallbutton" id="firstskill">Изучить способность +</button>`;
   if (spells !== lastSpells) {
     lastSpells = spells;
     $("#spells").innerHTML = spells;
     $("#spells")
       .querySelectorAll("[data-sp]")
       .forEach((b) => (b.onclick = () => selectSpell(Number(b.dataset.sp))));
+    if ($("#firstskill")) $("#firstskill").onclick = learn;
   }
   const inv = u.inv
     .map((it, i) =>

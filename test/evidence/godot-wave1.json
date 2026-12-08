@@ -1,0 +1,27 @@
+{
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "clients": [
+    {
+      "actors": 208,
+      "host": true,
+      "moved": true,
+      "reconnected": false,
+      "uid": 1050546,
+      "vertices": 4225.0,
+      "wave": 1.0
+    },
+    {
+      "actors": 230,
+      "host": false,
+      "moved": true,
+      "reconnected": true,
+      "uid": 1050556,
+      "vertices": 4225.0,
+      "wave": 1.0
+    }
+  ],
+  "exports": {
+    "macOS arm64": "Локальный запуск подписанного ad-hoc .app на M1 Pro. Встроенный Node создал лобби; второй клиент занял место 1.",
+    "Windows x64": "EXE и встроенный node.exe запущены под Wine 11.23 на M1 Pro, второй клиент занял место 1. Проверка на физическом Windows ПК открыта."
+  }
+}

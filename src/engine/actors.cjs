@@ -157,6 +157,10 @@ module.exports = function actors(e) {
             for (const child of list(field(a, "DataA", lv, "")))
               visit(child, 1, depth + 1);
           break;
+        case "TZhp":
+          hp += A * u.level;
+          speedBuff -= Math.min(C, B * u.level);
+          break;
         case "PSau":
           hp += B;
           break;

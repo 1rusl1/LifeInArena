@@ -68,3 +68,24 @@ for (const size of [4, 6]) {
     assert(chosen.every((id) => roster.includes(id) && !bans.has(id)));
   });
 }
+
+test("Тактик принимает одну из областей карты и расходуется для всего отряда", t => {
+  const match = new Match(players(3, 1), {difficulty:1}, 11);
+  const e = match.e;
+  t.after(() => e.dispose());
+  assert.equal(match.tactician(), undefined);
+  // xU is the original post-wave trigger which creates the neutral shop when AI is present.
+  e.g.Vr = 2;
+  e.invoke(e.f.xU);
+  const seller = match.snapshot().props.find(p => p.form === "tactician");
+  assert.equal(seller.areas.length, 8);
+  const choose = (seat, target, id) => match.command(seat, {kind:"tactic", target, id});
+  assert.ok(choose(0, seller.id, "H01Z"));
+  assert.ok(choose(0, seller.id + 1, "n06Q"));
+  assert.equal(choose(0, seller.id, "n06Q"), undefined);
+  assert.equal(e.g.UC, 2);
+  assert.equal(match.tactician(), undefined);
+  assert.ok(choose(1, seller.id, "n06N"));
+  assert.equal(e.g.UC, 2);
+  assert.equal(match.snapshot().props.some(p => p.id === seller.id), false);
+});

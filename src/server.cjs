@@ -3,8 +3,9 @@ const http = require("node:http"),
   fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
-const { randomBytes } = require("node:crypto");
+const { randomBytes, createHash } = require("node:crypto");
 const { WebSocketServer, WebSocket } = require("ws");
+const { stateDelta } = require("./game/state-delta.cjs");
 const { Match, DT } = require("./game/match.cjs");
 const { loadHeroSkins } = require("./game/hero-skins.cjs");
 const { pub, heroView } = require("./game/catalog.cjs");
@@ -15,6 +16,7 @@ const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css",
   ".js": "text/javascript",
+  ".mjs": "text/javascript",
   ".json": "application/json",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -47,6 +49,7 @@ function service({
   uiOnly = false,
   hostTicket = "",
   seed,
+  matchClass = Match,
   modRoot = path.join(ROOT, "mods"),
 } = {}) {
   const models = Object.fromEntries(
@@ -81,7 +84,8 @@ function service({
   }
   const heroSkins = loadHeroSkins(modRoot);
   const heroes = pub.heroes.map((hero) => heroSkins[hero.id] ? heroView(hero.id, heroSkins[hero.id]) : hero);
-  const catalog = Buffer.from(JSON.stringify({ ...pub, heroes, models }));
+  const heroCatalogHash = createHash("sha256").update(JSON.stringify(heroes)).digest("hex");
+  const catalog = Buffer.from(JSON.stringify({ ...pub, heroes, models, heroCatalogHash }));
   const compressedCatalog = require("node:zlib").gzipSync(catalog);
   const slots = Array(cap).fill(null),
     sockets = new Set();
@@ -217,6 +221,31 @@ function service({
     addresses: adrs().map((a) => a + ":" + srv.address().port),
   });
   const broadcast = (v) => slots.forEach((p) => own(p?.ws, v));
+  let revision = 0, lastState, fullState;
+  function sendFull(ws) {
+    if (!fullState || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount >= 1024 * 1024) return;
+    ws.send(fullState);
+    ws.stateRevision = revision;
+  }
+  function publishState() {
+    const previous = lastState;
+    const base = revision++;
+    fullState = JSON.stringify({ t: "state", revision, s: match.snapshot() });
+    // Normalization freezes the values which actually crossed the wire (including omitted fields).
+    lastState = JSON.parse(fullState).s;
+    let delta;
+    for (const p of slots) {
+      const ws = p?.ws;
+      if (!ws || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount >= 1024 * 1024) continue;
+      if (!previous || !ws.stateDeltas || ws.stateRevision !== base) {
+        sendFull(ws);
+        continue;
+      }
+      delta ??= JSON.stringify({ t: "stateDelta", base, revision, ...stateDelta(previous, lastState) });
+      ws.send(delta.length < fullState.length ? delta : fullState);
+      ws.stateRevision = revision;
+    }
+  }
   const update = () => {
     if (!stopped) broadcast(lobby());
   };
@@ -237,6 +266,7 @@ function service({
     clearTimeout(abandonTimer);
     match?.e.dispose();
     match = null;
+    lastState = fullState = null;
     rosterSlots = [];
     for (let i = 0; i < cap; i++) {
       const p = slots[i];
@@ -267,7 +297,7 @@ function service({
     if (settings.mode === 3 && ![4, 6].includes(rosterSlots.length))
       return error(ws, "Для турнира кланов нужны четыре или шесть участников");
     try {
-      match = new Match(
+      match = new matchClass(
         rosterSlots.map((i) => slots[i]),
         { ...settings, heroSkins },
         seed,
@@ -280,7 +310,7 @@ function service({
     }
     update();
     broadcast({ t: "start", roster: rosterSlots });
-    broadcast({ t: "state", s: match.snapshot() });
+    publishState();
   }
   wsServer.on("connection", (ws) => {
     sockets.add(ws);
@@ -338,11 +368,13 @@ function service({
           clearTimeout(abandonTimer);
           clearTimeout(p.reservation);
           p.ws = ws;
+          ws.stateDeltas = m.stateDeltas === true;
           player = p;
           if (hostTicket ? p.id === 0 : ownerId === null) ownerId = p.id;
           clearTimeout(helloDeadline);
           own(ws, {
             t: "welcome",
+            ...(typeof m.heroCatalogHash === "string" && m.heroCatalogHash !== heroCatalogHash && { heroes }),
             slot: p.id,
             token: p.token,
             session: sessionId,
@@ -350,11 +382,15 @@ function service({
           update();
           if (match) {
             own(ws, { t: "start", roster: rosterSlots });
-            own(ws, { t: "state", s: match.snapshot() });
+            sendFull(ws);
           }
           return;
         }
         if (player.ws !== ws) return;
+        if (m.t === "syncState") {
+          if (match && ws.stateDeltas) sendFull(ws);
+          return;
+        }
         if (m.t === "ping") {
           own(ws, { t: "pong", at: m.at });
           return;
@@ -506,7 +542,7 @@ function service({
           }
           if (frames >= 3) {
             frames = 0;
-            broadcast({ t: "state", s: match.snapshot() });
+            publishState();
           }
         } catch (err) {
           console.error("Arena simulation", err);
