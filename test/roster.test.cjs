@@ -13,8 +13,9 @@ const players = (size, bots = 0) =>
 const outside = data.heroes.find((id) => !roster.includes(id));
 
 test("Р-06: random rules use the approved roster deterministically", (t) => {
-  assert.equal(roster.length, 15);
-  assert.equal(new Set(roster).size, 15);
+  assert.equal(roster.length, 16);
+  assert.equal(new Set(roster).size, 16);
+  assert.equal(roster.at(-1), "H00M");
   assert.equal(data.heroes.length, 96);
   for (const pick of [2, 4]) {
     for (const showAllHeroes of [false, true]) {
