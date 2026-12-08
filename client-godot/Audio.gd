@@ -14,6 +14,11 @@ func toggle() -> void:
 	config.save("user://audio.cfg")
 	tone(330,0.12)
 
+func ring() -> void:
+	tone(910,0.10)
+	await get_tree().create_timer(0.13).timeout
+	tone(1200,0.15)
+
 func hit() -> void:
 	if Time.get_ticks_msec()-last_hit>390:
 		last_hit=Time.get_ticks_msec()

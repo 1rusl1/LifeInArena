@@ -4,31 +4,27 @@
   "version": "0.2.0",
   "private": true,
   "description": "Самостоятельная кооперативная игра по карте Жизнь на арене 3.9c",
-  "main": "src/desktop.cjs",
+  "main": "src/server.cjs",
   "scripts": {
-    "start": "electron .",
+    "start": "node scripts/godot/start.cjs",
     "server": "node src/server.cjs",
     "test": "node --test test/*.test.cjs",
     "check:campaign": "node scripts/check-campaign.cjs",
-    "package": "node scripts/package.cjs",
+    "check:clans": "node scripts/check-clans.cjs",
+    "package": "node scripts/godot/package.cjs",
     "stress": "node scripts/godot/stress.cjs",
-    "model-viewer": "node scripts/model-viewer.cjs",
+    "model-viewer": "node scripts/godot/start.cjs --viewer",
     "godot:prepare": "node scripts/godot/prepare.cjs",
     "godot:art": "node scripts/godot/art-check.cjs",
     "godot:check": "node scripts/godot/check.cjs",
     "godot:package": "node scripts/godot/package.cjs",
     "godot:renderers": "node scripts/godot/renderers.cjs",
-    "stress:electron": "node scripts/stress.cjs"
+    "godot:parity": "node scripts/godot/parity.cjs"
   },
   "dependencies": {
-    "three": "0.187.0",
     "ws": "8.23.1"
   },
   "devDependencies": {
-    "@electron/get": "^3.1.0",
-    "ajv": "8.20.0",
-    "electron": "45.6.1",
-    "playwright-core": "^1.55.0",
-    "resedit": "3.1.1"
+    "ajv": "8.20.0"
   }
 }

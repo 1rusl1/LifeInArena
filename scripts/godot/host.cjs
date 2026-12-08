@@ -3,10 +3,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { service } = require("../../src/server.cjs");
 async function main() {
-  const [discovery, ticket, parent, port = "47630"] = process.argv.slice(2);
+  const [discovery, ticket, parent, port = "47630", adjacentMods] = process.argv.slice(2);
   if (!discovery || !ticket || !(Number(parent) > 0)) throw Error("Missing host launch parameters");
   const host = await service({
-    port: Number(port), hostTicket: ticket, modRoot: path.resolve(__dirname, "../../mods")
+    port: Number(port), hostTicket: ticket, modRoot: adjacentMods && fs.existsSync(adjacentMods) ? adjacentMods : path.resolve(__dirname, "../../mods")
   });
   fs.writeFileSync(discovery, String(host.port), { flag: "wx", mode: 0o600 });
   const timer = setInterval(() => {

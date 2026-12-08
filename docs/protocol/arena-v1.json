@@ -80,6 +80,7 @@
         "l": {"type": "number"},
         "mp": {"type": "number"},
         "cd": {"type": "number"},
+        "cooldown": {"type": "number"},
         "range": {"type": "number"},
         "key": {"type": "string"},
         "order": {"type": "string"},
@@ -280,6 +281,7 @@
         "y": {"type": "number"},
         "f": {"type": "number"},
         "size": {"type": "number"},
+        "areas": {"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":4,"maxLength":4},"name":{"type":"string"}},"required":["id","name"],"additionalProperties":false}},
         "form": {"type": "string"}
       },
       "required": ["id", "t", "x", "y", "f", "size", "form"],
@@ -315,6 +317,7 @@
     "effect": {
       "type": "object",
       "properties": {
+        "heading": {"type":"number"},
         "skill": {"type":"string","minLength":4,"maxLength":4},
         "kind": {"enum": ["hit", "death", "bolt", "spell"]},
         "x": {"type": "number"},
@@ -606,6 +609,12 @@
           "properties": {"t": {"const": "input"}, "kind": {"enum": ["chat"]}, "text": {"type": "string"}},
           "required": ["t", "kind", "text"],
           "additionalProperties": false
+        },
+        {
+          "type":"object",
+          "properties":{"t":{"const":"input"},"kind":{"const":"tactic"},"target":{"type":"integer"},"id":{"type":"string","minLength":4,"maxLength":4}},
+          "required":["t","kind","target","id"],
+          "additionalProperties":false
         },
         {
           "type": "object",

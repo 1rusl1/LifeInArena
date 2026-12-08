@@ -11,6 +11,8 @@ var items := HBoxContainer.new()
 var spell_key := ""
 var item_key := ""
 var party_key := ""
+var wave_info:=Button.new()
+var tactic_button: Button
 var ready_button: Button
 var skill_button: Button
 var serif := preload("res://fonts/CormorantGaramond.ttf")
@@ -67,6 +69,13 @@ func _ready() -> void:
 	caption(wave,"phase",10,Color("#ddbc7a"))
 	caption(wave,"wave",29,Color("#f2eee0"),true)
 	caption(wave,"goal",12)
+	wave.add_child(wave_info)
+	wave_info.flat=true
+	wave_info.focus_mode=Control.FOCUS_NONE
+	wave_info.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	wave_info.tooltip_text="Сведения о волне"
+	wave_info.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wave_info.pressed.connect(func(): arena.open_panel("Сведения о волне"))
 	var wallet := block("wallet")
 	caption(wallet,"coins",14,Color("#e5c986"))
 	var menu: Button = arena.button(wallet,"☰",func(): arena.open_panel("Меню"))
@@ -103,6 +112,8 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size",10)
 		b.clip_text=true
 		b.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	tactic_button=arena.button(self,"Тактик · область ИИ",func(): arena.open_panel("Тактик"))
+	tactic_button.hide()
 	ready_button=arena.button(self,"Готов к волне",func(): arena.order("skip"))
 	resized.connect(layout)
 	layout.call_deferred()
@@ -138,6 +149,7 @@ func layout() -> void:
 	place(parts.wallet,size.x-215,19,192,37)
 	place(text.coins,11,5,147,26)
 	place(ready_button,size.x-159,120,136,28)
+	place(tactic_button,size.x-190,154,166,28)
 	place(party,23,121,112 if compact else 138,0)
 
 func update_snapshot(state: Dictionary, p: Dictionary) -> void:
@@ -149,6 +161,7 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 	text.wave.text="Волна %d · %s"%[state.wave,state.waveName]
 	text.goal.text="%d с   ·   Алтари %d"%[state.left,state.altars] if state.phase=="prep" else "Осталось врагов %d   ·   Алтари %d"%[state.remaining,state.altars]
 	text.coins.text="◆ %d    ✧ %d"%[p.gold,p.souls]
+	tactic_button.visible=not arena.tactician.is_empty()
 	ready_button.visible=state.phase=="prep"
 	ready_button.disabled=p.ready
 	ready_button.text="Вы готовы" if p.ready else "Готов к волне"
@@ -161,15 +174,18 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 	var skills: Array = actor.control.skills if actor.get("control") is Dictionary else p.skills
 	var key := ""
 	for skill in skills:
-		key+=str([skill.id,skill.l,ceili(skill.cd)])
+		key+=str([skill.id,skill.l,ceili(skill.cd),float(actor.control.mp if actor.get("control") is Dictionary else p.mp)>=skill.mp])
 	if key!=spell_key or spells.get_child_count()==0:
 		spell_key=key
 		arena.clear(spells)
 		for skill in skills:
 			var b: Button=arena.button(spells,skill.key if not skill.cd else str(ceili(skill.cd)),func(): arena.choose_cast(skill))
 			if skill.get("modIcon"): arena.media.set_icon(b,skill.modIcon)
-			b.tooltip_text=skill.name+"\n"+skill.desc
-			b.disabled=skill.passive or skill.cd>0
+			b.tooltip_text="%s · ранг %d\n%s"%[skill.name,skill.l,skill.desc]
+			if not skill.passive:
+				b.tooltip_text+="\nМана %d · Дальность %d"%[skill.mp,skill.range]
+				if skill.get("cooldown",0)>0: b.tooltip_text+=" · Перезарядка %s с"%str(skill.cooldown)
+			b.disabled=skill.passive or skill.cd>0 or float(actor.control.mp if actor.get("control") is Dictionary else p.mp)<skill.mp
 			b.custom_minimum_size=Vector2(40,35)
 		if skills.is_empty():
 			var b: Button=arena.button(spells,"+",func(): arena.open_panel("Навыки"))

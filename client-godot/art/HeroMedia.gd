@@ -20,6 +20,12 @@ func set_icon(button: Button, file: String) -> void:
 	var control = target.get_ref()
 	if is_instance_valid(control) and texture is Texture2D: control.icon = texture
 
+func set_portrait(rect: TextureRect, file: String) -> void:
+	var target: WeakRef=weakref(rect)
+	var texture=await _load_media(file)
+	var control=target.get_ref()
+	if is_instance_valid(control) and texture is Texture2D: control.texture=texture
+
 func speak(directory: String, action: String, variations: int) -> void:
 	var now := Time.get_ticks_msec()
 	if action == "select":
