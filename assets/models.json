@@ -148,8 +148,9 @@
       "scale": 1
     },
     "H00M": {
-      "file": "Knight.glb",
-      "scale": 1
+      "file": "Barbarian.glb",
+      "scale": 1.09,
+      "look": { "accent": "#95475e", "detail": "satchel" }
     },
     "E00D": {
       "file": "Rogue_Hooded.glb",

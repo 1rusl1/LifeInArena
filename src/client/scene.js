@@ -438,6 +438,10 @@ function decorateHero(root, look, playerColor) {
   // The colored plate is part of the silhouette, separate from the ground ring.
   piece(root, "rock", playerColor, 0.39, 1.24, 0.3, 0.29, 0.24, 0.14, 0.25);
   switch (look?.detail) {
+    case "satchel":
+      piece(root, "box", accent, -0.43, 0.84, 0.14, 0.31, 0.4, 0.2);
+      piece(root, "box", "#e7d2ab", -0.43, 0.86, 0.26, 0.21, 0.27, 0.05);
+      break;
     case "mantle":
     case "coat":
       piece(root, "box", accent, 0, 0.85, -0.31, 0.64, look.detail === "coat" ? 0.82 : 1.04, 0.16);
