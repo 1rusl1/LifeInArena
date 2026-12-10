@@ -50,7 +50,9 @@ func capture_dialog(name: String) -> void:
 	if directory.is_empty(): return
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var frame: Image=arena.dialog.get_texture().get_image()
+	var full: Image = root.get_texture().get_image()
+	var rect := Rect2i(arena.dialog.get_global_rect()).intersection(Rect2i(Vector2i.ZERO, full.get_size()))
+	var frame: Image = full.get_region(rect) if rect.has_area() else full
 	if frame.is_empty() or frame.save_jpg(directory.path_join(name+".jpg"),0.88)!=OK:
 		verify(false,"Снимок "+name)
 

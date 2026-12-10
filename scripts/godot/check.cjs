@@ -2,8 +2,9 @@
 const path = require("node:path");
 const {spawn,execFileSync} = require("node:child_process");
 const readline = require("node:readline");
+const { findGodot } = require("./find-godot.cjs");
 const root = path.resolve(__dirname, "../..");
-const engine = process.env.GODOT_BIN || "godot";
+const engine = findGodot();
 const project = path.join(root,"client-godot");
 require("./prepare.cjs");
 execFileSync(engine,["--headless","--editor","--path",project,"--import"],{stdio:"ignore"});

@@ -4,9 +4,10 @@ const path = require("node:path");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const { execFileSync: exec } = require("node:child_process");
+const { findGodot } = require("./find-godot.cjs");
 const root = path.resolve(__dirname, "../..");
 const project = path.join(root, "client-godot");
-const engine = process.env.GODOT_BIN || "godot";
+const engine = findGodot();
 const out = path.join(root, "dist");
 const cache = path.join(os.tmpdir(), "life-in-arena-node-24.23.0");
 const version = "24.23.0";
@@ -26,7 +27,7 @@ function cached(name,file,hash) {
 function digest(file) { return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"); }
 function server(dest, binary, filename) {
   fs.mkdirSync(dest,{recursive:true});
-  for (const dir of ["src/engine","src/game","src/content","mods","node_modules/ws"]) {
+  for (const dir of ["src/engine","src/game","src/net","src/content","mods","node_modules/ws"]) {
     fs.cpSync(path.join(root,dir),path.join(dest,dir),{recursive:true});
   }
   for(const name of ["src/server.cjs","assets/models.json","assets/heroes.json","scripts/godot/host.cjs","CREDITS.md"]) {

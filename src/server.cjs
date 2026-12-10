@@ -9,6 +9,7 @@ const { stateDelta } = require("./game/state-delta.cjs");
 const { Match, DT } = require("./game/match.cjs");
 const { loadHeroSkins } = require("./game/hero-skins.cjs");
 const { pub, heroView } = require("./game/catalog.cjs");
+const { encodeInvite, prioritizeAddresses, openPortMapping } = require("./net/invite.cjs");
 const mainRoster = require("./content/roster.json");
 const { validOptions } = require("./game/rules.cjs");
 const ROOT = path.resolve(__dirname, "..");
@@ -35,10 +36,12 @@ const MIME = {
 const version = 1,
   cap = 6;
 const adrs = () =>
-  Object.values(os.networkInterfaces())
-    .flat()
-    .filter((i) => i && i.family === "IPv4" && !i.internal)
-    .map((i) => i.address);
+  prioritizeAddresses(
+    Object.values(os.networkInterfaces())
+      .flat()
+      .filter((i) => i && i.family === "IPv4" && !i.internal)
+      .map((i) => i.address),
+  );
 const own = (ws, value) => {
   if (ws?.readyState === WebSocket.OPEN && ws.bufferedAmount < 1024 * 1024)
     ws.send(JSON.stringify(value));
@@ -96,7 +99,10 @@ function service({
     heartbeat,
     abandonTimer,
     stopped = false,
-    rosterSlots = [];
+    rosterSlots = [],
+    externalIp = "",
+    natStatus = "local",
+    natCleanup = async () => {};
   const sessionId = randomBytes(8).toString("hex");
   const allHeroes = pub.heroes.map((h) => h.id);
   const heroPool = (bot = false) =>
@@ -210,16 +216,29 @@ function service({
           }
         : null,
     );
-  const lobby = () => ({
-    t: "lobby",
-    id: sessionId,
-    owner: ownerId,
-    slots: slotsView(),
-    settings,
-    heroPool: heroPool(),
-    started: !!match,
-    addresses: adrs().map((a) => a + ":" + srv.address().port),
-  });
+  const lobbyAddresses = () => {
+    const boundPort = srv.address().port;
+    const local = adrs();
+    const list = externalIp && !local.includes(externalIp) ? [externalIp, ...local] : local;
+    return list.map((a) => a + ":" + boundPort);
+  };
+  const lobby = () => {
+    const boundPort = srv.address().port;
+    const rawIps = externalIp ? [externalIp, ...adrs()] : adrs();
+    return {
+      t: "lobby",
+      id: sessionId,
+      owner: ownerId,
+      slots: slotsView(),
+      settings,
+      heroPool: heroPool(),
+      started: !!match,
+      addresses: lobbyAddresses(),
+      inviteCode: encodeInvite(rawIps, boundPort),
+      natStatus,
+      externalIp,
+    };
+  };
   const broadcast = (v) => slots.forEach((p) => own(p?.ws, v));
   let revision = 0, lastState, fullState;
   function sendFull(ws) {
@@ -554,14 +573,36 @@ function service({
         }
       }, 16);
       timer.unref();
+      const boundPort = srv.address().port;
+      if (!uiOnly && host === "0.0.0.0" && port > 0 && process.env.LIA_NO_UPNP !== "1") {
+        natStatus = "checking";
+        openPortMapping(boundPort, adrs())
+          .then((res) => {
+            if (stopped) {
+              res.cleanup().catch(() => {});
+              return;
+            }
+            natCleanup = res.cleanup;
+            externalIp = res.externalIp || "";
+            natStatus = res.ok ? "upnp" : "local";
+            update();
+          })
+          .catch(() => {
+            if (!stopped) {
+              natStatus = "local";
+              update();
+            }
+          });
+      }
       resolve({
-        port: srv.address().port,
+        port: boundPort,
         addresses: adrs(),
         close: async () => {
           stopped = true;
           clearInterval(timer);
           clearInterval(heartbeat);
           clearTimeout(abandonTimer);
+          await natCleanup().catch(() => {});
           for (const p of slots) clearTimeout(p?.reservation);
           for (const ws of sockets) ws.terminate();
           match?.e.dispose();

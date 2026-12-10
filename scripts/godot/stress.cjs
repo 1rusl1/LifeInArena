@@ -10,8 +10,9 @@ const { WebSocket } = require("ws");
 const { Match } = require("../../src/game/match.cjs");
 const { service } = require("../../src/server.cjs");
 const { prepare, heroes } = require("../stress/fixture.cjs");
+const { findGodot } = require("./find-godot.cjs");
 const root = path.resolve(__dirname, "../..");
-const engine = process.env.GODOT_BIN || "godot";
+const engine = findGodot();
 function stats(values) {
   assert(values.length, "Empty measurement");
   return { samples: values.length, average: values.reduce((a,b)=>a+b)/values.length, peak: Math.max(...values) };

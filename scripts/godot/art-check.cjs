@@ -5,6 +5,7 @@ const os = require("node:os");
 const {spawn} = require("node:child_process");
 const {once} = require("node:events");
 const {service} = require("../../src/server.cjs");
+const { findGodot } = require("./find-godot.cjs");
 const root = path.resolve(__dirname,"../..");
 async function run(){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"arena-art-"));
@@ -21,7 +22,7 @@ async function run(){
     fs.writeFileSync(path.join(dir,"models.json"),JSON.stringify({heroes:{H00Z:{...appearance,file:"hero.glb"}},bosses:{n0AW:{...appearance,file:"boss.gltf"}}}));
     host=await service({port:0,host:"127.0.0.1",modRoot:dir});
     const displayArgs = process.env.ARENA_ART_GPU === "1" ? ["--resolution", "640x360", "--audio-driver", "Dummy"] : ["--headless"];
-    const child=spawn(process.env.GODOT_BIN||"godot",[...displayArgs,"--path",path.join(root,"client-godot"),"--script","res://tests/ArtCheck.gd"],{stdio:"inherit",env:{...process.env,ARENA_ART_URL:"http://127.0.0.1:"+host.port},timeout:60000});
+    const child=spawn(findGodot(),[...displayArgs,"--path",path.join(root,"client-godot"),"--script","res://tests/ArtCheck.gd"],{stdio:"inherit",env:{...process.env,ARENA_ART_URL:"http://127.0.0.1:"+host.port},timeout:60000});
     const [code]=await once(child,"exit");
     if(code!==0) throw Error("Godot art check failed: "+code);
   } finally { if(host) await host.close(); fs.rmSync(dir,{recursive:true,force:true}); }

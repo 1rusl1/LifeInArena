@@ -7,8 +7,9 @@ const { once } = require("node:events");
 const assert = require("node:assert/strict");
 const { Match } = require("../../src/game/match.cjs");
 const { service } = require("../../src/server.cjs");
+const { findGodot } = require("./find-godot.cjs");
 const root = path.resolve(__dirname,"../..");
-const engine=process.env.GODOT_BIN||"godot";
+const engine = findGodot();
 // Reach the first real duel through the same orders used by the campaign pilot.
 function verifyWager() {
   const heroes = ["H01Z","O003","O000","H00Z","H00F","H02Y"];

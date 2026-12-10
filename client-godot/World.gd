@@ -10,23 +10,31 @@ const TEAM := [Color("#da6456"), Color("#70a6ed"), Color("#64d8be"), Color("#ad8
 var creatures := preload("res://art/Creatures.gd").new()
 var effects := preload("res://art/Effects.gd").new()
 var mod_models := preload("res://art/ModModels.gd").new()
+var ring_shader := preload("res://Ring.gdshader")
+var seal_shader := preload("res://Seal.gdshader")
 var camera := Camera3D.new()
 var terrain: Dictionary = {}
 var catalog: Dictionary = {}
 var actors := {}
 var targets := {}
 var starts := {}
+var target_rotations := {}
+var actor_rings := {}
 var rows := {}
 var selected: Array = []
+var hovered_id := -1
 var hero_id := -1
 var zoom := 19.0
 var elapsed := 0.0
 var focus := Vector3.ZERO
 var initialized := false
 var material_cache := {}
+var ring_mat_cache := {}
 var model_cache := {}
 var skins := {}
 var prop_meshes := {}
+var ring_quad: QuadMesh
+var flames: Array = []
 var demo_mode := false
 
 func _ready() -> void:
@@ -38,43 +46,65 @@ func _ready() -> void:
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color("#283c46")
+	environment.environment.background_color = Color("#18292b")
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color("#dce4ef")
-	environment.environment.ambient_light_energy = 0.8
+	environment.environment.ambient_light_color = Color("#cfe0e5")
+	environment.environment.ambient_light_energy = 0.85
+	environment.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.environment.glow_enabled = true
+	environment.environment.glow_intensity = 0.55
+	environment.environment.glow_bloom = 0.15
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, -32, 0)
-	sun.light_energy = 1.35
+	sun.rotation_degrees = Vector3(-52, -32, 0)
+	sun.light_color = Color("#ffe0ad")
+	sun.light_energy = 1.55
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 72.0
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.1
 	add_child(sun)
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-24, 152, 0)
+	rim.light_color = Color("#87c9e5")
+	rim.light_energy = 0.55
+	add_child(rim)
+	ring_quad = QuadMesh.new()
+	ring_quad.size = Vector2(2.0, 2.0)
 	terrain = JSON.parse_string(FileAccess.get_file_as_string("res://content/terrain.json"))
 	_build_ground()
+	_build_seals()
+	_build_arena_props()
 	_position_camera()
 
 func floor_height(x: float, y: float) -> float:
-	var gx := clampf((x - float(terrain.x))/128, 0, float(terrain.width)-1.001)
-	var gy := clampf((y - float(terrain.y))/128, 0, float(terrain.height)-1.001)
-	var i := floori(gy)*int(terrain.width) + floori(gx)
+	var gx := clampf((x - float(terrain.x)) / 128.0, 0.0, float(terrain.width) - 1.001)
+	var gy := clampf((y - float(terrain.y)) / 128.0, 0.0, float(terrain.height) - 1.001)
+	var i := floori(gy) * int(terrain.width) + floori(gx)
 	var w := int(terrain.width)
-	return lerpf(lerpf(_height(i),_height(i+1),fmod(gx,1)),lerpf(_height(i+w),_height(i+w+1),fmod(gx,1)),fmod(gy,1))
+	return lerpf(lerpf(_height(i), _height(i + 1), fmod(gx, 1.0)), lerpf(_height(i + w), _height(i + w + 1), fmod(gx, 1.0)), fmod(gy, 1.0))
+
+func _floor_at_3d(wx: float, wz: float) -> float:
+	return floor_height(wx * SCALE, -wz * SCALE)
 
 func _height(i: int) -> float:
-	return ((float(terrain.heights[i])-8192)/4 + (float(terrain.cliffs[i])-2)*128)/SCALE
+	return ((float(terrain.heights[i]) - 8192.0) / 4.0 + (float(terrain.cliffs[i]) - 2.0) * 128.0) / SCALE
 
 func _build_ground() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var palette := [Color("#64724e"),Color("#7f8064"),Color("#776e57"),Color("#657658"),Color("#85806b"),Color("#63745a")]
+	var palette := [Color("#64724e"), Color("#7f8064"), Color("#776e57"), Color("#657658"), Color("#85806b"), Color("#63745a")]
 	var w := int(terrain.width)
 	for y in range(int(terrain.height)):
 		for x in range(w):
-			var i := y*w+x
-			surface.set_color(palette[int(terrain.tiles[i])%palette.size()].darkened(0.025*((x+y)%3)))
-			surface.add_vertex(Vector3((terrain.x+x*128)/SCALE,_height(i),-(terrain.y+y*128)/SCALE))
-	for y in range(int(terrain.height)-1):
-		for x in range(w-1):
-			var i := y*w+x
-			for corner in [i,i+w,i+1,i+1,i+w,i+w+1]:
+			var i := y * w + x
+			surface.set_color(palette[int(terrain.tiles[i]) % palette.size()].darkened(0.025 * ((x + y) % 3)))
+			surface.add_vertex(Vector3((terrain.x + x * 128) / SCALE, _height(i), -(terrain.y + y * 128) / SCALE))
+	for y in range(int(terrain.height) - 1):
+		for x in range(w - 1):
+			var i := y * w + x
+			for corner in [i, i + w, i + 1, i + 1, i + w, i + w + 1]:
 				surface.add_index(corner)
 	surface.generate_normals()
 	var ground := MeshInstance3D.new()
@@ -84,152 +114,421 @@ func _build_ground() -> void:
 	ground.material_override = mat
 	add_child(ground)
 
+func _build_seals() -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = seal_shader
+	for spec in [[Vector2(-0.65, -12.5), 10.4], [Vector2(0.0, 33.75), 13.4]]:
+		var center: Vector2 = spec[0]
+		var size: float = spec[1]
+		var steps := 10
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for iy in range(steps + 1):
+			for ix in range(steps + 1):
+				var u := float(ix) / steps
+				var v := float(iy) / steps
+				var wx := center.x + (u - 0.5) * size
+				var wz := center.y + (v - 0.5) * size
+				st.set_uv(Vector2(u, v))
+				st.add_vertex(Vector3(wx, _floor_at_3d(wx, wz) + 0.024, wz))
+		for iy in range(steps):
+			for ix in range(steps):
+				var row_w := steps + 1
+				var i := iy * row_w + ix
+				for corner in [i, i + 1, i + row_w, i + 1, i + row_w + 1, i + row_w]:
+					st.add_index(corner)
+		var seal := MeshInstance3D.new()
+		seal.mesh = st.commit()
+		seal.material_override = mat
+		seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(seal)
+
+func _append_static(surface: SurfaceTool, mesh: Mesh, pos: Vector3, size: Vector3, color: Color, yaw := 0.0) -> void:
+	var arrays: Array = mesh.get_mesh_arrays()
+	var basis := Basis(Vector3.UP, yaw) * Basis.from_scale(size)
+	var nbasis := basis.inverse().transposed()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var idxs: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for idx in idxs:
+		surface.set_color(color)
+		surface.set_normal((nbasis * norms[idx]).normalized())
+		surface.add_vertex(basis * verts[idx] + pos)
+
+func _build_arena_props() -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	var cyl := cylinder("static_cyl", 0.5, 0.5, 1.0, 8)
+	var cone := cylinder("static_cone", 0.0, 0.55, 1.0, 6)
+	var spire := cylinder("static_spire", 0.0, 0.5, 1.0, 5)
+	var stone_cols := [Color("#626c6a"), Color("#75817b"), Color("#6c7975"), Color("#879086"), Color("#576763")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3903
+
+	var add_pillar := func(px: float, pz: float, height: float):
+		var by := _floor_at_3d(px, pz)
+		var sc: Color = stone_cols[rng.randi() % stone_cols.size()]
+		_append_static(surface, box, Vector3(px, by + 0.18, pz), Vector3(1.35, 0.36, 1.35), Color("#434f4d"))
+		_append_static(surface, box, Vector3(px, by + 0.46, pz), Vector3(1.08, 0.24, 1.08), Color("#74817c"))
+		_append_static(surface, box, Vector3(px, by + height * 0.51, pz), Vector3(0.84, height - 0.7, 0.84), sc)
+		_append_static(surface, box, Vector3(px, by + height - 0.55, pz), Vector3(0.97, 0.16, 0.97), Color("#655c48"))
+		_append_static(surface, box, Vector3(px, by + height - 0.28, pz), Vector3(1.13, 0.37, 1.13), Color("#a39d84"))
+		_append_static(surface, box, Vector3(px, by + height - 0.03, pz), Vector3(1.21, 0.17, 1.21), Color("#555a52"))
+
+	var add_torch := func(tx: float, tz: float):
+		var by := _floor_at_3d(tx, tz)
+		_append_static(surface, cyl, Vector3(tx, by + 0.58, tz), Vector3(0.63, 1.15, 0.63), Color("#535c57"))
+		_append_static(surface, cyl, Vector3(tx, by + 1.12, tz), Vector3(0.88, 0.18, 0.88), Color("#947753"))
+		_append_static(surface, cone, Vector3(tx, by + 1.32, tz), Vector3(0.85, 0.32, 0.85), Color("#584635"))
+		var flame := MeshInstance3D.new()
+		flame.mesh = spire
+		flame.scale = Vector3(0.36, 0.68, 0.36)
+		flame.position = Vector3(tx, by + 1.62, tz)
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.albedo_color = Color("#ffba61")
+		flame.material_override = fmat
+		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(flame)
+		flames.append({"node": flame, "y": by + 1.62, "phase": rng.randf() * TAU})
+
+	# North & south walls
+	for wz in [-34.0, 11.0]:
+		for ix in range(-23, 24, 2):
+			var wx := float(ix)
+			if absf(wx) < 3.0:
+				continue
+			var by := _floor_at_3d(wx, wz)
+			for row in 3:
+				_append_static(surface, box, Vector3(wx + (row % 2) * 0.07, by + row * 0.51 + 0.27, wz), Vector3(1.97, 0.49, 1.07), stone_cols[rng.randi() % stone_cols.size()])
+			if ((ix + 23) / 2) % 3 == 0:
+				add_pillar.call(wx, wz, 2.8 + rng.randf() * 0.4)
+			else:
+				_append_static(surface, box, Vector3(wx, by + 1.68, wz), Vector3(2.04, 0.23, 1.22), Color("#8a9386"))
+
+	# West & east walls
+	for wx in [-24.0, 24.0]:
+		for iz in range(-33, 12, 2):
+			var wz := float(iz)
+			if absf(wz + 12.0) < 3.0:
+				continue
+			var by := _floor_at_3d(wx, wz)
+			_append_static(surface, box, Vector3(wx, by + 0.79, wz), Vector3(1.0, 1.58, 1.97), stone_cols[rng.randi() % stone_cols.size()])
+			if (iz + 33) % 6 == 0:
+				add_pillar.call(wx, wz, 2.9)
+
+	# 4 Gates + Torches
+	for gspec in [[0.0, -34.0, 0.0], [0.0, 11.0, 0.0], [-24.0, -12.0, PI * 0.5], [24.0, -12.0, PI * 0.5]]:
+		var gx: float = gspec[0]
+		var gz: float = gspec[1]
+		var rot: float = gspec[2]
+		var by := _floor_at_3d(gx, gz)
+		var dx := cos(rot)
+		var dz := -sin(rot)
+		for side: float in [-1.0, 1.0]:
+			var px := gx + dx * side * 2.85
+			var pz := gz + dz * side * 2.85
+			_append_static(surface, box, Vector3(px, by + 2.45, pz), Vector3(1.2, 4.9, 1.8), Color("#4b5c5a"), rot)
+			_append_static(surface, box, Vector3(px, by + 4.47, pz), Vector3(1.42, 0.24, 1.94), Color("#95896a"), rot)
+			_append_static(surface, cone, Vector3(px, by + 5.48, pz), Vector3(1.32, 1.36, 1.32), Color("#60716d"), rot)
+			for z0 in 2:
+				var ax := gx + dx * side * (1.95 - z0 * 0.65)
+				var az := gz + dz * side * (1.95 - z0 * 0.65)
+				_append_static(surface, box, Vector3(ax, by + 4.13 + z0 * 0.46, az), Vector3(0.91, 0.72, 1.63), Color("#767e6f"), rot)
+		_append_static(surface, box, Vector3(gx, by + 5.06, gz), Vector3(1.38, 0.73, 1.8), Color("#a99a78"), rot)
+		for side: float in [-1.0, 1.0]:
+			add_torch.call(gx + dx * side * 4.0, gz + dz * side * 4.0)
+
+	# 4 Crystal pedestals around the central rune circle
+	for cpos in [Vector2(-5.0, -16.0), Vector2(4.0, -16.0), Vector2(-6.0, -9.0), Vector2(5.0, -9.0)]:
+		var cx: float = cpos.x
+		var cz: float = cpos.y
+		var by := _floor_at_3d(cx, cz)
+		_append_static(surface, cyl, Vector3(cx, by + 0.14, cz), Vector3(0.75, 0.28, 0.75), Color("#686b59"))
+		_append_static(surface, spire, Vector3(cx, by + 0.62, cz), Vector3(0.42, 0.85, 0.42), Color("#68b8a6"))
+
+	# Arena banners along northern wall
+	for i in 7:
+		var bx := -18.0 + i * 6.0
+		var bz := -28.0
+		var by := _floor_at_3d(bx, bz)
+		_append_static(surface, cyl, Vector3(bx, by + 3.3, bz), Vector3(0.16, 6.6, 0.16), Color("#736951"))
+		_append_static(surface, box, Vector3(bx, by + 5.9, bz), Vector3(1.28, 0.12, 0.11), Color("#af9868"))
+		_append_static(surface, box, Vector3(bx, by + 4.72, bz), Vector3(0.97, 2.3, 0.07), Color("#32675f") if i % 2 == 1 else Color("#783f40"))
+		_append_static(surface, spire, Vector3(bx, by + 4.9, bz + 0.07), Vector3(0.4, 0.65, 0.05), Color("#b3a477"))
+
+	# Outer trees & perimeter boulders
+	for sign: float in [-1.0, 1.0]:
+		for i in 6:
+			var tx := sign * (24.5 + rng.randf() * 5.0)
+			var tz := -25.0 + i * 5.7
+			var by := _floor_at_3d(tx, tz)
+			_append_static(surface, cyl, Vector3(tx, by + 2.8, tz), Vector3(0.43, 5.6, 0.43), Color("#514432"))
+			for l in 3:
+				_append_static(surface, cone, Vector3(tx, by + 2.6 + l * 1.1, tz), Vector3(3.4 - l * 0.6, 3.5 - l * 0.5, 3.4 - l * 0.6), [Color("#344942"), Color("#405a4f"), Color("#4b6759")][l])
+	for i in 64:
+		var ang := rng.randf() * TAU
+		var dist := 37.0 + rng.randf() * 14.0
+		var rx := cos(ang) * dist
+		var rz := -10.0 + sin(ang) * dist
+		var h := 2.6 + rng.randf() * 5.5
+		var by := _floor_at_3d(rx, rz)
+		_append_static(surface, box, Vector3(rx, by + h * 0.28, rz), Vector3(3.5 + rng.randf() * 5.5, h, 3.5 + rng.randf() * 6.0), Color("#495a59") if i % 3 != 0 else Color("#5d6a64"), rng.randf() * TAU)
+	for i in 16:
+		if i % 4 == 0:
+			continue
+		var a := (float(i) / 16.0) * TAU
+		add_pillar.call(13.2 * cos(a), 33.75 + 13.2 * sin(a), 2.7)
+
+	surface.index()
+	var arch := MeshInstance3D.new()
+	arch.mesh = surface.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.88
+	arch.material_override = mat
+	arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(arch)
+
 func material(color: Color) -> StandardMaterial3D:
 	if not material_cache.has(color):
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = color
+		mat.roughness = 0.82
 		material_cache[color] = mat
 	return material_cache[color]
 
-func shape(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, size: Vector3) -> MeshInstance3D:
+func _ring_material(color: Color, thickness := 0.14) -> ShaderMaterial:
+	var key := str(color.to_html(), "|", thickness)
+	if not ring_mat_cache.has(key):
+		var mat := ShaderMaterial.new()
+		mat.shader = ring_shader
+		mat.set_shader_parameter("ring_color", color)
+		mat.set_shader_parameter("thickness", thickness)
+		ring_mat_cache[key] = mat
+	return ring_mat_cache[key]
+
+func _make_ring(holder: Node3D, radius: float, color: Color, thickness := 0.14) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	ring.mesh = ring_quad
+	ring.material_override = _ring_material(color, thickness)
+	ring.rotation.x = -PI * 0.5
+	ring.position = Vector3(0, 0.04, 0)
+	ring.scale = Vector3.ONE * radius
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ring)
+	return ring
+
+func shape(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, size: Vector3, shadows := true) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.material_override = material(color)
 	part.position = pos
 	part.scale = size
-	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(part)
 	return part
 
 func apply(snapshot: Dictionary, index: int) -> void:
 	elapsed = 0
 	if index >= 0 and index < snapshot.players.size():
-		hero_id = int(snapshot.players[index].get("uid",-1))
+		hero_id = int(snapshot.players[index].get("uid", -1))
 	var incoming := {}
-	for group in ["units","props","loot"]:
-		for row in snapshot.get(group,[]):
+	for group in ["units", "props", "loot"]:
+		for row in snapshot.get(group, []):
 			var id := int(row.id)
 			incoming[id] = row
-			var target := Vector3(row.x/SCALE, floor_height(row.x,row.y)+float(row.get("z",0))/SCALE,-row.y/SCALE)
+			var target := Vector3(row.x / SCALE, floor_height(row.x, row.y) + float(row.get("z", 0)) / SCALE, -row.y / SCALE)
+			var facing := deg_to_rad(float(row.get("f", 90)) + 90.0)
 			if not actors.has(id):
-				actors[id] = _actor(row,group)
+				actors[id] = _actor(row, group)
 				actors[id].position = target
+				actors[id].rotation.y = facing
 				add_child(actors[id])
 			starts[id] = actors[id].position
 			targets[id] = target
-			actors[id].rotation.y = deg_to_rad(float(row.get("f",90))-90)
+			target_rotations[id] = facing
 			if actors[id].has_meta("maternity"):
 				var dress: MeshInstance3D = actors[id].get_meta("maternity")
-				dress.set_blend_shape_value(0, clampf((float(row.get("belly",1)) - 1.0) / 0.4, 0.0, 1.0))
-			var action = row.get("a","idle")
+				dress.set_blend_shape_value(0, clampf((float(row.get("belly", 1)) - 1.0) / 0.4, 0.0, 1.0))
+			if actors[id].has_meta("ice_ring"):
+				actors[id].get_meta("ice_ring").visible = bool(row.get("locked", false))
+			var action = row.get("a", "idle")
 			if actors[id].has_meta("motion"):
 				var motion = actors[id].get_meta("motion")
-				motion.show_action(action,float(row.get("attackPeriod",1.7)),action in ["attack","cast"] and row.get("seq",0) != rows.get(id,{}).get("seq",0))
+				motion.show_action(action, float(row.get("attackPeriod", 1.7)), action in ["attack", "cast"] and row.get("seq", 0) != rows.get(id, {}).get("seq", 0))
 	for id in actors.keys():
 		if not incoming.has(id):
 			actors[id].queue_free()
 			actors.erase(id)
 			targets.erase(id)
 			starts.erase(id)
+			target_rotations.erase(id)
+			actor_rings.erase(id)
 			selected.erase(id)
 	rows = incoming
-	effects.apply(snapshot.get("fx",[]),self)
+	_refresh_rings()
+	effects.apply(snapshot.get("fx", []), self)
 	if not initialized and targets.has(hero_id):
 		initialized = true
 		focus = targets[hero_id]
 		selected.assign([hero_id])
+		_refresh_rings()
+
+func _refresh_rings() -> void:
+	for id in actor_rings:
+		var ring: MeshInstance3D = actor_rings[id]
+		if not is_instance_valid(ring) or not rows.has(id):
+			continue
+		var r: Dictionary = rows[id]
+		var dead := bool(r.get("dead", false))
+		ring.visible = not dead
+		if dead:
+			continue
+		var p := int(r.get("p", 11))
+		var is_selected: bool = id in selected
+		var is_hovered: bool = id == hovered_id
+		if is_selected:
+			ring.material_override = _ring_material(Color("#82e9ba"), 0.09)
+			ring.scale = Vector3.ONE * 0.68
+		elif r.get("motherGuard", false):
+			ring.material_override = _ring_material(Color("#ffd970"), 0.09)
+			ring.scale = Vector3.ONE * 0.64
+		elif p < 6:
+			var c: Color = TEAM[p % TEAM.size()]
+			ring.material_override = _ring_material(Color(c.r, c.g, c.b, 0.85 if is_hovered else 0.65), 0.08)
+			ring.scale = Vector3.ONE * 0.60
+		elif r.get("boss", false):
+			ring.material_override = _ring_material(Color("#ff8b67") if not is_hovered else Color("#ffb288"), 0.09)
+			ring.scale = Vector3.ONE * 0.72
+		else:
+			ring.material_override = _ring_material(Color("#e86c5a") if is_hovered else Color(0.75, 0.34, 0.30, 0.42), 0.08)
+			ring.scale = Vector3.ONE * (0.48 if is_hovered else 0.42)
 
 func _actor(row: Dictionary, group: String) -> Node3D:
 	var holder := Node3D.new()
 	var color := Color("#a83f37")
 	if row.has("p") and row.p >= 0 and row.p < TEAM.size():
 		color = TEAM[int(row.p)]
-	if row.get("form")=="tactician":
-		var figure: Node3D=preload("res://content/models/Mage.glb").instantiate()
-		_attach_model(holder,figure,row,{},false)
-		if holder.has_meta("motion"): holder.get_meta("motion").show_action("idle",1.0,false)
+	if row.get("form") == "tactician":
+		var figure: Node3D = preload("res://content/models/Mage.glb").instantiate()
+		_attach_model(holder, figure, row, {}, false)
+		if holder.has_meta("motion"):
+			holder.get_meta("motion").show_action("idle", 1.0, false)
 		return holder
 	if group == "loot":
-		var item: Dictionary = catalog.get("models",{}).get("items",{}).get(row.t,{})
-		if item.get("external",false):
-			_load_mod.call_deferred(weakref(holder),row,item)
+		var item: Dictionary = catalog.get("models", {}).get("items", {}).get(row.t, {})
+		if item.get("external", false):
+			_load_mod.call_deferred(weakref(holder), row, item)
 			return holder
-		shape(holder,PrismMesh.new(),Color.GOLD,Vector3.UP*0.2,Vector3(0.38,0.45,0.38))
+		var prefab: String = str(item.get("prefab", "chest"))
+		if prefab == "blade":
+			shape(holder, BoxMesh.new(), Color("#c8d6d8"), Vector3(0, 0.46, 0), Vector3(0.08, 0.58, 0.04))
+			shape(holder, BoxMesh.new(), Color("#caa45c"), Vector3(0, 0.24, 0), Vector3(0.26, 0.06, 0.07))
+			shape(holder, BoxMesh.new(), Color("#634934"), Vector3(0, 0.13, 0), Vector3(0.06, 0.16, 0.06))
+		elif prefab == "potion":
+			shape(holder, cylinder("pot_body", 0.13, 0.16, 0.28, 8), Color("#46b595"), Vector3(0, 0.18, 0), Vector3.ONE)
+			shape(holder, cylinder("pot_neck", 0.06, 0.09, 0.12, 8), Color("#d7cbb4"), Vector3(0, 0.35, 0), Vector3.ONE)
+		elif prefab == "relic":
+			shape(holder, PrismMesh.new(), Color("#7be0c7"), Vector3(0, 0.32, 0), Vector3(0.28, 0.44, 0.28))
+			shape(holder, BoxMesh.new(), Color("#cfb36e"), Vector3(0, 0.10, 0), Vector3(0.32, 0.10, 0.32))
+		else:
+			shape(holder, BoxMesh.new(), Color("#7e5838"), Vector3(0, 0.17, 0), Vector3(0.46, 0.28, 0.34))
+			shape(holder, BoxMesh.new(), Color("#cfa95e"), Vector3(0, 0.33, 0), Vector3(0.50, 0.07, 0.38))
 		return holder
 	if group == "props" or row.has("form"):
-		var form: String = row.get("form","")
-		holder.scale *= clampf(float(row.get("size",1)),0.5,2.4)
-		var base := Color("#6a4c32")
-		if form in ["barrel","powder"]:
-			var wood := cylinder("barrel",0.30,0.29,0.82,10)
-			shape(holder,wood,base,Vector3.UP*0.41,Vector3.ONE)
-			for height in [0.18,0.64]:
-				shape(holder,cylinder("band",0.306,0.306,0.075,10),Color("#343936"),Vector3.UP*height,Vector3.ONE)
+		var form: String = row.get("form", "")
+		holder.scale *= clampf(float(row.get("size", 1)), 0.5, 2.4)
+		if form in ["barrel", "powder"]:
+			var wood_col := Color("#8c4435") if form == "powder" else Color("#795535")
+			shape(holder, cylinder("barrel", 0.30, 0.29, 0.84, 10), wood_col, Vector3.UP * 0.42, Vector3.ONE)
+			for height in [0.18, 0.66]:
+				shape(holder, cylinder("band", 0.312, 0.312, 0.07, 10), Color("#373c3a"), Vector3.UP * height, Vector3.ONE)
+			shape(holder, cylinder("lid", 0.27, 0.27, 0.04, 10), Color("#a67d4f"), Vector3.UP * 0.85, Vector3.ONE)
 			if form == "powder":
-				shape(holder,cylinder("fuse",0.04,0.04,0.19,5),Color("#c79558"),Vector3.UP*0.90,Vector3.ONE)
-		elif form=="crate":
-			shape(holder,BoxMesh.new(),Color("#8b6744"),Vector3.UP*0.42,Vector3(0.85,0.84,0.85))
-			for height in [0.13,0.69]:
-				shape(holder,BoxMesh.new(),Color("#59452f"),Vector3.UP*height,Vector3(0.88,0.09,0.88))
-		elif form in ["crystal","ice","portal","rift","pulseRune"]:
-			shape(holder,cylinder("spire",0.0,0.52,1.7,5),Color("#4fb7ac") if form=="crystal" else Color("#81acc3"),Vector3.UP*0.85,Vector3.ONE)
+				shape(holder, cylinder("fuse", 0.04, 0.04, 0.20, 5), Color("#f2a654"), Vector3.UP * 0.94, Vector3.ONE)
+		elif form == "crate":
+			shape(holder, BoxMesh.new(), Color("#886440"), Vector3.UP * 0.40, Vector3(0.84, 0.80, 0.84))
+			for height in [0.11, 0.72]:
+				shape(holder, BoxMesh.new(), Color("#5c442c"), Vector3.UP * height, Vector3(0.88, 0.09, 0.88))
+			shape(holder, BoxMesh.new(), Color("#b48d5a"), Vector3.UP * 0.83, Vector3(0.82, 0.06, 0.82))
+		elif form in ["crystal", "ice", "portal", "rift", "pulseRune"]:
+			var crys_col := Color("#84ccdf") if form == "ice" else Color("#9376ca") if form == "crystal" else Color("#8d52a1") if form == "rift" else Color("#5cd2c2") if form == "portal" else Color("#8be095")
+			shape(holder, cylinder("pedestal", 0.56, 0.64, 0.24, 6), Color("#546461"), Vector3.UP * 0.12, Vector3.ONE)
+			shape(holder, cylinder("spire", 0.0, 0.44, 1.55, 5), crys_col, Vector3.UP * 0.88, Vector3.ONE)
+			var shard := shape(holder, cylinder("shard", 0.0, 0.24, 0.78, 5), crys_col.lightened(0.15), Vector3(0.38, 0.42, 0.12), Vector3.ONE)
+			shard.rotation.z = -0.45
+			if form == "ice":
+				var ice_ring := _make_ring(holder, 0.85, Color("#64ffff"), 0.18)
+				ice_ring.visible = bool(row.get("locked", false))
+				holder.set_meta("ice_ring", ice_ring)
 		else:
-			shape(holder,cylinder("stone",0.36,0.62,0.62,6),Color("#70776d"),Vector3.UP*0.31,Vector3.ONE)
+			shape(holder, cylinder("stone", 0.36, 0.62, 0.62, 6), Color("#70776d"), Vector3.UP * 0.31, Vector3.ONE)
 		return holder
-	var models = catalog.get("models",{})
-	var descriptor: Dictionary = models.get("heroes",{}).get(row.t,models.get("bosses",{}).get(row.t,models.get("creeps",{}).get(row.t,{})))
+
+	var models = catalog.get("models", {})
+	var descriptor: Dictionary = models.get("heroes", {}).get(row.t, models.get("bosses", {}).get(row.t, models.get("creeps", {}).get(row.t, {})))
 	if descriptor.has("prefab") and not descriptor.has("file"):
-		var body:=MeshInstance3D.new()
-		body.mesh=creatures.mesh_for(descriptor.prefab)
-		body.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var body := MeshInstance3D.new()
+		body.mesh = creatures.mesh_for(descriptor.prefab)
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		holder.add_child(body)
-		holder.set_meta("creature",body)
-		holder.scale*=float(row.get("size",1))
+		holder.set_meta("creature", body)
+		holder.scale *= clampf(float(row.get("size", 1)), 0.45, 2.4)
+		actor_rings[int(row.id)] = _make_ring(holder, 0.55, Color("#e86c5a"))
 		return holder
-	var team_skin: bool = skins.has(row.t) and TEAM_MODELS.has(row.t) and not descriptor.get("external",false)
+
+	var team_skin: bool = skins.has(row.t) and TEAM_MODELS.has(row.t) and not descriptor.get("external", false)
 	var model: Node3D
-	if not descriptor.get("external",false):
-		var path: String = TEAM_MODELS[row.t] if team_skin else "res://content/models/" + str(descriptor.get("file","Skeleton_Minion.glb"))
+	if not descriptor.get("external", false):
+		var path: String = TEAM_MODELS[row.t] if team_skin else "res://content/models/" + str(descriptor.get("file", "Skeleton_Minion.glb"))
 		if ResourceLoader.exists(path):
 			if not model_cache.has(path):
 				model_cache[path] = load(path)
 			model = model_cache[path].instantiate()
 	if model:
-		_attach_model(holder,model,row,descriptor,models.get("heroes",{}).has(row.t))
-	elif descriptor.get("external",false):
-		_load_mod.call_deferred(weakref(holder),row,descriptor)
+		_attach_model(holder, model, row, descriptor, models.get("heroes", {}).has(row.t))
+	elif descriptor.get("external", false):
+		_load_mod.call_deferred(weakref(holder), row, descriptor)
 	else:
-		shape(holder,CapsuleMesh.new(),color,Vector3.UP*0.65,Vector3(0.65,0.7,0.65))
+		shape(holder, CapsuleMesh.new(), color, Vector3.UP * 0.65, Vector3(0.65, 0.7, 0.65))
 	if team_skin and model and row.t == "H00M":
-		var dress := model.find_child("maternity",true,false) as MeshInstance3D
-		if dress: holder.set_meta("maternity",dress)
-	if int(row.get("p",11)) < 6:
-		shape(holder,cylinder("team",0.58,0.58,0.035,24),color,Vector3.UP*0.025,Vector3.ONE)
-		var look: Dictionary=descriptor.get("look",{})
+		var dress := model.find_child("maternity", true, false) as MeshInstance3D
+		if dress:
+			holder.set_meta("maternity", dress)
+	if int(row.get("p", 11)) < 6:
+		var look: Dictionary = descriptor.get("look", {})
 		if not look.is_empty() and not team_skin:
-			var gear := _costume_anchor(holder,model,"chest")
-			var accent:=Color(look.accent)
-			var detail: String=look.detail
-			if detail in ["banner","relic","staff","flame"]:
-				shape(gear,cylinder("staff",0.035,0.035,1.8,7),accent,Vector3(0.41,0.9,0),Vector3.ONE)
-				shape(gear,PrismMesh.new(),accent,Vector3(0.41,1.9,0),Vector3(0.36,0.45,0.17))
-			elif detail in ["horns","fins","antlers","wings"]:
-				for side in [-1,1]:
-					var fin:=shape(gear,PrismMesh.new(),accent,Vector3(side*0.35,1.15,-0.12),Vector3(0.22,0.56,0.24))
-					fin.rotation.z=side*-0.39
+			var gear := _costume_anchor(holder, model, "chest")
+			var accent := Color(look.accent)
+			var detail: String = look.detail
+			if detail in ["banner", "relic", "staff", "flame"]:
+				shape(gear, cylinder("staff", 0.035, 0.035, 1.8, 7), accent, Vector3(0.41, 0.9, 0), Vector3.ONE)
+				shape(gear, PrismMesh.new(), accent, Vector3(0.41, 1.9, 0), Vector3(0.36, 0.45, 0.17))
+			elif detail in ["horns", "fins", "antlers", "wings"]:
+				for side in [-1, 1]:
+					var fin := shape(gear, PrismMesh.new(), accent, Vector3(side * 0.35, 1.15, -0.12), Vector3(0.22, 0.56, 0.24))
+					fin.rotation.z = side * -0.39
 			else:
-				shape(gear,BoxMesh.new(),accent,Vector3(0.31,0.86,0.13),Vector3(0.27,0.4,0.23))
+				shape(gear, BoxMesh.new(), accent, Vector3(0.31, 0.86, 0.13), Vector3(0.27, 0.4, 0.23))
+	actor_rings[int(row.id)] = _make_ring(holder, 0.62 if int(row.get("p", 11)) < 6 else 0.48, color)
 	return holder
 
 # Shape coordinates are authored in the actor's rest pose. Keep their local axes
 # in that frame while the selected joint carries them through the animation.
 func _costume_anchor(holder: Node3D, model: Node3D, bone: String) -> Node3D:
-	if not model: return holder
-	var rigs := model.find_children("*","Skeleton3D",true,false)
-	if rigs.is_empty(): return holder
+	if not model:
+		return holder
+	var rigs := model.find_children("*", "Skeleton3D", true, false)
+	if rigs.is_empty():
+		return holder
 	var rig: Skeleton3D = rigs[0]
 	var index := rig.find_bone(bone)
-	if index < 0: return holder
+	if index < 0:
+		return holder
 	var bind := rig.get_bone_global_rest(index)
 	var ancestor: Node3D = rig
 	while ancestor != holder:
@@ -244,13 +543,18 @@ func _costume_anchor(holder: Node3D, model: Node3D, bone: String) -> Node3D:
 	return anchor
 
 func screen_position(id: int) -> Vector2:
-	return camera.unproject_position(actors[id].position + Vector3.UP*0.65)
+	return camera.unproject_position(actors[id].position + Vector3.UP * 0.65)
 
-func nearest(point: Vector2, own_only := false, owner := -1) -> int:
-	var distance := 32.0
+func nearest(point: Vector2, own_only := false, owner := -1, skip_allies := false) -> int:
+	var distance := 38.0
 	var best := -1
 	for id in actors:
-		if own_only and not controllable(id,owner):
+		var r: Dictionary = rows.get(id, {})
+		if r.get("dead", false):
+			continue
+		if own_only and not controllable(id, owner):
+			continue
+		if skip_allies and owner >= 0 and int(r.get("p", 11)) == owner and r.get("form", "") != "tactician":
 			continue
 		var d := point.distance_to(screen_position(id))
 		if d < distance:
@@ -259,8 +563,8 @@ func nearest(point: Vector2, own_only := false, owner := -1) -> int:
 	return best
 
 func controllable(id: int, owner: int) -> bool:
-	var r: Dictionary = rows.get(id,{})
-	return not r.get("dead",false) and (id == hero_id or (int(r.get("p",-1)) == owner and r.get("control") is Dictionary))
+	var r: Dictionary = rows.get(id, {})
+	return not r.get("dead", false) and (id == hero_id or (int(r.get("p", -1)) == owner and r.get("control") is Dictionary))
 
 func ground_point(screen: Vector2) -> Vector2:
 	var origin := camera.project_ray_origin(screen)
@@ -268,68 +572,88 @@ func ground_point(screen: Vector2) -> Vector2:
 	var low := 0.0
 	var high := 220.0
 	for i in 18:
-		var middle := (low+high)*0.5
-		var p := origin+direction*middle
-		if p.y > floor_height(p.x*SCALE,-p.z*SCALE):
+		var middle := (low + high) * 0.5
+		var p := origin + direction * middle
+		if p.y > floor_height(p.x * SCALE, -p.z * SCALE):
 			low = middle
 		else:
 			high = middle
-	var point := origin+direction*high
-	return Vector2(point.x*SCALE,-point.z*SCALE)
+	var point := origin + direction * high
+	return Vector2(point.x * SCALE, -point.z * SCALE)
 
 func _position_camera() -> void:
 	if demo_mode:
-		camera.position=Vector3(2.4,4.2,11)
-		camera.look_at(Vector3(0,1,0))
+		camera.fov = 38
+		var sway := sin(Time.get_ticks_msec() * 0.00018) * 0.75
+		camera.position = Vector3(7.5 + sway, 4.4, -3.4)
+		camera.look_at(Vector3(-2.4, 1.15, -12.4))
 		return
-	camera.position = focus + Vector3(0,zoom*0.92,zoom*0.79)
+	camera.fov = 42
+	camera.position = focus + Vector3(0, zoom * 0.92, zoom * 0.79)
 	camera.look_at(focus)
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	var smooth := 1.0 - exp(-15.0 * delta)
+	var rot_smooth := 1.0 - exp(-14.0 * delta)
 	for id in targets:
-		actors[id].position = Vector3(starts[id]).lerp(targets[id],minf(elapsed*10,1))
+		if not actors.has(id):
+			continue
+		actors[id].position = actors[id].position.lerp(targets[id], smooth)
+		if rows.get(id, {}).has("loot"):
+			actors[id].rotation.y += delta * 0.9
+		elif target_rotations.has(id):
+			actors[id].rotation.y = lerp_angle(actors[id].rotation.y, target_rotations[id], rot_smooth)
 		if actors[id].has_meta("creature"):
-			var body: Node3D=actors[id].get_meta("creature")
-			var action: String=rows[id].get("a","idle")
-			var phase:=Time.get_ticks_msec()*0.008+float(id%11)
-			body.position.y=absf(sin(phase))*0.10 if action=="walk" else 0.02*sin(phase*0.3)
-			body.rotation.x=sin(phase)*0.20 if action in ["attack","cast"] else 0.0
-			body.rotation.z=1.38 if action=="death" else 0.0
+			var body: Node3D = actors[id].get_meta("creature")
+			var action: String = rows[id].get("a", "idle")
+			var phase := Time.get_ticks_msec() * 0.008 + float(id % 11)
+			body.position.y = absf(sin(phase)) * 0.10 if action == "walk" else 0.02 * sin(phase * 0.3)
+			body.rotation.x = sin(phase) * 0.20 if action in ["attack", "cast"] else 0.0
+			body.rotation.z = 1.38 if action == "death" else 0.0
+	for f in flames:
+		var n: Node3D = f.node
+		var t := Time.get_ticks_msec() * 0.005 + float(f.phase)
+		n.position.y = float(f.y) + 0.04 * sin(t)
+		n.scale = Vector3(0.34 + 0.05 * sin(t * 1.7), 0.62 + 0.14 * cos(t * 2.1), 0.34 + 0.05 * sin(t * 1.7))
 	var id = selected.front() if selected.size() else hero_id
 	if actors.has(id):
-		focus = focus.lerp(actors[id].position,1-exp(-8*delta))
+		focus = focus.lerp(actors[id].position, 1.0 - exp(-8.0 * delta))
 	_position_camera()
 
 func set_preview(enabled: bool) -> void:
-	demo_mode=enabled
+	demo_mode = enabled
 	if has_node("Preview"):
-		get_node("Preview").visible=enabled
+		get_node("Preview").visible = enabled
 		return
-	if not enabled: return
+	if not enabled:
+		return
 	var preview := Node3D.new()
-	preview.name="Preview"
+	preview.name = "Preview"
 	add_child(preview)
-	for spec in [["Knight",Vector3(3.2,0,1.0),-0.8],["Barbarian",Vector3(6.6,0,-0.6),-0.2],["Mage",Vector3(5,0,-3.3),-0.5]]:
-		var scene: PackedScene = load("res://content/models/%s.glb"%spec[0])
+	for spec in [["Knight", Vector3(-0.15, 0, -12.1), 0.6], ["Rogue_Hooded", Vector3(2.25, 0, -13.7), 0.28], ["Mage", Vector3(-2.75, 0, -13.8), 0.85], ["Barbarian", Vector3(1.75, 0, -15.8), 0.85]]:
+		var scene: PackedScene = load("res://content/models/%s.glb" % spec[0])
 		var actor: Node3D = scene.instantiate()
 		preview.add_child(actor)
-		actor.position=spec[1]
-		actor.position.y=floor_height(actor.position.x*SCALE,-actor.position.z*SCALE)
-		actor.rotation.y=spec[2]
-		actor.scale=Vector3.ONE*1.6
-		for anim in actor.find_children("*","AnimationPlayer",true,false):
-			if anim.has_animation("Idle"): anim.play("Idle")
+		actor.position = spec[1]
+		actor.position.y = floor_height(actor.position.x * SCALE, -actor.position.z * SCALE)
+		actor.rotation.y = spec[2]
+		actor.scale = Vector3.ONE * 1.15
+		for mesh in actor.find_children("*", "MeshInstance3D", true, false):
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for anim in actor.find_children("*", "AnimationPlayer", true, false):
+			if anim.has_animation("Idle"):
+				anim.play("Idle")
 
 func cylinder(key: String, top: float, bottom: float, height: float, sides: int) -> CylinderMesh:
 	if not prop_meshes.has(key):
 		var mesh := CylinderMesh.new()
-		mesh.top_radius=top
-		mesh.bottom_radius=bottom
-		mesh.height=height
-		mesh.radial_segments=sides
-		mesh.rings=1
-		prop_meshes[key]=mesh
+		mesh.top_radius = top
+		mesh.bottom_radius = bottom
+		mesh.height = height
+		mesh.radial_segments = sides
+		mesh.rings = 1
+		prop_meshes[key] = mesh
 	return prop_meshes[key]
 
 func reset_match() -> void:
@@ -338,30 +662,37 @@ func reset_match() -> void:
 	actors.clear()
 	targets.clear()
 	starts.clear()
+	target_rotations.clear()
+	actor_rings.clear()
 	rows.clear()
 	selected.clear()
-	hero_id=-1
-	initialized=false
-	effects.last_event=-1
+	hovered_id = -1
+	hero_id = -1
+	initialized = false
+	effects.last_event = -1
 
 func _load_mod(ref: WeakRef, row: Dictionary, descriptor: Dictionary) -> void:
-	var model:=await mod_models.fetch_model(descriptor)
-	var holder=ref.get_ref()
+	var model := await mod_models.fetch_model(descriptor)
+	var holder = ref.get_ref()
 	if not is_instance_valid(holder):
-		if model: model.free()
+		if model:
+			model.free()
 		return
 	if model:
-		_attach_model(holder,model,row,descriptor,false)
+		_attach_model(holder, model, row, descriptor, false)
 	else:
-		shape(holder,CapsuleMesh.new(),Color("#989d84"),Vector3.UP*0.65,Vector3(0.65,0.7,0.65))
+		shape(holder, CapsuleMesh.new(), Color("#989d84"), Vector3.UP * 0.65, Vector3(0.65, 0.7, 0.65))
 
 func _attach_model(holder: Node3D, model: Node3D, row: Dictionary, descriptor: Dictionary, use_baked: bool) -> void:
 	holder.add_child(model)
-	model.scale *= float(descriptor.get("scale",1.0))*float(row.get("size",1.0))*0.85
-	model.rotation.y=deg_to_rad(float(descriptor.get("yaw",0)))
-	var motion:=preload("res://art/Motion.gd").new()
+	model.scale *= float(descriptor.get("scale", 1.0)) * float(row.get("size", 1.0)) * 0.85
+	model.rotation.y = deg_to_rad(float(descriptor.get("yaw", 0)))
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var motion := preload("res://art/Motion.gd").new()
 	holder.add_child(motion)
 	var rig_id: String = row.t + "-team" if skins.has(row.t) else row.t
-	if motion.setup(model,rig_id,descriptor.get("animations",{}),use_baked):
-		holder.set_meta("motion",motion)
-	else: motion.queue_free()
+	if motion.setup(model, rig_id, descriptor.get("animations", {}), use_baked):
+		holder.set_meta("motion", motion)
+	else:
+		motion.queue_free()
