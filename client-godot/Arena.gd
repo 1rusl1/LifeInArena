@@ -419,13 +419,13 @@ func connect_form(creating: bool) -> void:
 	label(body, "Имя гладиатора", 13).add_theme_color_override("font_color", Color("#c5cec0"))
 	nickname = entry(body, "Имя игрока", net.user_name)
 	if not creating:
-		label(body, "Код приглашения или адрес ведущего", 13).add_theme_color_override("font_color", Color("#c5cec0"))
-		address = entry(body, "LIA-... или 192.168.1.10:47630", "")
-		var hint := label(body, "Вставьте код приглашения от друга (LIA-...) или IP-адрес. При игре по локальной сети или VPN порт 47630 подставляется автоматически.", 12)
+		label(body, "Код приглашения", 13).add_theme_color_override("font_color", Color("#c5cec0"))
+		address = entry(body, "LIA-...", "")
+		var hint := label(body, "Вставьте код приглашения (LIA-...), который скопировал ведущий лобби. Локальная сеть, VPN, порт и интернет подбираются автоматически.", 12)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.add_theme_color_override("font_color", Color("#9eb0a5"))
 	else:
-		var hint := label(body, "После открытия лобби нажмите «Скопировать код» и отправьте друзьям. Сервер постарается автоматически открыть порт через UPnP.", 12)
+		var hint := label(body, "После открытия лобби нажмите «Скопировать код» и отправьте друзьям. Если стандартный порт занят, игра сама выберет свободный и попробует открыть его через UPnP / NAT-PMP.", 12)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.add_theme_color_override("font_color", Color("#9eb0a5"))
 	var go := button(body, "Создать" if creating else "Подключиться", func():
@@ -607,7 +607,7 @@ func show_lobby(force := false) -> void:
 	if net.slot == lobby.owner and null in lobby.slots:
 		button(team, "+ Добавить союзника ИИ", func(): net.send({"t": "bot"}))
 
-	# Invite code + addresses
+	# Invite code only (IP/port selection is automatic under the hood)
 	var invite_code: String = str(lobby.get("inviteCode", ""))
 	if not invite_code.is_empty():
 		var inv_box := PanelContainer.new()
@@ -620,6 +620,8 @@ func show_lobby(force := false) -> void:
 		var inv_col := VBoxContainer.new()
 		inv_col.add_theme_constant_override("separation", 5)
 		inv_m.add_child(inv_col)
+		var inv_cap := label(inv_col, "Код приглашения для друзей", 12)
+		inv_cap.add_theme_color_override("font_color", Color("#d6bd7a"))
 		var inv_row := HBoxContainer.new()
 		inv_row.add_theme_constant_override("separation", 8)
 		inv_col.add_child(inv_row)
@@ -631,28 +633,10 @@ func show_lobby(force := false) -> void:
 			show_notice("Код приглашения скопирован"))
 		copy_code_btn.add_theme_stylebox_override("normal", hud.style(Color("#344939"), Color("#d6bd7a")))
 		var nat_state: String = str(lobby.get("natStatus", "local"))
-		var nat_msg := "✓ Порт открыт автоматически (UPnP) — друзья могут заходить по коду" if nat_state == "upnp" else ("Проверка UPnP…" if nat_state == "checking" else "Локальная сеть / VPN (для интернета откройте TCP 47630 на роутере)")
+		var nat_msg := "✓ Порт открыт автоматически — друзья могут заходить по коду приглашения" if nat_state == "upnp" else ("Автоматическая настройка сетевого порта (UPnP / NAT-PMP)…" if nat_state == "checking" else "Локальная сеть / VPN — отправьте код друзьям в одной сети или используйте Radmin / ZeroTier / Tailscale")
 		var nat_lbl := label(inv_col, nat_msg, 11)
 		nat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nat_lbl.add_theme_color_override("font_color", Color("#82e9ba") if nat_state == "upnp" else Color("#aab8ad"))
-
-	var addresses: Array = lobby.get("addresses", [])
-	if not addresses.is_empty():
-		var addr_row := HBoxContainer.new()
-		addr_row.add_theme_constant_override("separation", 8)
-		team.add_child(addr_row)
-		var addr_lbl := label(addr_row, "IP:", 12)
-		addr_lbl.add_theme_color_override("font_color", Color("#aab8ad"))
-		var addr_pick := OptionButton.new()
-		addr_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		addr_pick.clip_text = true
-		for ip in addresses:
-			addr_pick.add_item(str(ip))
-		addr_row.add_child(addr_pick)
-		button(addr_row, "Копировать адрес", func():
-			var sel := addr_pick.get_item_text(addr_pick.selected)
-			DisplayServer.clipboard_set(sel)
-			show_notice("Адрес скопирован: " + sel))
 
 	# Right column: your hero & game settings
 	var opt_card := PanelContainer.new()

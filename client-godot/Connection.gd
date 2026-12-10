@@ -130,7 +130,7 @@ func join_server(address: String) -> void:
 			probes.append({"url": candidate, "peer": peer, "dead": false})
 	if probes.is_empty():
 		connecting = false
-		notice.emit("Некорректный код приглашения или адрес сервера")
+		notice.emit("Некорректный код приглашения. Проверьте, что скопировали его полностью.")
 
 func _fetch_catalog(base_url: String) -> void:
 	var http := base_url.replace("wss://", "https://").replace("ws://", "http://")
@@ -178,7 +178,7 @@ func _process(_delta: float) -> void:
 				join_server("127.0.0.1:" + port)
 		elif Time.get_ticks_msec() - host_start > 10000 or not OS.is_process_running(pid):
 			host_start = -1
-			notice.emit("Сервер не запустился. Проверьте порт и файлы игры.")
+			notice.emit("Не удалось запустить локальный сервер лобби. Проверьте файлы игры.")
 	if retry_at and Time.get_ticks_msec() >= retry_at:
 		_connect_socket()
 	if not connecting:
@@ -207,7 +207,7 @@ func _process(_delta: float) -> void:
 			if alive == 0 or Time.get_ticks_msec() - connect_started_ms > CONNECT_TIMEOUT_MS:
 				_clear_probes()
 				connecting = false
-				notice.emit("Не удалось подключиться по коду. Проверьте интернет, UPnP/порт 47630 у ведущего или общую сеть.")
+				notice.emit("Не удалось подключиться по коду. Проверьте интернет или общую сеть (LAN / VPN) с ведущим.")
 			return
 	socket.poll()
 	match socket.get_ready_state():
@@ -215,7 +215,7 @@ func _process(_delta: float) -> void:
 			if Time.get_ticks_msec() - connect_started_ms > CONNECT_TIMEOUT_MS and not socket.has_meta("joined"):
 				socket.close()
 				connecting = false
-				notice.emit("Хост не отвечает. Проверьте адрес, брандмауэр или порт 47630.")
+				notice.emit("Ведущий не отвечает. Проверьте код приглашения, интернет или брандмауэр.")
 		WebSocketPeer.STATE_OPEN:
 			if not socket.has_meta("joined"):
 				socket.set_meta("joined", true)

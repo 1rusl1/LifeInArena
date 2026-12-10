@@ -163,6 +163,145 @@ function discoverUpnpGateway(timeoutMs = 1300) {
   });
 }
 
+const NAT_PMP_PORT = 5351;
+const PORT_FALLBACK_SPAN = 10;
+
+/**
+ * Bind a host service sequentially across preferredPort..preferredPort+9 when EADDRINUSE occurs,
+ * falling back to port 0 (OS-assigned ephemeral port) if all consecutive ports are busy.
+ */
+async function bindWithPortFallback(preferredPort, startFn, span = PORT_FALLBACK_SPAN) {
+  const base = Number(preferredPort);
+  if (!Number.isInteger(base) || base <= 0) {
+    return startFn(Number.isFinite(base) ? base : 0);
+  }
+  const limit = Math.min(65535, base + Math.max(1, span) - 1);
+  for (let p = base; p <= limit; p++) {
+    try {
+      return await startFn(p);
+    } catch (err) {
+      if (!err || err.code !== "EADDRINUSE") throw err;
+    }
+  }
+  return startFn(0);
+}
+
+function inferGatewayCandidates(localAddresses) {
+  const seen = new Set();
+  const gateways = [];
+  for (const ip of prioritizeAddresses(localAddresses)) {
+    const b = ipv4Bytes(ip);
+    if (!b) continue;
+    const isPrivateLan =
+      (b[0] === 192 && b[1] === 168) ||
+      b[0] === 10 ||
+      (b[0] === 172 && b[1] >= 16 && b[1] <= 31);
+    if (!isPrivateLan) continue;
+    const gw = `${b[0]}.${b[1]}.${b[2]}.1`;
+    if (gw !== ip && !seen.has(gw)) {
+      seen.add(gw);
+      gateways.push(gw);
+    }
+  }
+  return gateways;
+}
+
+function buildNatPmpPublicAddressRequest() {
+  return Buffer.from([0, 0]);
+}
+
+function buildNatPmpMapRequest(internalPort, externalPort, lifetimeSeconds = 3600) {
+  const buf = Buffer.alloc(12);
+  buf[0] = 0; // NAT-PMP version 0
+  buf[1] = 2; // opcode 2 = map TCP
+  buf.writeUInt16BE(0, 2);
+  buf.writeUInt16BE(internalPort & 0xffff, 4);
+  buf.writeUInt16BE(externalPort & 0xffff, 6);
+  buf.writeUInt32BE(lifetimeSeconds >>> 0, 8);
+  return buf;
+}
+
+function parseNatPmpResponse(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  const version = buf[0];
+  const opcode = buf[1];
+  const resultCode = buf.readUInt16BE(2);
+  const epoch = buf.readUInt32BE(4);
+  if (version !== 0 || resultCode !== 0) return null;
+  if (opcode === 128 && buf.length >= 12) {
+    return {
+      kind: "public-address",
+      epoch,
+      externalIp: `${buf[8]}.${buf[9]}.${buf[10]}.${buf[11]}`,
+    };
+  }
+  if (opcode === 130 && buf.length >= 16) {
+    return {
+      kind: "map-tcp",
+      epoch,
+      internalPort: buf.readUInt16BE(8),
+      externalPort: buf.readUInt16BE(10),
+      lifetime: buf.readUInt32BE(12),
+    };
+  }
+  return null;
+}
+
+function natPmpExchange(gatewayIp, payload, timeoutMs = 800) {
+  return new Promise((resolve) => {
+    const sock = dgram.createSocket("udp4");
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        sock.close();
+      } catch {}
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    timer.unref();
+    sock.on("error", () => finish(null));
+    sock.on("message", (msg, rinfo) => {
+      if (rinfo.address !== gatewayIp) return;
+      const parsed = parseNatPmpResponse(msg);
+      if (parsed) finish(parsed);
+    });
+    sock.bind(0, () => {
+      sock.send(payload, NAT_PMP_PORT, gatewayIp, (err) => {
+        if (err) finish(null);
+      });
+    });
+  });
+}
+
+async function tryNatPmpMapping(port, localAddresses) {
+  const gateways = inferGatewayCandidates(localAddresses);
+  for (const gw of gateways) {
+    const mapResp = await natPmpExchange(gw, buildNatPmpMapRequest(port, port, 3600), 750);
+    if (!mapResp || mapResp.kind !== "map-tcp" || mapResp.externalPort !== port || mapResp.lifetime <= 0) {
+      continue;
+    }
+    let externalIp = "";
+    const ipResp = await natPmpExchange(gw, buildNatPmpPublicAddressRequest(), 600);
+    if (ipResp && ipResp.kind === "public-address" && net.isIPv4(ipResp.externalIp)) {
+      externalIp = ipResp.externalIp;
+    }
+    return {
+      ok: true,
+      gateway: gw,
+      externalIp,
+      cleanup: async () => {
+        try {
+          await natPmpExchange(gw, buildNatPmpMapRequest(port, 0, 0), 500);
+        } catch {}
+      },
+    };
+  }
+  return null;
+}
+
 function pickLocalIpForGateway(gatewayHost, candidates) {
   const gPrefix = gatewayHost.split(".").slice(0, 3).join(".");
   const sameSubnet = candidates.find((ip) => ip.startsWith(gPrefix + "."));
@@ -225,6 +364,17 @@ async function openPortMapping(port, localAddresses) {
     }
   } catch {}
 
+  if (method === "none") {
+    try {
+      const pmp = await tryNatPmpMapping(port, candidates);
+      if (pmp?.ok) {
+        method = "nat-pmp";
+        cleanup = pmp.cleanup;
+        if (pmp.externalIp) externalIp = pmp.externalIp;
+      }
+    } catch {}
+  }
+
   if (!externalIp) {
     try {
       const detected = (await httpGetText("https://api.ipify.org", 1200)).trim();
@@ -233,7 +383,7 @@ async function openPortMapping(port, localAddresses) {
   }
 
   return {
-    ok: method === "upnp",
+    ok: method === "upnp" || method === "nat-pmp",
     method,
     externalIp,
     cleanup,
@@ -245,4 +395,9 @@ module.exports = {
   decodeInvite,
   prioritizeAddresses,
   openPortMapping,
+  bindWithPortFallback,
+  inferGatewayCandidates,
+  buildNatPmpPublicAddressRequest,
+  buildNatPmpMapRequest,
+  parseNatPmpResponse,
 };

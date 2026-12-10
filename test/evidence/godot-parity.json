@@ -51,13 +51,19 @@
       "kind": "tactic"
     },
     {
+      "kind": "quickbuy"
+    },
+    {
+      "kind": "quickbuy"
+    },
+    {
       "kind": "buy"
     },
     {
       "kind": "buy"
     },
     {
-      "kind": "research"
+      "kind": "buy"
     },
     {
       "kind": "research"
@@ -69,10 +75,7 @@
       "kind": "research"
     },
     {
-      "kind": "quickbuy"
-    },
-    {
-      "kind": "quickbuy"
+      "kind": "research"
     },
     {
       "kind": "buy"
@@ -127,21 +130,6 @@
     },
     {
       "kind": "skip"
-    },
-    {
-      "kind": "attack"
-    },
-    {
-      "kind": "cast"
-    },
-    {
-      "kind": "attack"
-    },
-    {
-      "kind": "cast"
-    },
-    {
-      "kind": "attack"
     },
     {
       "kind": "betKey",
