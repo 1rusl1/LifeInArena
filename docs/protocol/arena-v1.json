@@ -82,6 +82,7 @@
         "cd": {"type": "number"},
         "cooldown": {"type": "number"},
         "range": {"type": "number"},
+        "area": {"type": "number"},
         "key": {"type": "string"},
         "order": {"type": "string"},
         "point": {"anyOf": [{"type": "number"}, {"type": "null"}]},
@@ -240,6 +241,8 @@
         "spinning": {"type": "boolean"},
         "friendAura": {"type": "boolean"},
         "motherGuard": {"type": "boolean"},
+        "busAway": {"type": "boolean"},
+        "busPassenger": {"type": "boolean"},
         "form": {"type": "string"},
         "a": {"type": "string"},
         "control": {

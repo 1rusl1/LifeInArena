@@ -243,8 +243,10 @@
       "scale": 1
     },
     "H018": {
+      "portrait": "kapitan_khalyapov.png",
       "file": "Rogue.glb",
-      "scale": 1
+      "scale": 0.96,
+      "look": { "accent": "#4676a8", "detail": "coat" }
     },
     "E00S": {
       "file": "Rogue.glb",

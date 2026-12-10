@@ -199,7 +199,9 @@ func _ready() -> void:
 	for side in ["top", "bottom"]:
 		hint_margin.add_theme_constant_override("margin_" + side, 5)
 	aim_hint_panel.add_child(hint_margin)
-	caption(hint_margin, "aimhint", 12, Color("#eee3c5"))
+	var aim_lbl := caption(hint_margin, "aimhint", 12, Color("#eee3c5"))
+	aim_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	aim_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	aim_hint_panel.hide()
 	add_child(aim_hint_panel)
 
@@ -225,6 +227,12 @@ func _ready() -> void:
 	portrait_rect.custom_minimum_size = Vector2(54, 54)
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	portrait_rect.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	portrait_rect.tooltip_text = "Вернуться к герою (F1)"
+	portrait_rect.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			arena.world.center_on_hero())
 	vitals_row.add_child(portrait_rect)
 	var vitals_col := VBoxContainer.new()
 	vitals_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -365,8 +373,12 @@ func layout() -> void:
 	parts.bottom.position = Vector2((size.x - max_w) * 0.5, size.y - min_h - 12.0)
 
 	# Aim hint right above bottom bar
-	aim_hint_panel.size = aim_hint_panel.get_combined_minimum_size()
-	aim_hint_panel.position = Vector2((size.x - aim_hint_panel.size.x) * 0.5, parts.bottom.position.y - aim_hint_panel.size.y - 8.0)
+	aim_hint_panel.custom_minimum_size = Vector2.ZERO
+	aim_hint_panel.reset_size()
+	var hint_size := aim_hint_panel.get_combined_minimum_size()
+	hint_size.x = minf(hint_size.x, size.x - 32.0)
+	aim_hint_panel.size = hint_size
+	aim_hint_panel.position = Vector2((size.x - hint_size.x) * 0.5, parts.bottom.position.y - hint_size.y - 8.0)
 
 func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 	if not p.has("uid"):
@@ -436,13 +448,19 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 	# Aim / unit status banner
 	var hint_msg := ""
 	if arena.aim == "attackMove":
-		hint_msg = "Атака с движением · ЛКМ по земле или врагу · Esc — отмена"
+		hint_msg = "A · Атака с движением   ·   ЛКМ — цель   ·   ПКМ / Esc — отмена"
 	elif arena.aim == "patrol":
-		hint_msg = "Патруль · ЛКМ по точке назначения · Esc — отмена"
+		hint_msg = "P · Патруль   ·   ЛКМ — точка   ·   ПКМ / Esc — отмена"
 	elif arena.aim == "cast":
-		hint_msg = "Применение способности · ЛКМ по цели · Esc — отмена"
+		var sk: Dictionary = arena.aimed_skill()
+		var sk_prefix := ("%s · %s" % [str(sk.get("key", "")), str(sk.get("name", "Способность"))]).strip_edges() if not sk.is_empty() else "Способность"
+		var sk_action := "ЛКМ — направление" if sk.get("direction", false) else ("ЛКМ по цели" if sk.get("point") != null and int(sk.get("point")) == 1 else "ЛКМ — применить")
+		hint_msg = "%s   ·   %s   ·   ПКМ / Esc — отмена" % [sk_prefix, sk_action]
 	elif arena.aim == "use":
-		hint_msg = "Использование предмета · ЛКМ по цели · Esc — отмена"
+		var item_name := "Предмет"
+		if arena.aimed_slot >= 0 and arena.aimed_slot < p.inv.size() and p.inv[arena.aimed_slot] is Dictionary:
+			item_name = str(arena.catalog.get("items", {}).get(p.inv[arena.aimed_slot].id, {}).get("name", "Предмет"))
+		hint_msg = "%d · %s   ·   ЛКМ — применить   ·   ПКМ / Esc — отмена" % [arena.aimed_slot + 1, item_name]
 	elif p.get("dead", false):
 		hint_msg = "Герой пал · наблюдение за отрядом"
 	elif has_control:
@@ -452,7 +470,7 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 		text.aimhint.text = hint_msg
 
 	var sq_size := Vector2(36, 36) if size.y <= 720 or size.x <= 1040 else Vector2(42, 42)
-	var key := str(sq_size.x) + "|"
+	var key: String = str(sq_size.x) + "|" + str(arena.aim) + "|" + str(arena.cast_id) + "|"
 	for skill in skills:
 		key += str([skill.id, skill.l, ceili(skill.cd), cur_mp >= skill.mp])
 	if key != spell_key or spells.get_child_count() == 0:
@@ -463,7 +481,8 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 			b.custom_minimum_size = sq_size
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.add_theme_stylebox_override("normal", style(Color("#243930"), Color("#80927566"), 3, 1))
+			var is_primed: bool = arena.aim == "cast" and arena.cast_id == skill.id
+			b.add_theme_stylebox_override("normal", style(Color("#2f4e45") if is_primed else Color("#243930"), Color("#7ae4f5") if is_primed else Color("#80927566"), 3, 2 if is_primed else 1))
 			if skill.get("modIcon"):
 				arena.media.set_icon(b, skill.modIcon)
 			else:
@@ -474,7 +493,7 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 				if skill.get("cooldown", 0) > 0:
 					b.tooltip_text += " · Перезарядка %s с" % str(skill.cooldown)
 			b.disabled = skill.passive or skill.cd > 0 or cur_mp < skill.mp
-			_make_badge(b, "◆" if skill.passive else str(skill.key), true, false, Color("#e5d7ac"))
+			_make_badge(b, "◆" if skill.passive else str(skill.key), true, false, Color("#7ae4f5") if is_primed else Color("#e5d7ac"))
 			if float(skill.cd) > 0.4:
 				var cd_lbl := Label.new()
 				cd_lbl.text = str(ceili(skill.cd))
@@ -491,7 +510,7 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 			var b: Button = arena.button(spells, "+ Навык", func(): arena.open_panel("Навыки"))
 			b.custom_minimum_size = Vector2(76, sq_size.y)
 
-	var next_items := str(sq_size.x) + "|" + str(p.inv.map(func(item): return [item.id, item.count, ceili(item.cd)] if item is Dictionary else null))
+	var next_items: String = str(sq_size.x) + "|" + str(arena.aim) + "|" + str(arena.aimed_slot) + "|" + str(p.inv.map(func(item): return [item.id, item.count, ceili(item.cd)] if item is Dictionary else null))
 	if next_items != item_key:
 		item_key = next_items
 		arena.clear(items)
@@ -506,7 +525,8 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 				var item_name: String = str(item_def.get("name", ""))
 				b.icon = arena.icons.texture_for(item_name, false)
 				b.tooltip_text = "%s\n%s" % [item_name, str(item_def.get("desc", ""))]
-				b.add_theme_stylebox_override("normal", style(Color("#243930"), Color("#80927566"), 3, 1))
+				var item_primed: bool = arena.aim == "use" and arena.aimed_slot == i
+				b.add_theme_stylebox_override("normal", style(Color("#3a4b38") if item_primed else Color("#243930"), Color("#f5d47a") if item_primed else Color("#80927566"), 3, 2 if item_primed else 1))
 				if int(item.get("count", 1)) > 1:
 					_make_badge(b, str(int(item.count)), false, true, Color("#f2eee0"))
 				if float(item.get("cd", 0)) > 0.4:
@@ -542,7 +562,7 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 			var target_uid := int(seat.get("uid", 0))
 			row_btn.pressed.connect(func():
 				if arena.world.targets.has(target_uid):
-					arena.world.focus = arena.world.targets[target_uid])
+					arena.world.focus_on(arena.world.targets[target_uid], target_uid == arena.world.hero_id))
 			row_panel.add_child(row_btn)
 			var m := MarginContainer.new()
 			m.mouse_filter = Control.MOUSE_FILTER_IGNORE

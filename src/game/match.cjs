@@ -166,6 +166,7 @@ class Match {
         .toUpperCase();
       const passive = isPassive(a);
       if (!hotkey && !passive) continue;
+      const area = field(a, "Area", level);
       result.push(abilityAppearance({
         id,
         l: level,
@@ -178,8 +179,9 @@ class Match {
         cooldown: field(a, "Cool", level),
         cd: Math.max(0, (u.cooldowns[id] || 0) - e.time),
         range: field(a, "Rng", level),
+        ...(area > 0 && { area }),
         order: a.Order || "",
-        ...(a.code === "PSbl" && { direction: true }),
+        ...(["PSbl", "KHgs", "KHul"].includes(a.code) && { direction: true }),
         point: a.code === "ANcl" ? field(a, "DataB", level) : null,
       }, e.heroSkins[u.type]));
     }
@@ -761,6 +763,8 @@ class Match {
         ...(u.abilities.TZ02 && { belly: 1 + 0.4 * (u.level - 1) / 49 }),
         ...(u.abilities.TZ01 && { friendAura: true }),
         ...(u.buffs.motherGuard && { motherGuard: true }),
+        ...(u.busMission && { busAway: true }),
+        ...(u.buffs.busPassenger && { busPassenger: true }),
         ...(u.ponoMarks?.size && { mark: Math.max(0, Math.ceil(Math.max(...u.ponoMarks.values()) - e.time - 1e-8)) }),
       });
     }
@@ -794,6 +798,17 @@ class Match {
       size:seller.scale, form:"tactician",
       areas:[...seller.stockUnits].map(id => ({id, name:ru(data.units[id].Tip)})),
     });
+    for (const m of e.busMissions || []) {
+      props.push({
+        id: -5000 - m.id,
+        t: "H018",
+        x: n(m.x),
+        y: n(m.y),
+        f: n(m.facing),
+        size: 1,
+        form: "liaz_bus",
+      });
+    }
     return {
       wave: clamp(e.g.Vr || 1, 1, 30),
       waveName: ru(data.waveNames[clamp((e.g.Vr || 1) - 1, 0, 29)]),

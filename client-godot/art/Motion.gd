@@ -34,7 +34,10 @@ func setup(model: Node3D, id: String, custom: Dictionary, use_baked: bool) -> bo
 			continue
 		var anim := AnimationNodeAnimation.new()
 		anim.animation = clips[action]
-		lengths[action] = player.get_animation(clips[action]).length
+		var res: Animation = player.get_animation(clips[action])
+		if action in ["idle", "walk"] and res.loop_mode == Animation.LOOP_NONE:
+			res.loop_mode = Animation.LOOP_LINEAR
+		lengths[action] = res.length
 		if action == "attack":
 			var blend := AnimationNodeBlendTree.new()
 			blend.add_node("Clip", anim)

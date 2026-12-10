@@ -34,5 +34,18 @@
       "3": "TZ02",
       "4": "TZ03"
     }
+  },
+  "H018": {
+    "name": "Капитан Халяпов",
+    "properName": "Капитан Халяпов",
+    "role": "Керри",
+    "portrait": "portraits/kapitan_khalyapov.jpg",
+    "vfxTint": "#e8a84a",
+    "abilityOverrides": {
+      "1": "KH01",
+      "2": "KH02",
+      "3": "KH03",
+      "4": "KH04"
+    }
   }
 }

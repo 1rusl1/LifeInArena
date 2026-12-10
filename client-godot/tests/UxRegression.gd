@@ -115,6 +115,90 @@ func run() -> void:
 		verify(vp.encloses(arena.dialog.get_global_rect()), "Dialog fits inside %s (%s)" % [res, arena.dialog.get_global_rect()])
 		arena._close_dialog()
 
+	# 5. Verify Dota 2 controls, horizontal toast sizing (no 1-char vertical wrap), and skill targeting UX
+	root.size = Vector2i(1280, 720)
+	arena._packet({"t": "state", "s": {
+		"wave": 1, "waveName": "Хрустальный арахнид", "phase": "battle", "left": 0, "remaining": 2, "altars": 0, "time": 2.0,
+		"players": [{"uid": 10, "hero": "H002", "name": "Гладиатор", "level": 3, "hp": 590, "hpMax": 590, "mp": 285, "mpMax": 285, "atk": 43, "armor": 5, "gold": 130, "souls": 4, "points": 0, "ready": true, "quick": false, "skills": [
+			{"id": "A0FU", "name": "Оковы Света", "l": 1, "mp": 60, "cd": 0, "cooldown": 10, "range": 700, "area": 300, "key": "Q", "order": "cloudoffog", "point": null, "passive": false, "icon": "", "desc": "Оковы"},
+			{"id": "A0G4", "name": "Божественная защита", "l": 1, "mp": 80, "cd": 0, "cooldown": 25, "range": 0, "key": "R", "order": "stomp", "point": null, "passive": false, "icon": "", "desc": "Защита"},
+			{"id": "A0A5", "name": "Точечный удар", "l": 1, "mp": 50, "cd": 0, "cooldown": 8, "range": 500, "key": "W", "order": "shadowstrike", "point": 1, "passive": false, "icon": "", "desc": "Цель"}
+		], "learn": [], "research": [], "inv": [null, null, null, null, null, null], "bag": [null, null, null, null, null, null]}],
+		"units": [
+			{"id": 10, "t": "H002", "p": 0, "x": 0.0, "y": 1000.0, "f": 270.0, "h": 590, "m": 590, "a": "idle"},
+			{"id": 20, "t": "n001", "p": 11, "x": 220.0, "y": 1000.0, "f": 180.0, "h": 200, "m": 200, "a": "idle"}
+		],
+		"props": [], "loot": [], "fx": [], "logs": [], "shops": [], "portals": [], "beams": []
+	}})
+	await process_frame
+	await process_frame
+
+	# 5a. Toast notice must lay out horizontally, never 1-char vertical column
+	arena.show_notice("Выберите цель · ЛКМ")
+	await process_frame
+	await process_frame
+	verify(arena.status_panel.size.x > 120.0 and arena.status_panel.size.y < 60.0, "Status notice lays out horizontally (%s)" % [arena.status_panel.size])
+	arena.status_panel.hide()
+
+	# 5b. Activating a ranged skill enters targeting mode without vertical status banner, shows horizontal aim pill
+	arena.choose_cast(arena.person().skills[0])
+	await process_frame
+	await process_frame
+	verify(arena.aim == "cast" and arena.cast_id == "A0FU", "Ranged skill enters cast aiming mode")
+	verify(not arena.status_panel.visible, "Entering cast aim does not pop up giant status notice")
+	verify(arena.hud.aim_hint_panel.visible and arena.hud.aim_hint_panel.size.x > 160.0 and arena.hud.aim_hint_panel.size.y < 50.0, "Aim hint pill is compact and horizontal (%s)" % [arena.hud.aim_hint_panel.size])
+	verify(arena.hud.text.aimhint.text.contains("Оковы Света"), "Aim hint displays active skill name")
+
+	# 5c. Escape cancels aiming cleanly
+	var esc_ev := InputEventKey.new()
+	esc_ev.physical_keycode = KEY_ESCAPE
+	esc_ev.keycode = KEY_ESCAPE
+	esc_ev.pressed = true
+	arena._unhandled_input(esc_ev)
+	await process_frame
+	verify(arena.aim.is_empty() and arena.cast_id.is_empty() and not arena.hud.aim_hint_panel.visible, "Esc cancels skill targeting cleanly")
+
+	# 5d. Instant skill (range == 0) casts immediately without entering aiming mode
+	arena.choose_cast(arena.person().skills[1])
+	await process_frame
+	verify(arena.aim.is_empty(), "Instant skill casts immediately without entering aim mode")
+
+	# 5e. Unit-only skill (point == 1) stays in aim mode if LMB clicks empty ground
+	arena.choose_cast(arena.person().skills[2])
+	await process_frame
+	var keep_aim: bool = arena.issue_at(Vector2(60.0, 60.0), "cast", false)
+	verify(keep_aim and arena.aim == "cast", "Unit-target skill stays primed if clicking empty ground")
+
+	# 5f. Right-clicking while aiming cancels aim cleanly (Dota 2 behavior)
+	var rmb_ev := InputEventMouseButton.new()
+	rmb_ev.button_index = MOUSE_BUTTON_RIGHT
+	rmb_ev.pressed = true
+	rmb_ev.position = Vector2(540.0, 340.0)
+	arena._unhandled_input(rmb_ev)
+	verify(arena.aim.is_empty() and arena.rmb_held, "RMB cancels active aim and initiates ground move")
+	rmb_ev.pressed = false
+	arena._unhandled_input(rmb_ev)
+	verify(not arena.rmb_held, "Releasing RMB stops continuous move")
+
+	# 5g. Left-clicking empty ground preserves hero selection
+	var lmb_down := InputEventMouseButton.new()
+	lmb_down.button_index = MOUSE_BUTTON_LEFT
+	lmb_down.pressed = true
+	lmb_down.position = Vector2(40.0, 40.0)
+	arena._unhandled_input(lmb_down)
+	var lmb_up := InputEventMouseButton.new()
+	lmb_up.button_index = MOUSE_BUTTON_LEFT
+	lmb_up.pressed = false
+	lmb_up.position = Vector2(40.0, 40.0)
+	arena._unhandled_input(lmb_up)
+	verify(10 in arena.world.selected, "Left-clicking empty ground preserves hero selection")
+
+	# 5h. Camera pan detaches follow, F1 re-locks on hero
+	arena.world.pan_camera(Vector2(40.0, 20.0))
+	verify(not arena.world.camera_follow, "Camera panning detaches hero follow")
+	arena.world.center_on_hero()
+	verify(arena.world.camera_follow and 10 in arena.world.selected, "F1 re-locks camera on hero")
+
 	arena.queue_free()
 	world.queue_free()
 	await process_frame

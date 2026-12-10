@@ -48,6 +48,12 @@ var cast_id := ""
 var groups := {}
 var pressed_at := Vector2.ZERO
 var dragging := false
+var rmb_held := false
+var rmb_repeat_timer := 0.0
+var rmb_ping_timer := 0.0
+var panning_camera := false
+var minimap_dragging := false
+var last_move_was_ground := false
 var shop_bag := false
 var shop_cat := "all"
 var shop_query := ""
@@ -176,9 +182,10 @@ func _ready() -> void:
 		st_margin.add_theme_constant_override("margin_" + side, 7)
 	status_panel.add_child(st_margin)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.add_theme_font_size_override("font_size", 13)
 	status.add_theme_color_override("font_color", Color("#f6dfa4"))
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.autowrap_mode = TextServer.AUTOWRAP_OFF
 	st_margin.add_child(status)
 	status_panel.hide()
 
@@ -301,9 +308,20 @@ func _layout_dialog() -> void:
 
 func _layout_status() -> void:
 	var sx := maxf(320.0, screen.size.x)
-	status_panel.custom_minimum_size = Vector2(0, 0)
+	var max_w := minf(560.0, sx - 48.0)
+	var font: Font = status.get_theme_font("font")
+	var text_w := font.get_string_size(status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x if font else float(status.text.length()) * 8.0
+	if text_w + 32.0 <= max_w:
+		status.autowrap_mode = TextServer.AUTOWRAP_OFF
+		status.custom_minimum_size = Vector2.ZERO
+	else:
+		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status.custom_minimum_size = Vector2(maxf(180.0, max_w - 32.0), 0.0)
+	status.reset_size()
+	status_panel.custom_minimum_size = Vector2.ZERO
+	status_panel.reset_size()
 	var s_size := status_panel.get_combined_minimum_size()
-	s_size.x = minf(s_size.x, sx - 32.0)
+	s_size.x = clampf(maxf(s_size.x, text_w + 32.0), 64.0, max_w)
 	status_panel.size = s_size
 	if mode == "match":
 		status_panel.position = Vector2((sx - s_size.x) * 0.5, clampf(screen.size.y * 0.12, 74.0, 125.0))
@@ -367,7 +385,10 @@ func menu() -> void:
 	mode = "menu"
 	world.reset_match()
 	groups.clear()
-	aim = ""
+	cancel_aim()
+	rmb_held = false
+	panning_camera = false
+	minimap_dragging = false
 	prior_phase = ""
 	previously_dead = false
 	last_sound_event = -1
@@ -447,7 +468,7 @@ func _catalog(value: Dictionary) -> void:
 	world.skins.clear()
 	for hero in value.get("heroes", []):
 		hero_by_id[hero.id] = hero
-		if hero.has("role") and hero.id in ["E00C", "H00M"]:
+		if hero.has("role") and hero.id in ["E00C", "H00M", "H018"]:
 			world.skins[hero.id] = true
 	world.mod_models.endpoint = net.endpoint
 	if mode == "lobby":
@@ -466,7 +487,10 @@ func _packet(data: Dictionary) -> void:
 				if mode == "match":
 					world.reset_match()
 					groups.clear()
-					aim = ""
+					cancel_aim()
+					rmb_held = false
+					panning_camera = false
+					minimap_dragging = false
 					last_sound_event = -1
 					last_dialog_id = -1
 					_close_dialog()
@@ -776,6 +800,7 @@ func show_notice(message: String) -> void:
 	status.text = message
 	status_panel.show()
 	_layout_status()
+	_layout_status.call_deferred()
 	if mode == "match":
 		hide_notice_later(message)
 
@@ -803,6 +828,13 @@ func update_hud() -> void:
 			break
 	if active_dialog == "Тактик" and tactician.is_empty():
 		_close_dialog()
+	if not aim.is_empty():
+		if p.get("dead", false):
+			cancel_aim()
+		elif aim == "cast":
+			var sk := aimed_skill()
+			if sk.is_empty() or sk.get("passive", false) or float(sk.get("cd", 0)) > 0.1:
+				cancel_aim()
 	hud.update_snapshot(state, p)
 	if active_dialog == "Лавки":
 		if is_instance_valid(shop_wallet_lbl):
@@ -925,6 +957,11 @@ func _fill_shop_detail() -> void:
 	buy_b.add_theme_stylebox_override("normal", hud.style(Color("#344939"), Color("#d6bd7a")))
 
 func open_panel(title: String) -> void:
+	if not aim.is_empty():
+		cancel_aim()
+	rmb_held = false
+	panning_camera = false
+	minimap_dragging = false
 	active_dialog = title
 	dialog_title.text = title
 	dialog_eyebrow.text = {
@@ -964,15 +1001,17 @@ func open_panel(title: String) -> void:
 			grid.add_theme_constant_override("v_separation", 8)
 			dialog_body.add_child(grid)
 			for row in [
-				["ПКМ по врагу / земле", "Атаковать врага, идти или подобрать предмет"],
+				["ПКМ (клик / удержание)", "Идти к точке, атаковать врага или подобрать предмет"],
+				["Q W E R → ЛКМ", "Выбрать способность клавишей и указать цель мышью (мгновенные срабатывают сразу)"],
+				["ПКМ / Esc", "Отменить прицеливание способности или предмета"],
+				["Alt + Q W E R", "Применить способность на себя"],
+				["1–6 → ЛКМ", "Использовать предмет из инвентаря"],
+				["A + ЛКМ / S / H / P + ЛКМ", "Атака с движением / стоп / держать позицию / патруль"],
 				["ЛКМ / рамка / 2×ЛКМ", "Выбрать бойца, отряд или всех бойцов одного типа"],
-				["A + ЛКМ", "Атака с движением (бьёт врагов по пути к точке)"],
-				["P + ЛКМ / H / S", "Патруль / держать позицию / остановиться"],
 				["Shift + приказ", "Добавить приказ в очередь"],
-				["Q W E R", "Применить способность под курсор (или по нажатию)"],
+				["СКМ (зажать) / Колесо / F1", "Сдвинуть камеру / масштаб / вернуться к герою"],
 				["K / B / F8", "Изучить навык / открыть лавку / улучшения за души"],
-				["1–6 / Ctrl+1–9 / Alt+1–9", "Использовать предмет / назначить и выбрать группу"],
-				["F1 / Стрелки / Колесо", "Вернуться к герою / движение / масштаб камеры"],
+				["Ctrl+1–9 / Alt+1–9", "Назначить и выбрать контрольную группу"],
 				["Пробел / Tab / Enter / Esc", "Готов к волне / таблица матча / чат / меню"]
 			]:
 				var k := label(grid, row[0], 13)
@@ -1143,31 +1182,112 @@ func open_panel(title: String) -> void:
 	if title == "Чат" and is_instance_valid(chat):
 		chat.grab_focus()
 
-func begin_aim(kind: String) -> void:
-	aim = kind
-	hud.update_snapshot(state, person())
+func active_caster_id() -> int:
+	if not world.selected.is_empty():
+		var first := int(world.selected.front())
+		if world.rows.has(first):
+			return first
+	return world.hero_id
 
-func choose_cast(skill: Dictionary) -> void:
-	var actor: Dictionary = world.rows.get(world.selected.front(), {}) if not world.selected.is_empty() else {}
-	var available_mana: float = actor.control.mp if actor.get("control") is Dictionary else person().get("mp", 0)
-	if skill.passive or skill.cd > 0 or available_mana < skill.mp:
-		show_notice("Не хватает маны" if available_mana < skill.mp else "Способность недоступна")
-		return
-	if skill.get("key") == "R":
-		speak("ultimate")
-	_close_dialog()
-	if not skill.get("direction", false) and (not skill.range or skill.point == 0):
-		order("cast", {"id": skill.id, "actor": world.selected.front() if world.selected.size() else 0})
-	else:
-		aim = "cast"
-		cast_id = skill.id
+func active_skills() -> Array:
+	var actor: Dictionary = world.rows.get(active_caster_id(), {})
+	if actor.get("control") is Dictionary:
+		return actor.control.skills
+	return person().get("skills", [])
+
+func aimed_skill() -> Dictionary:
+	if aim != "cast" or cast_id.is_empty():
+		return {}
+	for skill in active_skills():
+		if str(skill.get("id", "")) == cast_id:
+			return skill
+	return {}
+
+func set_aim(kind: String, skill_id := "", slot := -1) -> void:
+	aim = kind
+	cast_id = skill_id
+	aimed_slot = slot
+	world.aiming_cast = kind in ["cast", "use"]
+	world._refresh_rings()
+	if DisplayServer.get_name() != "headless":
+		Input.set_default_cursor_shape(Input.CURSOR_CROSS if not kind.is_empty() else Input.CURSOR_ARROW)
+	if mode == "match" and state.has("players"):
 		hud.update_snapshot(state, person())
-		show_notice("Выберите направление · ЛКМ" if skill.get("direction", false) else "Выберите цель · ЛКМ")
+
+func cancel_aim() -> void:
+	set_aim("", "", -1)
+
+func begin_aim(kind: String) -> void:
+	set_aim(kind, "", -1)
+
+func choose_cast(skill: Dictionary, self_cast := false) -> void:
+	var p := person()
+	if p.get("dead", false):
+		show_notice("Герой пал")
+		return
+	var caster_id := active_caster_id()
+	var actor: Dictionary = world.rows.get(caster_id, {})
+	var available_mana: float = actor.control.mp if actor.get("control") is Dictionary else float(p.get("mp", 0))
+	if skill.get("passive", false):
+		return
+	if float(skill.get("cd", 0)) > 0.1:
+		show_notice("Перезарядка · %d с" % ceili(float(skill.cd)))
+		return
+	if available_mana < float(skill.get("mp", 0)):
+		show_notice("Не хватает маны")
+		return
+	_close_dialog()
+	var is_dir := bool(skill.get("direction", false))
+	var skill_range := float(skill.get("range", 0))
+	var point_mode = skill.get("point")
+	var order_name := str(skill.get("order", ""))
+	var is_instant := not is_dir and (skill_range <= 0.0 or (point_mode != null and int(point_mode) == 0) or order_name in ["mirrorimage", "animatedead", "manashield"])
+	if is_instant:
+		cancel_aim()
+		if str(skill.get("key", "")).to_upper() == "R":
+			speak("ultimate")
+		order("cast", {"id": skill.id, "actor": caster_id if caster_id > 0 else 0})
+		if world.targets.has(caster_id):
+			world.effects.emit_cast_ping(world.targets[caster_id])
+		return
+	if self_cast and caster_id > 0 and world.rows.has(caster_id):
+		cancel_aim()
+		if str(skill.get("key", "")).to_upper() == "R":
+			speak("ultimate")
+		var r: Dictionary = world.rows[caster_id]
+		order("cast", {"id": skill.id, "actor": caster_id, "target": caster_id, "x": r.x, "y": r.y})
+		if world.targets.has(caster_id):
+			world.effects.emit_cast_ping(world.targets[caster_id])
+		return
+	set_aim("cast", str(skill.id), -1)
 
 func _close_dialog() -> void:
 	dialog.hide()
 	dialog_backdrop.hide()
 	active_dialog = ""
+
+func _process(delta: float) -> void:
+	if mode != "match" or not rmb_held:
+		return
+	if dialog.visible or not aim.is_empty() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		rmb_held = false
+		return
+	rmb_repeat_timer -= delta
+	rmb_ping_timer -= delta
+	if rmb_repeat_timer > 0.0:
+		return
+	rmb_repeat_timer = 0.12
+	var pt := screen.get_local_mouse_position()
+	if overlay.map_box.has_point(pt):
+		return
+	if hud and hud.parts.has("bottom") and is_instance_valid(hud.parts.bottom) and hud.parts.bottom.get_global_rect().has_point(pt):
+		return
+	var map := world.ground_point(pt)
+	group_order("move", {"x": map.x, "y": map.y}, false, true)
+	if rmb_ping_timer <= 0.0:
+		rmb_ping_timer = 0.34
+		var click_pos := Vector3(map.x / world.SCALE, world.floor_height(map.x, map.y), -map.y / world.SCALE)
+		world.effects.emit_click(click_pos, false)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if dialog.visible:
@@ -1176,35 +1296,72 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if mode != "match":
 		return
+	if event is InputEventMouseMotion:
+		if panning_camera:
+			world.pan_camera(event.relative)
+			return
+		if minimap_dragging and overlay.map_box.has_point(event.position):
+			var map_pt := overlay.minimap_to_world(event.position)
+			world.focus_on(Vector3(map_pt.x / world.SCALE, world.floor_height(map_pt.x, map_pt.y), -map_pt.y / world.SCALE), false)
+			return
 	if event is InputEventMouseButton:
 		var point: Vector2 = event.position
 		var queue: bool = event.shift_pressed
 		if overlay.map_box.has_point(point) and event.pressed:
 			var map_pt := overlay.minimap_to_world(point)
 			if event.button_index == MOUSE_BUTTON_LEFT:
-				world.focus = Vector3(map_pt.x / world.SCALE, world.floor_height(map_pt.x, map_pt.y), -map_pt.y / world.SCALE)
+				if aim in ["attackMove", "patrol"]:
+					group_order(aim, {"x": map_pt.x, "y": map_pt.y}, queue)
+					world.effects.emit_click(Vector3(map_pt.x / world.SCALE, world.floor_height(map_pt.x, map_pt.y), -map_pt.y / world.SCALE), aim == "attackMove")
+					cancel_aim()
+					return
+				if aim == "cast":
+					var sk := aimed_skill()
+					var is_unit_only: bool = sk.get("point") != null and int(sk.get("point")) == 1
+					if not sk.is_empty() and not is_unit_only:
+						var caster_id := active_caster_id()
+						if str(sk.get("key", "")).to_upper() == "R":
+							speak("ultimate")
+						order("cast", {"id": cast_id, "actor": caster_id if caster_id > 0 else 0, "x": map_pt.x, "y": map_pt.y})
+						world.effects.emit_cast_ping(Vector3(map_pt.x / world.SCALE, world.floor_height(map_pt.x, map_pt.y), -map_pt.y / world.SCALE))
+						cancel_aim()
+						return
+				world.focus_on(Vector3(map_pt.x / world.SCALE, world.floor_height(map_pt.x, map_pt.y), -map_pt.y / world.SCALE), false)
+				minimap_dragging = true
 				return
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				if not aim.is_empty():
+					cancel_aim()
 				group_order("move", {"x": map_pt.x, "y": map_pt.y}, queue)
 				world.effects.emit_click(Vector3(map_pt.x / world.SCALE, world.floor_height(map_pt.x, map_pt.y), -map_pt.y / world.SCALE), false)
 				return
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				world.zoom = clampf(world.zoom + (-1.5 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.5), 9, 34)
+			MOUSE_BUTTON_MIDDLE:
+				panning_camera = event.pressed
 			MOUSE_BUTTON_RIGHT:
 				if event.pressed:
+					if not aim.is_empty():
+						cancel_aim()
 					issue_at(point, "move", queue)
-					aim = ""
-					hud.update_snapshot(state, person())
+					if last_move_was_ground and not queue:
+						rmb_held = true
+						rmb_repeat_timer = 0.16
+						rmb_ping_timer = 0.34
+					else:
+						rmb_held = false
+				else:
+					rmb_held = false
 			MOUSE_BUTTON_LEFT:
 				if event.pressed:
 					pressed_at = point
 					dragging = true
 					if not aim.is_empty():
-						issue_at(point, aim, queue)
-						aim = ""
+						var keep_aim := issue_at(point, aim, queue)
+						if not keep_aim:
+							cancel_aim()
 						dragging = false
-						hud.update_snapshot(state, person())
 					elif event.double_click:
 						var id := world.nearest(point, true, me)
 						if id > 0:
@@ -1214,20 +1371,30 @@ func _unhandled_input(event: InputEvent) -> void:
 									world.selected.append(other)
 							world._refresh_rings()
 						dragging = false
-				elif dragging:
-					dragging = false
-					if not queue:
-						world.selected.clear()
-					if point.distance_to(pressed_at) < 6:
-						var id := world.nearest(point, true, me)
-						if id > 0 and id not in world.selected:
-							world.selected.append(id)
-					else:
-						var rect := Rect2(pressed_at, point - pressed_at).abs()
-						for id in world.rows:
-							if world.controllable(id, me) and rect.has_point(world.screen_position(id)) and id not in world.selected:
-								world.selected.append(id)
-					world._refresh_rings()
+				else:
+					minimap_dragging = false
+					if dragging:
+						dragging = false
+						var picked: Array = []
+						if point.distance_to(pressed_at) < 6:
+							var id := world.nearest(point, true, me)
+							if id > 0:
+								picked.append(id)
+						else:
+							var rect := Rect2(pressed_at, point - pressed_at).abs()
+							for id in world.rows:
+								if world.controllable(id, me) and rect.has_point(world.screen_position(id)) and id not in picked:
+									picked.append(id)
+						if not picked.is_empty():
+							if not queue:
+								world.selected.clear()
+							for id in picked:
+								if id not in world.selected:
+									world.selected.append(id)
+							world._refresh_rings()
+						elif world.selected.is_empty() and world.hero_id > 0 and world.rows.has(world.hero_id):
+							world.selected.assign([world.hero_id])
+							world._refresh_rings()
 	if event is InputEventKey and not event.echo:
 		var key: int = event.physical_keycode
 		var arrows := {KEY_LEFT: "LEFT", KEY_RIGHT: "RIGHT", KEY_UP: "UP", KEY_DOWN: "DOWN"}
@@ -1241,18 +1408,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.ctrl_pressed:
 				groups[number] = world.selected.duplicate()
 			elif event.alt_pressed:
-				world.selected.assign(groups.get(number, []).filter(func(id): return world.controllable(id, me)))
-				world._refresh_rings()
+				var valid_group: Array = groups.get(number, []).filter(func(id): return world.controllable(id, me))
+				if not valid_group.is_empty():
+					world.selected.assign(valid_group)
+					world._refresh_rings()
 			elif number <= 6:
 				use_item(number - 1)
 			return
 		match key:
 			KEY_F1:
-				world.selected.assign([world.hero_id])
-				world._refresh_rings()
+				world.center_on_hero()
 			KEY_S:
+				if not aim.is_empty():
+					cancel_aim()
+				rmb_held = false
 				group_order("stop", {}, event.shift_pressed)
 			KEY_H:
+				if not aim.is_empty():
+					cancel_aim()
+				rmb_held = false
 				group_order("hold", {}, event.shift_pressed)
 			KEY_A:
 				begin_aim("attackMove")
@@ -1274,50 +1448,66 @@ func _unhandled_input(event: InputEvent) -> void:
 				if aim.is_empty():
 					open_panel("Меню")
 				else:
-					aim = ""
-					hud.update_snapshot(state, person())
+					cancel_aim()
 			_:
 				if key in arrows and world.rows.has(world.hero_id):
 					var r: Dictionary = world.rows[world.hero_id]
 					var d: Vector2 = {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.DOWN, KEY_DOWN: Vector2.UP}[key]
 					group_order("move", {"x": r.x + d.x * 180, "y": r.y + d.y * 180}, event.shift_pressed)
 				else:
-					var actor: Dictionary = world.rows.get(world.selected.front(), {}) if not world.selected.is_empty() else {}
-					var bindings: Array = actor.control.skills if actor.get("control") is Dictionary else person().get("skills", [])
-					for skill in bindings:
-						if not skill.passive and skill.key == OS.get_keycode_string(key):
-							choose_cast(skill)
-							break
+					var key_name := OS.get_keycode_string(key).to_upper()
+					if not key_name.is_empty():
+						for skill in active_skills():
+							if not skill.get("passive", false) and str(skill.get("key", "")).to_upper() == key_name:
+								choose_cast(skill, event.alt_pressed)
+								break
 
-func issue_at(point: Vector2, kind: String, queue: bool) -> void:
+func issue_at(point: Vector2, kind: String, queue: bool) -> bool:
+	last_move_was_ground = false
 	var map := world.ground_point(point)
 	var fields := {"x": map.x, "y": map.y}
-	var target := world.nearest(point, false, me, kind == "move")
+	var units_only := kind in ["cast", "use"]
+	var target := world.nearest(point, false, me, kind == "move", units_only)
 	if kind == "move" and target == tactician.get("id", 0):
 		open_panel("Тактик")
-		return
+		return false
 	if target > 0 and kind in ["move", "cast", "use"]:
 		fields.target = target
+	var click_pos := Vector3(map.x / world.SCALE, world.floor_height(map.x, map.y), -map.y / world.SCALE)
+	if target > 0 and world.targets.has(target):
+		click_pos = world.targets[target]
 	if kind == "use":
 		fields.slot = aimed_slot
 		order(kind, fields)
+		world.effects.emit_cast_ping(click_pos)
+		return false
 	elif kind == "cast":
+		var sk := aimed_skill()
+		var is_unit_only: bool = sk.get("point") != null and int(sk.get("point")) == 1
+		if is_unit_only and target <= 0:
+			show_notice("Укажите бойца для способности")
+			return true
+		if str(sk.get("key", "")).to_upper() == "R":
+			speak("ultimate")
+		var caster_id := active_caster_id()
 		fields.id = cast_id
-		fields.actor = world.selected.front() if world.selected.size() else 0
+		fields.actor = caster_id if caster_id > 0 else 0
 		order(kind, fields)
+		world.effects.emit_cast_ping(click_pos)
+		return false
 	else:
+		last_move_was_ground = (kind == "move" and target <= 0)
 		group_order(kind, fields, queue)
-		var is_enemy := kind == "attackMove" or (target > 0 and int(world.rows.get(target, {}).get("p", me)) >= 6)
-		var click_pos := Vector3(map.x / world.SCALE, world.floor_height(map.x, map.y), -map.y / world.SCALE)
-		if target > 0 and world.targets.has(target):
-			click_pos = world.targets[target]
+		var is_enemy := kind == "attackMove" or (target > 0 and world.is_enemy_row(world.rows.get(target, {}), me))
 		world.effects.emit_click(click_pos, is_enemy)
+		return false
 
-func group_order(kind: String, fields: Dictionary, queue: bool) -> void:
-	if kind == "attackMove" or (fields.has("target") and world.rows.get(fields.target, {}).get("p", me) != me):
-		speak("attack", 2)
-	else:
-		speak("order", 3)
+func group_order(kind: String, fields: Dictionary, queue: bool, silent := false) -> void:
+	if not silent:
+		if kind == "attackMove" or (fields.has("target") and world.is_enemy_row(world.rows.get(fields.target, {}), me)):
+			speak("attack", 2)
+		else:
+			speak("order", 3)
 	for id in world.selected if world.selected.size() else [world.hero_id]:
 		if world.controllable(id, me):
 			var payload := fields.duplicate()
@@ -1326,10 +1516,15 @@ func group_order(kind: String, fields: Dictionary, queue: bool) -> void:
 
 func use_item(slot: int) -> void:
 	var p := person()
-	if not p.has("inv") or p.inv[slot] == null:
+	if not p.has("inv") or slot < 0 or slot >= p.inv.size() or p.inv[slot] == null:
 		return
-	if catalog.get("items", {}).get(p.inv[slot].id, {}).get("aimed", false):
-		aimed_slot = slot
-		begin_aim("use")
+	var entry_item: Dictionary = p.inv[slot]
+	if float(entry_item.get("cd", 0)) > 0.1:
+		show_notice("Перезарядка · %d с" % ceili(float(entry_item.cd)))
+		return
+	if catalog.get("items", {}).get(entry_item.id, {}).get("aimed", false):
+		set_aim("use", "", slot)
 	else:
+		if not aim.is_empty():
+			cancel_aim()
 		order("use", {"slot": slot})

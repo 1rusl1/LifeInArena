@@ -15,7 +15,11 @@ const imagePath = (value) => {
   const name = localPath(value);
   return name && /\.(?:png|webp|jpe?g)$/i.test(name) ? name : null;
 };
-const slots = { E00C: { 2: "PS01", 3: "PS02", 4: "PS03" }, H00M: { 2: "TZ01", 3: "TZ02", 4: "TZ03" } };
+const slots = {
+  E00C: { 2: "PS01", 3: "PS02", 4: "PS03" },
+  H00M: { 2: "TZ01", 3: "TZ02", 4: "TZ03" },
+  H018: { 1: "KH01", 2: "KH02", 3: "KH03", 4: "KH04" },
+};
 
 function parseHeroSkins(input) {
   const skins = {};

@@ -295,6 +295,7 @@ module.exports = function actors(e) {
       if (k === "slowAttack") haste -= b.power;
       if (k === "movePercent") speedBuff += b.power;
       if (k === "manaRegen") manaRegen += b.power;
+      if (k === "busPassenger") attackRange += b.power;
     }
     for (const id of list(u.def.upgrades)) {
       const up = data.upgrades[id],

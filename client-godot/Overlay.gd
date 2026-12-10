@@ -20,8 +20,12 @@ func _draw() -> void:
 	hazards()
 	var own = arena.person()
 	var mouse := get_local_mouse_position()
-	var hover: int = world.nearest(mouse, false, arena.me, false)
-	world.hovered_id = hover
+	var units_only: bool = arena.aim in ["cast", "use"]
+	var hover: int = world.nearest(mouse, false, arena.me, false, units_only)
+	if hover != world.hovered_id:
+		world.hovered_id = hover
+		world._refresh_rings()
+	draw_aim_indicator(mouse, hover)
 	var all_bars := Input.is_key_pressed(KEY_ALT)
 	var font := ThemeDB.fallback_font
 	for id in world.rows:
@@ -89,11 +93,130 @@ func polygon_on_ground(points: PackedVector2Array, tint: Color) -> void:
 	shape.append(shape[0])
 	draw_polyline(shape, Color(tint, 0.92), 2.0, true)
 
-func ring(center: Vector2, radius: float, color: Color) -> void:
+func ring(center: Vector2, radius: float, color: Color, width := 2.2) -> void:
 	var points := PackedVector2Array()
 	for i in 33:
 		points.append(project_point(center + Vector2.from_angle(TAU * i / 32.0) * radius))
-	draw_polyline(points, color, 2.2, true)
+	draw_polyline(points, color, width, true)
+
+func filled_ring(center: Vector2, radius: float, fill: Color, edge: Color, width := 2.2) -> void:
+	var points := PackedVector2Array()
+	for i in 32:
+		points.append(project_point(center + Vector2.from_angle(TAU * i / 32.0) * radius))
+	draw_colored_polygon(points, fill)
+	points.append(points[0])
+	draw_polyline(points, edge, width, true)
+
+func draw_reticle_ticks(screen_pt: Vector2, radius: float, color: Color) -> void:
+	for dir in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_line(screen_pt + dir * (radius - 5.0), screen_pt + dir * (radius + 5.0), color, 2.0, true)
+
+func draw_aim_indicator(mouse: Vector2, hover: int) -> void:
+	var aim_kind: String = arena.aim
+	if aim_kind.is_empty():
+		return
+	if map_box.has_point(mouse):
+		return
+	if arena.hud and arena.hud.parts.has("bottom") and is_instance_valid(arena.hud.parts.bottom) and arena.hud.parts.bottom.get_global_rect().has_point(mouse):
+		return
+	var world = arena.world
+	var mouse_world: Vector2 = world.ground_point(mouse)
+	if aim_kind == "attackMove":
+		filled_ring(mouse_world, 54.0, Color("#f0764928"), Color("#f07649e6"), 2.2)
+		draw_reticle_ticks(project_point(mouse_world), 14.0, Color("#ffb08f"))
+		return
+	if aim_kind == "patrol":
+		filled_ring(mouse_world, 54.0, Color("#64d8be28"), Color("#64d8bee6"), 2.2)
+		draw_reticle_ticks(project_point(mouse_world), 14.0, Color("#8ef2db"))
+		return
+	if aim_kind == "use":
+		if hover > 0 and world.rows.has(hover):
+			var hr: Dictionary = world.rows[hover]
+			var hpos := Vector2(hr.x, hr.y)
+			filled_ring(hpos, 64.0, Color("#f5d47a2e"), Color("#f5d47ae8"), 2.4)
+			draw_reticle_ticks(world.screen_position(hover), 18.0, Color("#ffe8a3"))
+		else:
+			filled_ring(mouse_world, 54.0, Color("#f5d47a22"), Color("#f5d47ad8"), 2.0)
+			draw_reticle_ticks(project_point(mouse_world), 13.0, Color("#f5d47a"))
+		return
+	if aim_kind != "cast":
+		return
+	var skill: Dictionary = arena.aimed_skill()
+	if skill.is_empty():
+		return
+	var caster_id: int = arena.active_caster_id()
+	var caster: Dictionary = world.rows.get(caster_id, {})
+	var has_caster := caster.has("x") and caster.has("y")
+	var caster_pos := Vector2(float(caster.get("x", 0.0)), float(caster.get("y", 0.0)))
+	var skill_range := float(skill.get("range", 0.0))
+	var skill_area := float(skill.get("area", 0.0))
+	var is_dir := bool(skill.get("direction", false))
+	var is_unit_only: bool = skill.get("point") != null and int(skill.get("point")) == 1
+
+	var target_pos := mouse_world
+	if not is_dir and hover > 0 and world.rows.has(hover):
+		target_pos = Vector2(float(world.rows[hover].x), float(world.rows[hover].y))
+	var dist := caster_pos.distance_to(target_pos) if has_caster else 0.0
+	var in_range := (not has_caster) or skill_range <= 0.0 or is_dir or dist <= skill_range + 45.0
+
+	# 1. Cast range ring around caster
+	if has_caster and skill_range > 0.0 and skill_range < 4000.0:
+		var range_col := Color("#7ae4f599") if in_range else Color("#e8c07a88")
+		ring(caster_pos, skill_range, range_col, 1.8)
+
+	# 2. Directional cone or line corridor
+	if is_dir and has_caster:
+		var dir := (mouse_world - caster_pos)
+		if dir.length_squared() < 1.0:
+			dir = Vector2.from_angle(deg_to_rad(float(caster.get("f", 90.0))))
+		else:
+			dir = dir.normalized()
+		var reach := skill_range if skill_range > 0.0 else (skill_area if skill_area > 0.0 else 450.0)
+		if str(skill.get("id", "")) == "PS02":
+			var cone_pts := PackedVector2Array([caster_pos])
+			var base_ang := dir.angle()
+			var half_arc := deg_to_rad(70.0)
+			for i in 17:
+				var a := base_ang - half_arc + (2.0 * half_arc) * (float(i) / 16.0)
+				cone_pts.append(caster_pos + Vector2.from_angle(a) * reach)
+			polygon_on_ground(cone_pts, Color("#7ae4f538"))
+		else:
+			var half_w := maxf(48.0, skill_area * 0.5)
+			var side := dir.orthogonal() * half_w
+			var tip_base := caster_pos + dir * maxf(60.0, reach - 70.0)
+			var tip := caster_pos + dir * reach
+			polygon_on_ground(PackedVector2Array([
+				caster_pos - side,
+				tip_base - side,
+				tip,
+				tip_base + side,
+				caster_pos + side,
+			]), Color("#7ae4f538"))
+		return
+
+	# 3. Walk-into-range guide line if aiming outside cast range
+	if has_caster and not in_range and skill_range > 0.0 and skill_range < 4000.0:
+		var dir := (target_pos - caster_pos).normalized()
+		var edge_pt := caster_pos + dir * skill_range
+		draw_line(project_point(edge_pt), project_point(target_pos), Color("#e8c07a99"), 1.6, true)
+
+	# 4. AoE ground circle or target reticle
+	if skill_area > 0.0:
+		var fill_col := Color("#7ae4f530") if in_range else Color("#e8c07a28")
+		var edge_col := Color("#7ae4f5e6") if in_range else Color("#e8c07ad8")
+		filled_ring(target_pos, skill_area, fill_col, edge_col, 2.3)
+		draw_reticle_ticks(project_point(target_pos), 12.0, edge_col)
+		if hover > 0 and world.rows.has(hover):
+			draw_reticle_ticks(world.screen_position(hover), 18.0, Color("#ffffffcc"))
+	elif hover > 0 and world.rows.has(hover):
+		var is_enemy: bool = world.is_enemy_row(world.rows[hover], arena.me)
+		var lock_col := Color("#ff9c6e") if is_enemy else Color("#7ae4f5")
+		filled_ring(target_pos, 64.0, Color(lock_col.r, lock_col.g, lock_col.b, 0.22), lock_col, 2.5)
+		draw_reticle_ticks(world.screen_position(hover), 19.0, lock_col)
+	else:
+		var ret_col := Color("#e8c07ad0") if (is_unit_only or not in_range) else Color("#7ae4f5d8")
+		filled_ring(target_pos, 52.0, Color(ret_col.r, ret_col.g, ret_col.b, 0.16), ret_col, 2.0)
+		draw_reticle_ticks(project_point(target_pos), 13.0, ret_col)
 
 func hazards() -> void:
 	var state: Dictionary = arena.state

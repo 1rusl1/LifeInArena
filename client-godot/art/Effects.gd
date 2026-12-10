@@ -18,6 +18,9 @@ const ELEMENT_COLORS := {
 	"shield": Color("#f0c869"),
 	"ponoAura": Color("#9bc53d"),
 	"phone": Color("#f5b952"),
+	"busCharge": Color("#f2a944"),
+	"busHit": Color("#e8743b"),
+	"busSlam": Color("#f5c258"),
 	"arcane": Color("#7fa6ff"),
 }
 
@@ -78,6 +81,9 @@ func emit_click(world_pos: Vector3, is_attack := false) -> void:
 	var col := Color("#f07649") if is_attack else Color("#82e9ba")
 	emit_ring(world_pos, col, 0.22, 0.72 if is_attack else 0.62, 0.34, 0.78)
 
+func emit_cast_ping(world_pos: Vector3) -> void:
+	emit_ring(world_pos, Color("#7ae4f5"), 0.20, 0.85, 0.32, 0.76)
+
 func emit_pillar(where: Vector3, color: Color, height := 2.4, radius := 0.42, duration := 0.45) -> void:
 	var pillar := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
@@ -130,8 +136,12 @@ func emit_skill(id: String, where: Vector3, tint := "", heading := 0.0, color_ke
 
 	var col := _effect_color(id, color_key, tint)
 	var ground := Vector3(where.x, where.y - 0.35, where.z)
-	emit_ring(ground, col, 0.28, 1.45, 0.48, 0.76)
-	if color_key in ["heal", "motherHeal", "shield"] or id in ["A01G", "A0G4", "A02I", "TZ02", "TZ03", "PS02", "PS03", "A01J"]:
+	if id == "KH03" or color_key == "busSlam":
+		emit_ring(ground, col, 0.45, 4.4, 0.62, 0.66)
+		emit_ring(ground, Color("#ffe39a"), 0.25, 2.8, 0.48, 0.78)
+	else:
+		emit_ring(ground, col, 0.28, 1.85 if id in ["KH01", "KH04"] else 1.45, 0.48, 0.76)
+	if color_key in ["heal", "motherHeal", "shield"] or id in ["A01G", "A0G4", "A02I", "TZ02", "TZ03", "PS02", "PS03", "A01J", "KH02"]:
 		emit_pillar(ground, col, 1.8, 0.35, 0.42)
 
 func apply(events: Array, world: Node3D) -> void:

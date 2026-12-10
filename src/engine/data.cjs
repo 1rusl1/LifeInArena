@@ -6,7 +6,12 @@ const root = path.join(__dirname, "../content");
 const data = JSON.parse(
   zlib.gunzipSync(fs.readFileSync(path.join(root, "objects.json.gz"))),
 );
-Object.assign(data.abilities, require("../content/pono-abilities.json"), require("../content/tanya-abilities.json"));
+Object.assign(
+  data.abilities,
+  require("../content/pono-abilities.json"),
+  require("../content/tanya-abilities.json"),
+  require("../content/khalyapov-abilities.json"),
+);
 const constant = (name, fallback) => Number(data.misc.Misc[name] ?? fallback);
 function groundHeight(x, y) {
   const t = data.terrain,

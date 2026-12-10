@@ -2,8 +2,10 @@ extends Node3D
 
 const TEAM_MODELS := {
 	"E00C": "res://art/heroes/pono_sina.glb",
-	"H00M": "res://art/heroes/tanya_zabraeva.glb"
+	"H00M": "res://art/heroes/tanya_zabraeva.glb",
+	"H018": "res://art/heroes/kapitan_khalyapov.glb"
 }
+const LIAZ_BUS_MODEL := "res://art/heroes/liaz_bus.glb"
 
 const SCALE := 80.0
 const TEAM := [Color("#da6456"), Color("#70a6ed"), Color("#64d8be"), Color("#ad8be3"), Color("#f0cd59"), Color("#ed9a65")]
@@ -27,6 +29,10 @@ var hero_id := -1
 var zoom := 19.0
 var elapsed := 0.0
 var focus := Vector3.ZERO
+var camera_follow := true
+var is_clans := false
+var player_count := 1
+var aiming_cast := false
 var initialized := false
 var material_cache := {}
 var ring_mat_cache := {}
@@ -334,7 +340,9 @@ func shape(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, size: Vector3
 
 func apply(snapshot: Dictionary, index: int) -> void:
 	elapsed = 0
-	if index >= 0 and index < snapshot.players.size():
+	is_clans = snapshot.get("clans") is Array
+	player_count = snapshot.get("players", []).size()
+	if index >= 0 and index < player_count:
 		hero_id = int(snapshot.players[index].get("uid", -1))
 	var incoming := {}
 	for group in ["units", "props", "loot"]:
@@ -354,6 +362,17 @@ func apply(snapshot: Dictionary, index: int) -> void:
 			if actors[id].has_meta("maternity"):
 				var dress: MeshInstance3D = actors[id].get_meta("maternity")
 				dress.set_blend_shape_value(0, clampf((float(row.get("belly", 1)) - 1.0) / 0.4, 0.0, 1.0))
+			if actors[id].has_meta("bus_root"):
+				var away := bool(row.get("busAway", false))
+				actors[id].get_meta("bus_root").visible = not away
+				var rider: Node3D = actors[id].get_meta("rider_root")
+				if rider:
+					rider.position.y = 0.72 if away else float(actors[id].get_meta("rider_rest_y"))
+					var tl := rider.find_child("ThighL", true, false) as Node3D
+					var tr := rider.find_child("ThighR", true, false) as Node3D
+					if tl and tr:
+						tl.rotation = Vector3(0.18, 0.0, -0.78) if away else Vector3.ZERO
+						tr.rotation = Vector3(0.18, 0.0, 0.78) if away else Vector3.ZERO
 			if actors[id].has_meta("ice_ring"):
 				actors[id].get_meta("ice_ring").visible = bool(row.get("locked", false))
 			var action = row.get("a", "idle")
@@ -391,12 +410,18 @@ func _refresh_rings() -> void:
 		var p := int(r.get("p", 11))
 		var is_selected: bool = id in selected
 		var is_hovered: bool = id == hovered_id
-		if is_selected:
+		if aiming_cast and is_hovered:
+			ring.material_override = _ring_material(Color("#7ae4f5"), 0.14)
+			ring.scale = Vector3.ONE * (0.82 if r.get("boss", false) else 0.72)
+		elif is_selected:
 			ring.material_override = _ring_material(Color("#82e9ba"), 0.09)
 			ring.scale = Vector3.ONE * 0.68
 		elif r.get("motherGuard", false):
 			ring.material_override = _ring_material(Color("#ffd970"), 0.09)
 			ring.scale = Vector3.ONE * 0.64
+		elif r.get("busPassenger", false):
+			ring.material_override = _ring_material(Color("#78e3ff"), 0.10)
+			ring.scale = Vector3.ONE * 0.66
 		elif p < 6:
 			var c: Color = TEAM[p % TEAM.size()]
 			ring.material_override = _ring_material(Color(c.r, c.g, c.b, 0.85 if is_hovered else 0.65), 0.08)
@@ -413,6 +438,15 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 	var color := Color("#a83f37")
 	if row.has("p") and row.p >= 0 and row.p < TEAM.size():
 		color = TEAM[int(row.p)]
+	if row.get("form") == "liaz_bus":
+		if ResourceLoader.exists(LIAZ_BUS_MODEL):
+			if not model_cache.has(LIAZ_BUS_MODEL):
+				model_cache[LIAZ_BUS_MODEL] = load(LIAZ_BUS_MODEL)
+			var bus: Node3D = model_cache[LIAZ_BUS_MODEL].instantiate()
+			_attach_model(holder, bus, row, {"scale": 0.96}, false)
+			if holder.has_meta("motion"):
+				holder.get_meta("motion").show_action("walk", 1.0, false)
+		return holder
 	if row.get("form") == "tactician":
 		var figure: Node3D = preload("res://content/models/Mage.glb").instantiate()
 		_attach_model(holder, figure, row, {}, false)
@@ -490,7 +524,7 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 				model_cache[path] = load(path)
 			model = model_cache[path].instantiate()
 	if model:
-		_attach_model(holder, model, row, descriptor, models.get("heroes", {}).has(row.t))
+		_attach_model(holder, model, row, descriptor, models.get("heroes", {}).has(row.t) and not (team_skin and row.t == "H018"))
 	elif descriptor.get("external", false):
 		_load_mod.call_deferred(weakref(holder), row, descriptor)
 	else:
@@ -499,6 +533,13 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 		var dress := model.find_child("maternity", true, false) as MeshInstance3D
 		if dress:
 			holder.set_meta("maternity", dress)
+	if team_skin and model and row.t == "H018":
+		var bus_root := model.find_child("BusRoot", true, false) as Node3D
+		var rider_root := model.find_child("RiderRoot", true, false) as Node3D
+		if bus_root and rider_root:
+			holder.set_meta("bus_root", bus_root)
+			holder.set_meta("rider_root", rider_root)
+			holder.set_meta("rider_rest_y", rider_root.position.y)
 	if int(row.get("p", 11)) < 6:
 		var look: Dictionary = descriptor.get("look", {})
 		if not look.is_empty() and not team_skin:
@@ -545,22 +586,71 @@ func _costume_anchor(holder: Node3D, model: Node3D, bone: String) -> Node3D:
 func screen_position(id: int) -> Vector2:
 	return camera.unproject_position(actors[id].position + Vector3.UP * 0.65)
 
-func nearest(point: Vector2, own_only := false, owner := -1, skip_allies := false) -> int:
-	var distance := 38.0
+func is_enemy_row(r: Dictionary, owner: int) -> bool:
+	if r.has("form") or not r.has("p"):
+		return false
+	var p := int(r.get("p", 11))
+	if p >= 6:
+		return true
+	if is_clans and owner >= 0 and player_count >= 2:
+		var half := maxi(1, floori(player_count / 2.0))
+		return (owner < half) != (p < half)
+	return false
+
+func nearest(point: Vector2, own_only := false, owner := -1, skip_allies := false, units_only := false) -> int:
+	var best_score := 999999.0
 	var best := -1
 	for id in actors:
 		var r: Dictionary = rows.get(id, {})
 		if r.get("dead", false):
 			continue
+		var is_prop := r.has("form")
+		var is_loot := not r.has("p") and not is_prop
+		if units_only and (is_prop or is_loot):
+			continue
 		if own_only and not controllable(id, owner):
 			continue
-		if skip_allies and owner >= 0 and int(r.get("p", 11)) == owner and r.get("form", "") != "tactician":
+		if skip_allies and owner >= 0 and r.has("p") and not is_enemy_row(r, owner) and r.get("form", "") != "tactician":
 			continue
+		var max_dist := 60.0 if r.get("boss", false) else (38.0 if (is_prop or is_loot) else 46.0)
 		var d := point.distance_to(screen_position(id))
-		if d < distance:
-			distance = d
+		if d >= max_dist:
+			continue
+		var score := d
+		if skip_allies:
+			if is_enemy_row(r, owner):
+				score -= 14.0
+			elif is_loot or r.get("form", "") == "tactician":
+				score -= 8.0
+		elif units_only:
+			if is_enemy_row(r, owner):
+				score -= 8.0
+			elif id == hero_id:
+				score += 10.0
+		if score < best_score:
+			best_score = score
 			best = id
 	return best
+
+func clamp_focus(pos: Vector3) -> Vector3:
+	return Vector3(clampf(pos.x, -44.0, 44.0), pos.y, clampf(pos.z, -44.0, 48.0))
+
+func focus_on(pos: Vector3, follow := false) -> void:
+	camera_follow = follow
+	focus = clamp_focus(pos)
+
+func pan_camera(screen_delta: Vector2) -> void:
+	camera_follow = false
+	var speed := zoom * 0.0022
+	focus = clamp_focus(focus + Vector3(-screen_delta.x * speed, 0.0, -screen_delta.y * speed * 1.25))
+
+func center_on_hero() -> void:
+	if hero_id > 0 and rows.has(hero_id):
+		selected.assign([hero_id])
+		_refresh_rings()
+	camera_follow = true
+	if actors.has(hero_id):
+		focus = clamp_focus(actors[hero_id].position)
 
 func controllable(id: int, owner: int) -> bool:
 	var r: Dictionary = rows.get(id, {})
@@ -616,9 +706,10 @@ func _process(delta: float) -> void:
 		var t := Time.get_ticks_msec() * 0.005 + float(f.phase)
 		n.position.y = float(f.y) + 0.04 * sin(t)
 		n.scale = Vector3(0.34 + 0.05 * sin(t * 1.7), 0.62 + 0.14 * cos(t * 2.1), 0.34 + 0.05 * sin(t * 1.7))
-	var id = selected.front() if selected.size() else hero_id
-	if actors.has(id):
-		focus = focus.lerp(actors[id].position, 1.0 - exp(-8.0 * delta))
+	if camera_follow:
+		var id = selected.front() if selected.size() else hero_id
+		if actors.has(id):
+			focus = focus.lerp(actors[id].position, 1.0 - exp(-8.0 * delta))
 	_position_camera()
 
 func set_preview(enabled: bool) -> void:
@@ -668,6 +759,8 @@ func reset_match() -> void:
 	selected.clear()
 	hovered_id = -1
 	hero_id = -1
+	camera_follow = true
+	aiming_cast = false
 	initialized = false
 	effects.last_event = -1
 

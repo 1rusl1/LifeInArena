@@ -169,6 +169,7 @@ module.exports = function combat(e) {
       v.invul ||
       v.abilities?.Avul ||
       v.buffs?.immune ||
+      (v.buffs?.busPassenger && v.buffs.busPassenger.until > e.time) ||
       !Number.isFinite(amount) ||
       amount === 0 ||
       e.depth > 22
@@ -426,6 +427,51 @@ module.exports = function combat(e) {
       land,
     );
   }
+  function knockback(v, dx, dy, dist) {
+    if (!v || v.dead || v.def?.isbldg) return;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const steps = 4;
+    let cx = v.x, cy = v.y;
+    for (let i = 1; i <= steps; i++) {
+      const nx = cx + (ux * dist) / steps, ny = cy + (uy * dist) / steps;
+      if (!navigation.walkable(nx, ny)) break;
+      cx = nx; cy = ny;
+    }
+    if (cx !== v.x || cy !== v.y) e.move(v.id, cx, cy);
+  }
+  function findBusAlly(u, target, x, y, range) {
+    const valid = (o) =>
+      o?.kind === "unit" &&
+      o !== u &&
+      !o.dead &&
+      !o.hidden &&
+      !o.abilities?.Aloc &&
+      !o.def?.isbldg &&
+      o.def?.weapsOn &&
+      e.api.IsPlayerAlly(u.owner, o.owner) &&
+      distance(u, o) <= range + 80;
+    const t = obj(target);
+    if (valid(t)) return t;
+    const candidates = [...e.units.values()]
+      .filter((o) => valid(o) && Math.hypot(o.x - x, o.y - y) <= 240)
+      .sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0) || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    return candidates[0] || null;
+  }
+  function dismountPassenger(driver) {
+    if (!driver?.busPassengerId) return;
+    const p = e.units.get(driver.busPassengerId);
+    driver.busPassengerId = 0;
+    if (!p) return;
+    delete p.buffs.busPassenger;
+    p.fly = 0;
+    e.api.invalidate(p);
+    if (!p.dead && !driver.dead) {
+      const rad = ((driver.facing || 0) + 90) * Math.PI / 180;
+      const nx = driver.x + Math.cos(rad) * 55, ny = driver.y + Math.sin(rad) * 55;
+      if (navigation.walkable(nx, ny)) e.move(p.id, nx, ny);
+    }
+  }
   function abilityEffect(u, a, l, target, x, y) {
     const v = obj(target),
       A = asNum(a, "DataA", l),
@@ -462,6 +508,94 @@ module.exports = function combat(e) {
       for (const id of list(field(a, "BuffID", l, ""))) buff(who, id, duration);
     };
     switch (a.code) {
+      case "KHgs": {
+        const s = e.api.calc(u);
+        let dx = x - u.x, dy = y - u.y;
+        const len = Math.hypot(dx, dy);
+        if (len > 1) { dx /= len; dy /= len; }
+        else {
+          const rad = (u.facing || 0) * Math.PI / 180;
+          dx = Math.cos(rad); dy = Math.sin(rad);
+        }
+        u.facing = (Math.atan2(dy, dx) * 180) / Math.PI;
+        u.goal = null; u.route = null; u.target = 0;
+        u.busCharge = {
+          dx,
+          dy,
+          remaining: C || 700,
+          speed: 1250,
+          area: area || 165,
+          dmg: A + B * (s.agi || 0),
+          stun: duration || 1.0,
+          hit: new Set(),
+        };
+        break;
+      }
+      case "KHrd": {
+        const ally = findBusAlly(u, target, x, y, asNum(a, "Rng", l) || 500);
+        if (!ally) break;
+        if (u.busPassengerId && u.busPassengerId !== ally.id) dismountPassenger(u);
+        buff(ally, "busPassenger", duration || A || 6, B || 140);
+        ally.buffs.busPassenger.driver = u.id;
+        u.busPassengerId = ally.id;
+        ally.goal = null;
+        ally.route = null;
+        e.move(ally.id, u.x, u.y);
+        ally.fly = 105;
+        e.fx("spell", ally.x, ally.y, ally.id, "shield", u.id, "KH02");
+        break;
+      }
+      case "KHst": {
+        const s = e.api.calc(u);
+        const dmg = A + B * (s.agi || 0);
+        for (const other of enemies(u, area || 350)) {
+          magic(other, dmg);
+          buff(other, "stun", duration || 1.8);
+        }
+        e.fx("spell", u.x, u.y, u.id, "busSlam", u.id, "KH03");
+        break;
+      }
+      case "KHul": {
+        dismountPassenger(u);
+        const s = e.api.calc(u);
+        let dx = x - u.x, dy = y - u.y;
+        const clickDist = Math.hypot(dx, dy);
+        if (clickDist > 1) { dx /= clickDist; dy /= clickDist; }
+        else {
+          const rad = (u.facing || 0) * Math.PI / 180;
+          dx = Math.cos(rad); dy = Math.sin(rad);
+        }
+        const maxDist = C || 950;
+        const travel = clickDist >= 250 ? Math.min(maxDist, Math.max(520, clickDist)) : maxDist * 0.85;
+        e.busMissions ||= [];
+        e.busSeq = (e.busSeq || 0) + 1;
+        const mission = {
+          id: e.busSeq,
+          ownerId: u.id,
+          x: u.x,
+          y: u.y,
+          ox: u.x,
+          oy: u.y,
+          tx: u.x + dx * travel,
+          ty: u.y + dy * travel,
+          dx,
+          dy,
+          facing: (Math.atan2(dy, dx) * 180) / Math.PI,
+          speed: 1150,
+          area: area || 220,
+          dmg: A + B * (s.agi || 0),
+          stun: duration || 1.5,
+          phase: "out",
+          elapsed: 0,
+          hitOut: new Set(),
+          hitBack: new Set(),
+        };
+        u.busMission = mission;
+        u.busCharge = null;
+        e.busMissions.push(mission);
+        e.fx("spell", u.x, u.y, u.id, "busCharge", u.id, "KH04", Math.atan2(dy, dx));
+        break;
+      }
       case "TZgr":
         buff(u, "motherGuard", duration, A);
         u.buffs.motherGuard.heal = B;
@@ -1089,8 +1223,12 @@ module.exports = function combat(e) {
     x = Number.isFinite(x) ? x : (t.x ?? u.x);
     y = Number.isFinite(y) ? y : (t.y ?? u.y);
     const range = asNum(a, "Rng", l);
+    if (["KHgs", "KHrd", "KHst", "KHul"].includes(a.code) && u.busMission)
+      return false;
+    if (a.code === "KHrd" && !findBusAlly(u, target, x, y, range || 500))
+      return false;
     if (
-      !options.script && a.code !== "PSbl" &&
+      !options.script && !["PSbl", "KHgs", "KHul"].includes(a.code) &&
       range > 0 &&
       Math.hypot(x - u.x, y - u.y) > range + 65
     )
@@ -1098,9 +1236,10 @@ module.exports = function combat(e) {
     u.mp -= cost;
     u.cooldowns[id] = e.time + asNum(a, "Cool", l);
     u.attackSerial++;
-    u.animation = "cast";
-    u.animUntil = e.time + 0.6;
-    u.facing = (Math.atan2(y - u.y, x - u.x) * 180) / Math.PI;
+    u.animation = a.code === "KHgs" ? "walk" : "cast";
+    u.animUntil = e.time + (a.code === "KHgs" ? 0.35 : 0.6);
+    if (x !== u.x || y !== u.y)
+      u.facing = (Math.atan2(y - u.y, x - u.x) * 180) / Math.PI;
     const ctx = {
       GetSpellAbilityUnit: h,
       GetSpellAbilityId: four(id),
@@ -1120,7 +1259,10 @@ module.exports = function combat(e) {
     } else abilityEffect(u, a, l, target, x, y);
     if (a.code === "PSbl")
       e.fx("spell", u.x, u.y, target, "arcane", h, id, Math.atan2(y-u.y, x-u.x));
-    else e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h, id);
+    else if (a.code === "KHgs")
+      e.fx("spell", u.x, u.y, h, "busCharge", h, id, Math.atan2(y - u.y, x - u.x));
+    else if (!["KHrd", "KHst", "KHul"].includes(a.code))
+      e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h, id);
     e.event("SPELL_FINISH", h, ctx);
     e.event("SPELL_ENDCAST", h, ctx);
     return true;
@@ -1281,6 +1423,8 @@ module.exports = function combat(e) {
         unit.dead ||
         unit.hidden ||
         unit.paused ||
+        unit.busCharge ||
+        unit.buffs?.busPassenger ||
         unit.pathing === false ||
         unit.abilities.Aloc ||
         !unit.def.weapsOn ||
@@ -1333,10 +1477,19 @@ module.exports = function combat(e) {
       auras.refresh(e);
     }
     for (const u of e.units.values()) {
-      if (u.dead || u.hidden) continue;
+      if (u.dead || u.hidden) {
+        if (u.busPassengerId) dismountPassenger(u);
+        u.busCharge = null;
+        continue;
+      }
       for (const [k, b] of Object.entries(u.buffs))
         if (b.until <= e.time) {
           delete u.buffs[k];
+          if (k === "busPassenger") {
+            u.fly = 0;
+            const driver = e.units.get(b.driver);
+            if (driver?.busPassengerId === u.id) driver.busPassengerId = 0;
+          }
           e.api.invalidate(u);
         }
       if (u.paused) {
@@ -1351,6 +1504,36 @@ module.exports = function combat(e) {
           e.invoke(e.f.hL, u.id, target.id, field(aura, "DataA", auraLevel), 2);
         e.fx("spell", u.x, u.y, u.id, "ponoAura", u.id, "PS01");
       }
+      if (u.busCharge) {
+        if (u.buffs.stun) {
+          u.busCharge = null;
+        } else {
+          const ch = u.busCharge;
+          const stepDist = Math.min(ch.remaining, ch.speed * dt);
+          const nx = u.x + ch.dx * stepDist, ny = u.y + ch.dy * stepDist;
+          if (navigation.walkable(nx, ny)) {
+            e.move(u.id, nx, ny);
+            ch.remaining -= stepDist;
+          } else {
+            ch.remaining = 0;
+          }
+          u.facing = (Math.atan2(ch.dy, ch.dx) * 180) / Math.PI;
+          u.animation = "walk";
+          for (const other of enemies(u, ch.area)) {
+            if (ch.hit.has(other.id)) continue;
+            ch.hit.add(other.id);
+            damage(u.id, other.id, ch.dmg, false, false, 0, 14);
+            buff(other, "stun", ch.stun);
+            // Push enemy forward + slightly aside from the bus path
+            const rx = other.x - u.x, ry = other.y - u.y;
+            const side = rx * -ch.dy + ry * ch.dx >= 0 ? 1 : -1;
+            knockback(other, ch.dx * 0.8 + -ch.dy * side * 0.6, ch.dy * 0.8 + ch.dx * side * 0.6, 155);
+            e.fx("spell", other.x, other.y, other.id, "busHit", u.id, "KH01");
+          }
+          if (ch.remaining <= 0.5) u.busCharge = null;
+          continue;
+        }
+      }
       if (u.buffs.stun) continue;
       const s = e.api.calc(u);
       if (u.hp < s.hp)
@@ -1359,6 +1542,27 @@ module.exports = function combat(e) {
           u.hp + dt * (s.regen + (u.buffs.regen?.power || 0)),
         );
       if (u.mp < s.mp) u.mp = Math.min(s.mp, u.mp + dt * s.manaRegen);
+      if (u.buffs.busPassenger) {
+        // Riding on Captain Khalyapov's bus: cannot walk off, can freely attack enemies in range!
+        u.goal = null;
+        u.route = null;
+        if (!(u.animUntil > e.time)) u.animation = "idle";
+        let t = e.handles.get(u.target);
+        if (t && (!canTarget(t) || !e.api.IsUnitEnemy(t.id, u.owner))) {
+          t = null;
+          u.target = 0;
+        }
+        if (!t && u.def.weapsOn && (u.scanAt || 0) <= e.time) {
+          u.scanAt = e.time + 0.18;
+          t = nearest(u, s.attackRange + 120, s.attackRange);
+          if (t) u.target = t.id;
+        }
+        if (t && canTarget(t) && u.def.weapsOn) {
+          const reach = s.attackRange + (Number(t.def?.collision) || 16);
+          if (distance(u, t) <= reach && e.time >= u.nextAttack) beginAttack(u, t);
+        }
+        continue;
+      }
       if (u.animUntil > e.time && u.animation === "cast") continue;
       if (u.def.auto && u.def.auto !== "_" && (u.nextAuto || 0) <= e.time) {
         u.nextAuto = e.time + 0.4;
@@ -1450,6 +1654,60 @@ module.exports = function combat(e) {
           u.order = 0;
         }
       } else if (t && !canTarget(t)) u.target = 0;
+    }
+    // Sync any bus passengers onto their driver's bus AFTER all driver movement & dashes
+    for (const u of e.units.values()) {
+      if (!u.busPassengerId) continue;
+      const p = e.units.get(u.busPassengerId);
+      if (!p || p.dead || p.hidden || u.dead || u.hidden || !p.buffs.busPassenger || p.buffs.busPassenger.until <= e.time) {
+        dismountPassenger(u);
+      } else {
+        e.move(p.id, u.x, u.y);
+        p.fly = 105;
+      }
+    }
+    // Advance unmanned LIAZ buses launched by Ultimate "Последний рейс"
+    if (e.busMissions?.length) {
+      for (let i = e.busMissions.length - 1; i >= 0; i--) {
+        const m = e.busMissions[i];
+        m.elapsed += dt;
+        const owner = e.units.get(m.ownerId);
+        const targetPt = m.phase === "out"
+          ? { x: m.tx, y: m.ty }
+          : (owner && !owner.dead ? { x: owner.x, y: owner.y } : { x: m.ox, y: m.oy });
+        const dx = targetPt.x - m.x, dy = targetPt.y - m.y;
+        const dist = Math.hypot(dx, dy);
+        const spd = m.phase === "out" ? m.speed : m.speed * 1.1;
+        const stepDist = Math.min(dist, spd * dt);
+        const ux = dist > 1e-4 ? dx / dist : m.dx;
+        const uy = dist > 1e-4 ? dy / dist : m.dy;
+        m.x += ux * stepDist;
+        m.y += uy * stepDist;
+        m.facing = (Math.atan2(uy, ux) * 180) / Math.PI;
+        if (owner) {
+          const hitSet = m.phase === "out" ? m.hitOut : m.hitBack;
+          const mult = m.phase === "out" ? 1 : 0.75;
+          for (const v of e.units.values()) {
+            if (v === owner || hitSet.has(v.id) || !canTarget(v) || !e.api.IsUnitEnemy(v.id, owner.owner))
+              continue;
+            if (Math.hypot(v.x - m.x, v.y - m.y) <= m.area) {
+              hitSet.add(v.id);
+              damage(owner.id, v.id, m.dmg * mult, false, false, 0, 14);
+              buff(v, "stun", m.stun * mult);
+              knockback(v, ux, uy, m.phase === "out" ? 175 : 140);
+              e.fx("spell", v.x, v.y, v.id, "busHit", owner.id, "KH04");
+            }
+          }
+        }
+        if (m.phase === "out" && dist <= Math.max(32, stepDist + 4)) {
+          m.phase = "return";
+          e.fx("spell", m.x, m.y, m.ownerId, "busSlam", m.ownerId, "KH04");
+        } else if (m.phase === "return" && (dist <= 65 || m.elapsed > 4.5)) {
+          if (owner && owner.busMission === m) owner.busMission = null;
+          e.fx("spell", m.x, m.y, m.ownerId, "busCharge", m.ownerId, "KH04");
+          e.busMissions.splice(i, 1);
+        }
+      }
     }
     if (e.ranges.size && e.time >= (e.nextRanges || 0)) {
       e.nextRanges = e.time + 0.2;
