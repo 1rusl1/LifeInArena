@@ -14,7 +14,10 @@ func _ready() -> void:
 	add_child(world)
 	var source: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://content/models.json"))
 	world.catalog={"models":source}
-	world.skins={"E00C":true,"H00M":true}
+	world.skins={
+		"E00C":true,"H00M":true,"H018":true,
+		"E00S":true,"H00R":true,"H00F":true,"H01I":true,"H024":true,"H017":true,"N0A3":true
+	}
 	world.zoom=6
 	world.focus=Vector3.UP
 	var hud:=CanvasLayer.new()
@@ -57,17 +60,34 @@ func _ready() -> void:
 func populate() -> void:
 	ids.clear()
 	id_select.clear()
-	for group in ["heroes","bosses","creeps","items"]:
-		for id in world.catalog.models.get(group,{}):
-			if id in ids: continue
-			ids.append(id)
-			id_select.add_item(id+" · "+group)
+	var custom := [
+		["E00S", "Джонни Наркоман"],
+		["H00R", "Сибагат"],
+		["H00F", "Трактор Закиров"],
+		["H01I", "Сунь Хуй Ляо"],
+		["H024", "Латфуллин Нечистый"],
+		["H017", "Сержант Аглиев"],
+		["N0A3", "Антоха Васильевский"],
+		["H018", "Капитан Халяпов"],
+		["H00M", "Таня Забраева"],
+		["E00C", "Pono Sina"],
+		["form:bio_pigeon", "Био-голубь (призыв Сибагата)"],
+		["form:sanitar", "Санитар (призыв Сибагата)"],
+		["form:zhiguli", "Жигули (ульт Латфуллина)"],
+		["form:liaz_bus", "Автобус ЛИАЗ (ульт Халяпова)"],
+	]
+	for entry in custom:
+		ids.append(entry[0])
+		id_select.add_item(entry[1] + " (" + entry[0].trim_prefix("form:") + ")")
 	show_model(0)
 
 func show_model(index: int) -> void:
 	if actor: actor.queue_free()
-	var id:=ids[index]
-	actor=world._actor({"id":1,"t":id,"p":0 if world.catalog.models.heroes.has(id) else 11,"size":1},"loot" if world.catalog.models.get("items",{}).has(id) else "units")
+	var id := ids[index]
+	if id.begins_with("form:"):
+		actor = world._actor({"id": 1, "t": "H018", "p": 0, "size": 1, "form": id.trim_prefix("form:")}, "units")
+	else:
+		actor = world._actor({"id": 1, "t": id, "p": 0, "size": 1}, "units")
 	world.add_child(actor)
 	show_action(motion_select.selected)
 
