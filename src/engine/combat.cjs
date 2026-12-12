@@ -146,6 +146,7 @@ module.exports = function combat(e) {
     for (const v of e.units.values()) {
       if (
         v === u ||
+        v.kind !== "unit" ||
         !canTarget(v) ||
         (v.buffs?.windwalk && v.buffs.windwalk.until > e.time) ||
         !e.api.IsUnitEnemy(v.id, u.owner)
@@ -1742,6 +1743,8 @@ module.exports = function combat(e) {
     if (name === "stop" || name === "holdposition") {
       u.orderSerial = (u.orderSerial || 0) + 1;
       u.manualHold = false;
+      u.manualTarget = false;
+      u.goalStuck = 0;
       u.goal = null;
       u.route = null;
       u.target = 0;
@@ -1751,6 +1754,8 @@ module.exports = function combat(e) {
     if (["attack", "move", "smart", "attackground", "patrol"].includes(name)) {
       u.orderSerial = (u.orderSerial || 0) + 1;
       u.manualHold = false;
+      u.manualTarget = !!(target && target > 0);
+      u.goalStuck = 0;
       u.order = num;
       u.route = null;
       u.goal = Number.isFinite(x + y) ? { x, y } : null;
@@ -1810,6 +1815,8 @@ module.exports = function combat(e) {
       s.speed * (u.buffs.slow ? Math.max(0.1, 1 - u.buffs.slow.power) : 1);
     const step = Math.min(dist - within, pace * dt);
     u.facing = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const prevX = u.x,
+      prevY = u.y;
     const nx = u.x + (dx / dist) * step,
       ny = u.y + (dy / dist) * step;
     if (ground) {
@@ -1817,6 +1824,18 @@ module.exports = function combat(e) {
       e.move(u.id, pos.x, pos.y);
     } else {
       e.move(u.id, nx, ny);
+    }
+    if (v === u.goal) {
+      const moved = Math.hypot(u.x - prevX, u.y - prevY);
+      if (moved < Math.max(0.25, pace * dt * 0.15)) {
+        u.goalStuck = (u.goalStuck || 0) + dt;
+        if (u.goalStuck >= 0.35) {
+          u.goalStuck = 0;
+          return true;
+        }
+      } else {
+        u.goalStuck = 0;
+      }
     }
     u.animation = "walk";
     return false;
@@ -2073,7 +2092,15 @@ module.exports = function combat(e) {
           continue;
         } else {
           u.pendingCast = null;
-          cast(u.id, command.id, command.target, dest.x, dest.y);
+          if (cast(u.id, command.id, command.target, dest.x, dest.y)) {
+            u.goal = null;
+            u.route = null;
+            u.target = 0;
+            u.order = 0;
+            u.manualHold = false;
+            u.manualTarget = false;
+            u.goalStuck = 0;
+          }
           continue;
         }
       }
@@ -2087,6 +2114,7 @@ module.exports = function combat(e) {
       ) {
         t = null;
         u.target = 0;
+        u.manualTarget = false;
       }
       if (t && t.kind === "item") {
         if (walk(u, t, dt, constant("PickupItemRange", 150))) {
@@ -2108,21 +2136,39 @@ module.exports = function combat(e) {
       }
       if (!t && u.def.weapsOn && (u.scanAt || 0) <= e.time) {
         u.scanAt = e.time + 0.22;
-        t = nearest(u, Number(u.def.acquire) || 500, u.manualHold ? s.attackRange : undefined);
-        if (t) u.target = t.id;
+        const acquireRange = Math.max(Number(u.def.acquire) || 500, s.attackRange + 150);
+        t = nearest(u, acquireRange, u.manualHold ? s.attackRange : undefined);
+        if (t) {
+          u.target = t.id;
+          u.manualTarget = false;
+        }
       }
       if (t && canTarget(t) && u.def.weapsOn) {
-        const reach = s.attackRange + (Number(t.def?.collision) || 16);
+        let reach = s.attackRange + (Number(t.def?.collision) || 16);
         if (distance(u, t) > reach) {
-          if (u.order !== data.orders.holdposition)
-            walk(u, t, dt, reach * 0.93);
+          if (!u.manualTarget && !u.manualHold && (u.scanAt || 0) <= e.time) {
+            u.scanAt = e.time + 0.22;
+            const closer = nearest(u, s.attackRange + 64, s.attackRange);
+            if (closer && closer !== t) {
+              t = closer;
+              u.target = t.id;
+              reach = s.attackRange + (Number(t.def?.collision) || 16);
+            }
+          }
+          if (distance(u, t) > reach) {
+            if (u.order !== data.orders.holdposition)
+              walk(u, t, dt, reach * 0.93);
+          } else if (e.time >= u.nextAttack) beginAttack(u, t);
         } else if (e.time >= u.nextAttack) beginAttack(u, t);
       } else if (u.goal) {
         if (walk(u, u.goal, dt)) {
           u.goal = null;
           u.order = 0;
         }
-      } else if (t && !canTarget(t)) u.target = 0;
+      } else if (t && !canTarget(t)) {
+        u.target = 0;
+        u.manualTarget = false;
+      }
     }
     // Sync any bus passengers onto their driver's bus AFTER all driver movement & dashes
     for (const u of e.units.values()) {

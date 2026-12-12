@@ -152,3 +152,46 @@ test("large bosses cannot squeeze through a 2-cell gap between barrels while her
   for (let i = 0; i < 60; i++) match.tick();
   assert(boss.x < 32, `mega-boss squeezed through 2-cell barrel gap: boss.x=${boss.x}`);
 });
+
+test("idle hero auto-attacks nearby enemies by default without auto-attacking barrels", (t) => {
+  const { match, e, hero } = fixture(t);
+  const barrel = e.obj(e.api.CreateDestructable(four("LTbs"), 180, -500, 0, 1));
+  const barrelHp = barrel.hp;
+  const enemy = e.obj(e.api.CreateUnit(e.players[11], four("n008"), 350, -500, 0));
+  enemy.paused = true;
+  const enemyHp = enemy.hp;
+  for (let i = 0; i < 120; i++) match.tick();
+  assert.equal(barrel.dead, false);
+  assert.equal(barrel.hp, barrelHp);
+  assert(enemy.hp < enemyHp, "idle hero should auto-attack enemy");
+});
+
+test("blocked move order clears when stuck and hero resumes auto-attacking", (t) => {
+  const match = new Match([{ hero: "H00Z" }], { difficulty: 2 }, 32);
+  t.after(() => match.e.dispose());
+  const { e } = match;
+  const hero = match.hero(0);
+  e.api.SetUnitPosition(hero.id, 100, -500);
+  e.api.CreateDestructable(four("LTbs"), 200, -500, 0, 1);
+  const enemy = e.obj(e.api.CreateUnit(e.players[11], four("n008"), 350, -500, 0));
+  enemy.paused = true;
+  const enemyHp = enemy.hp;
+  match.command(0, { kind: "move", x: 200, y: -500 });
+  for (let i = 0; i < 180; i++) match.tick();
+  assert(enemy.hp < enemyHp, "hero should clear unreachable move goal and auto-attack enemy");
+});
+
+test("casting a spell while moving cancels the old move order so hero auto-attacks", (t) => {
+  const { match, e, hero } = fixture(t);
+  const enemy = e.obj(e.api.CreateUnit(e.players[11], four("n008"), 260, -500, 0));
+  enemy.paused = true;
+  match.command(0, { kind: "learn", id: "A0FU" });
+  const skill = match.abilityInfo(hero).find((a) => !a.passive);
+  assert(skill, "learned ability should be active");
+  match.command(0, { kind: "move", x: 800, y: -500 });
+  for (let i = 0; i < 5; i++) match.tick();
+  match.command(0, { kind: "cast", id: skill.id, target: enemy.id, x: enemy.x, y: enemy.y });
+  const hpAfterCast = enemy.hp;
+  for (let i = 0; i < 120; i++) match.tick();
+  assert(enemy.hp < hpAfterCast, "hero should auto-attack after casting a spell instead of walking away");
+});

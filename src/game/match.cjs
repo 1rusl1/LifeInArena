@@ -414,6 +414,13 @@ class Match {
             ? "Не хватает маны"
             : "Цель вне радиуса или герой обездвижен";
       this.orders.delete(u.id);
+      u.goal = null;
+      u.route = null;
+      u.target = 0;
+      u.order = 0;
+      u.manualHold = false;
+      u.manualTarget = false;
+      u.goalStuck = 0;
       return;
     }
   }
