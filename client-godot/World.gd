@@ -3,9 +3,22 @@ extends Node3D
 const TEAM_MODELS := {
 	"E00C": "res://art/heroes/pono_sina.glb",
 	"H00M": "res://art/heroes/tanya_zabraeva.glb",
-	"H018": "res://art/heroes/kapitan_khalyapov.glb"
+	"H018": "res://art/heroes/kapitan_khalyapov.glb",
+	"E00S": "res://art/heroes/johnny_narkoman.glb",
+	"H00R": "res://art/heroes/sibagat.glb",
+	"H00F": "res://art/heroes/traktor_zakirov.glb",
+	"H01I": "res://art/heroes/sun_hui_liao.glb",
+	"H024": "res://art/heroes/latfullin_nechisty.glb",
+	"H017": "res://art/heroes/serzhant_agliev.glb",
+	"N0A3": "res://art/heroes/antokha_vasilevsky.glb",
 }
 const LIAZ_BUS_MODEL := "res://art/heroes/liaz_bus.glb"
+const CUSTOM_FORM_MODELS := {
+	"liaz_bus": "res://art/heroes/liaz_bus.glb",
+	"bio_pigeon": "res://art/heroes/bio_pigeon.glb",
+	"sanitar": "res://art/heroes/sanitar.glb",
+	"zhiguli": "res://art/heroes/zhiguli.glb",
+}
 
 const SCALE := 80.0
 const TEAM := [Color("#da6456"), Color("#70a6ed"), Color("#64d8be"), Color("#ad8be3"), Color("#f0cd59"), Color("#ed9a65")]
@@ -438,14 +451,19 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 	var color := Color("#a83f37")
 	if row.has("p") and row.p >= 0 and row.p < TEAM.size():
 		color = TEAM[int(row.p)]
-	if row.get("form") == "liaz_bus":
-		if ResourceLoader.exists(LIAZ_BUS_MODEL):
-			if not model_cache.has(LIAZ_BUS_MODEL):
-				model_cache[LIAZ_BUS_MODEL] = load(LIAZ_BUS_MODEL)
-			var bus: Node3D = model_cache[LIAZ_BUS_MODEL].instantiate()
-			_attach_model(holder, bus, row, {"scale": 0.96}, false)
+	if row.has("form") and CUSTOM_FORM_MODELS.has(row.get("form")):
+		var form_name: String = str(row.get("form"))
+		var form_path: String = CUSTOM_FORM_MODELS[form_name]
+		if ResourceLoader.exists(form_path):
+			if not model_cache.has(form_path):
+				model_cache[form_path] = load(form_path)
+			var inst: Node3D = model_cache[form_path].instantiate()
+			var form_scale := 0.96 if form_name == "liaz_bus" else 0.92 if form_name == "zhiguli" else 0.78 if form_name == "bio_pigeon" else 0.90
+			_attach_model(holder, inst, row, {"scale": form_scale}, false)
 			if holder.has_meta("motion"):
-				holder.get_meta("motion").show_action("walk", 1.0, false)
+				holder.get_meta("motion").show_action("walk" if form_name == "liaz_bus" else "idle", 1.0, false)
+		if group == "units":
+			actor_rings[int(row.id)] = _make_ring(holder, 0.44, color)
 		return holder
 	if row.get("form") == "tactician":
 		var figure: Node3D = preload("res://content/models/Mage.glb").instantiate()
@@ -524,7 +542,8 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 				model_cache[path] = load(path)
 			model = model_cache[path].instantiate()
 	if model:
-		_attach_model(holder, model, row, descriptor, models.get("heroes", {}).has(row.t) and not (team_skin and row.t == "H018"))
+		var custom_rig: bool = team_skin and row.t in ["H018", "E00S", "H00R", "H00F", "H01I", "H024", "H017", "N0A3"]
+		_attach_model(holder, model, row, descriptor, models.get("heroes", {}).has(row.t) and not custom_rig)
 	elif descriptor.get("external", false):
 		_load_mod.call_deferred(weakref(holder), row, descriptor)
 	else:
@@ -586,8 +605,13 @@ func _costume_anchor(holder: Node3D, model: Node3D, bone: String) -> Node3D:
 func screen_position(id: int) -> Vector2:
 	return camera.unproject_position(actors[id].position + Vector3.UP * 0.65)
 
+func _is_prop_row(r: Dictionary) -> bool:
+	if not r.has("form"):
+		return false
+	return (not r.has("p")) or str(r.get("form", "")) in ["tactician", "liaz_bus", "zhiguli"]
+
 func is_enemy_row(r: Dictionary, owner: int) -> bool:
-	if r.has("form") or not r.has("p"):
+	if _is_prop_row(r) or not r.has("p"):
 		return false
 	var p := int(r.get("p", 11))
 	if p >= 6:
@@ -597,14 +621,28 @@ func is_enemy_row(r: Dictionary, owner: int) -> bool:
 		return (owner < half) != (p < half)
 	return false
 
+func _hitbox_distance(id: int, point: Vector2, r: Dictionary, is_prop: bool, is_loot: bool) -> float:
+	var base: Vector3 = actors[id].position
+	var unit_scale: float = clampf(float(r.get("size", 1.0)), 0.6, 2.2)
+	var top_h: float = 0.55 if is_loot else (1.15 if is_prop else (1.85 if r.get("boss", false) else 1.55)) * unit_scale
+	var p_bot_3d := base + Vector3.UP * 0.12
+	var p_top_3d := base + Vector3.UP * top_h
+	if camera.is_position_behind(p_bot_3d) and camera.is_position_behind(p_top_3d):
+		return 999999.0
+	var p_bot := camera.unproject_position(p_bot_3d)
+	var p_top := camera.unproject_position(p_top_3d)
+	var closest := Geometry2D.get_closest_point_to_segment(point, p_bot, p_top)
+	return point.distance_to(closest)
+
 func nearest(point: Vector2, own_only := false, owner := -1, skip_allies := false, units_only := false) -> int:
 	var best_score := 999999.0
 	var best := -1
+	var zoom_scale := clampf(19.0 / clampf(zoom, 8.0, 32.0), 0.6, 1.8)
 	for id in actors:
 		var r: Dictionary = rows.get(id, {})
 		if r.get("dead", false):
 			continue
-		var is_prop := r.has("form")
+		var is_prop := _is_prop_row(r)
 		var is_loot := not r.has("p") and not is_prop
 		if units_only and (is_prop or is_loot):
 			continue
@@ -612,8 +650,10 @@ func nearest(point: Vector2, own_only := false, owner := -1, skip_allies := fals
 			continue
 		if skip_allies and owner >= 0 and r.has("p") and not is_enemy_row(r, owner) and r.get("form", "") != "tactician":
 			continue
-		var max_dist := 60.0 if r.get("boss", false) else (38.0 if (is_prop or is_loot) else 46.0)
-		var d := point.distance_to(screen_position(id))
+		var unit_scale: float = clampf(float(r.get("size", 1.0)), 0.7, 2.0)
+		var base_rad := 44.0 if r.get("boss", false) else (26.0 if (is_prop or is_loot) else 30.0)
+		var max_dist := base_rad * unit_scale * zoom_scale
+		var d := _hitbox_distance(id, point, r, is_prop, is_loot)
 		if d >= max_dist:
 			continue
 		var score := d

@@ -7,7 +7,7 @@ const { ru, desc, icon } = require("./catalog.cjs");
 const mainRoster = require("../content/roster.json");
 const { rules, validOptions } = require("./rules.cjs");
 const DT = 1 / 30;
-const movementOrders = new Set(["move", "attack", "attackMove", "stop", "hold", "patrol"]);
+const movementOrders = new Set(["move", "moveOnly", "attack", "attackMove", "stop", "hold", "patrol"]);
 const orderQueueLimit = 32;
 const n = (v) => Math.round(Number(v) || 0);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -181,7 +181,7 @@ class Match {
         range: field(a, "Rng", level),
         ...(area > 0 && { area }),
         order: a.Order || "",
-        ...(["PSbl", "KHgs", "KHul"].includes(a.code) && { direction: true }),
+        ...(["PSbl", "KHgs", "KHul", "SBbk", "SLdf", "LNsp", "SAhn"].includes(a.code) && { direction: true }),
         point: a.code === "ANcl" ? field(a, "DataB", level) : null,
       }, e.heroSkins[u.type]));
     }
@@ -453,7 +453,7 @@ class Match {
           (t.kind === "unit" && !e.api.IsUnitEnemy(t.id, u.owner))) return false;
       issued = e.api.IssueTargetOrder(u.id, t.kind === "item" ? "smart" : "attack", t.id);
     } else {
-      const pointOrder = order.kind === "patrol" ? "patrol" : order.kind === "move" ? "move" : "attack";
+      const pointOrder = order.kind === "patrol" ? "patrol" : (order.kind === "move" || order.kind === "moveOnly") ? "move" : "attack";
       issued = e.api.IssuePointOrder(u.id, pointOrder, order.x, order.y);
     }
     if (!issued) return false;
@@ -765,6 +765,9 @@ class Match {
         ...(u.buffs.motherGuard && { motherGuard: true }),
         ...(u.busMission && { busAway: true }),
         ...(u.buffs.busPassenger && { busPassenger: true }),
+        ...(u.buffs.windwalk && { invis: true }),
+        ...(u.buffs.hpShield?.power > 0 && { shield: Math.round(u.buffs.hpShield.power) }),
+        ...(u.customForm && { form: u.customForm }),
         ...(u.ponoMarks?.size && { mark: Math.max(0, Math.ceil(Math.max(...u.ponoMarks.values()) - e.time - 1e-8)) }),
       });
     }
@@ -807,6 +810,17 @@ class Match {
         f: n(m.facing),
         size: 1,
         form: "liaz_bus",
+      });
+    }
+    for (const m of e.ladaMissions || []) {
+      props.push({
+        id: -6000 - m.id,
+        t: "H024",
+        x: n(m.x),
+        y: n(m.y),
+        f: n(m.facing),
+        size: 1,
+        form: "zhiguli",
       });
     }
     return {

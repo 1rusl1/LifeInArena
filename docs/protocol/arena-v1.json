@@ -243,6 +243,8 @@
         "motherGuard": {"type": "boolean"},
         "busAway": {"type": "boolean"},
         "busPassenger": {"type": "boolean"},
+        "invis": {"type": "boolean"},
+        "shield": {"type": "number"},
         "form": {"type": "string"},
         "a": {"type": "string"},
         "control": {
@@ -573,7 +575,7 @@
           "type": "object",
           "properties": {
             "t": {"const": "input"},
-            "kind": {"enum": ["attackMove", "patrol"]},
+            "kind": {"enum": ["attackMove", "moveOnly", "patrol"]},
             "actor": {"type": "integer"},
             "x": {"type": "number"},
             "y": {"type": "number"},

@@ -5,6 +5,7 @@ const fs = require("node:fs"),
   vm = require("node:vm");
 const { data, root, four, raw, clean } = require("./data.cjs");
 const math = require("./natives.cjs");
+const { createPathing } = require("./pathing.cjs");
 const actors = require("./actors.cjs");
 const combat = require("./combat.cjs");
 const buildScenario = new vm.Script(
@@ -57,6 +58,7 @@ class Runtime {
         }),
       );
     this.orders = data.orders;
+    this.nav = createPathing();
     this.api = { ...math(this), ...actors(this), ...combat(this) };
     this.scenario = buildScenario({
       native: (n, t) => this.native(n, t),
@@ -72,6 +74,7 @@ class Runtime {
       const prop = this.obj(handle);
       prop.hp = (prop.maxHp * Math.min(100, life)) / 100;
       prop.dead = prop.hp <= 0.405;
+      this.nav.syncDestructible(prop);
       this.preplaced.set(
         [type, Math.round(x), Math.round(y)].join(","),
         handle,

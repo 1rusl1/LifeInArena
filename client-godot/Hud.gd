@@ -286,7 +286,7 @@ func _ready() -> void:
 	orders_row.alignment = BoxContainer.ALIGNMENT_END
 	orders_row.add_theme_constant_override("separation", 3)
 	act_head.add_child(orders_row)
-	for ord_spec in [["⚔ A", "Атака с движением (A + ЛКМ) · ПКМ по врагу атакует напрямую", func(): arena.begin_aim("attackMove")], ["S", "Стоп (S)", func(): arena.group_order("stop", {}, false)], ["H", "Держать позицию (H)", func(): arena.group_order("hold", {}, false)], ["P", "Патруль (P + ЛКМ)", func(): arena.begin_aim("patrol")]]:
+	for ord_spec in [["⚔ A", "Атака с движением (A + ЛКМ) · ПКМ по врагу атакует напрямую", func(): arena.begin_aim("attackMove")], ["M", "Только движение (M + ЛКМ или Alt + ПКМ) · идти в точку, не ломая бочки и не атакуя врагов", func(): arena.begin_aim("moveOnly")], ["S", "Стоп (S)", func(): arena.group_order("stop", {}, false)], ["H", "Держать позицию (H)", func(): arena.group_order("hold", {}, false)], ["P", "Патруль (P + ЛКМ)", func(): arena.begin_aim("patrol")]]:
 		var ob: Button = arena.button(orders_row, ord_spec[0], ord_spec[2])
 		ob.tooltip_text = ord_spec[1]
 		ob.add_theme_font_size_override("font_size", 10)
@@ -449,6 +449,8 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 	var hint_msg := ""
 	if arena.aim == "attackMove":
 		hint_msg = "A · Атака с движением   ·   ЛКМ — цель   ·   ПКМ / Esc — отмена"
+	elif arena.aim == "moveOnly":
+		hint_msg = "M · Только движение   ·   ЛКМ — точка (не ломает бочки)   ·   ПКМ / Esc — отмена"
 	elif arena.aim == "patrol":
 		hint_msg = "P · Патруль   ·   ЛКМ — точка   ·   ПКМ / Esc — отмена"
 	elif arena.aim == "cast":

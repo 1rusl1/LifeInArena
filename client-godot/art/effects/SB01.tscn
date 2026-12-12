@@ -1,0 +1,30 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://art/effects/Spark.gdshader" id="1"]
+
+[ext_resource type="Shader" path="res://art/effects/Burst.gdshader" id="burst"]
+
+[sub_resource type="ShaderMaterial" id="Tint"]
+shader = ExtResource("1")
+shader_parameter/tint = Color(0.86, 0.68, 0.35, 1)
+
+[sub_resource type="QuadMesh" id="Spark"]
+material = SubResource("Tint")
+size = Vector2(0.32, 0.32)
+
+[sub_resource type="ShaderMaterial" id="Motion"]
+shader = ExtResource("burst")
+shader_parameter/radius = 0.22
+shader_parameter/spread_degrees = 70.0
+shader_parameter/speed_min = 2.8
+shader_parameter/speed_max = 6.2
+shader_parameter/gravity = Vector3(0, -1.8, 0)
+
+[node name="SB01" type="GPUParticles3D"]
+emitting = false
+amount = 24
+lifetime = 0.55
+one_shot = true
+explosiveness = 0.88
+process_material = SubResource("Motion")
+draw_pass_1 = SubResource("Spark")

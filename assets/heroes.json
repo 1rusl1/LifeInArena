@@ -47,5 +47,96 @@
       "3": "KH03",
       "4": "KH04"
     }
+  },
+  "E00S": {
+    "name": "Джонни Наркоман",
+    "properName": "Джонни Наркоман",
+    "role": "Убийца",
+    "portrait": "portraits/johnny_narkoman.jpg",
+    "vfxTint": "#7bd64e",
+    "abilityOverrides": {
+      "1": "JN01",
+      "2": "JN02",
+      "3": "JN03",
+      "4": "JN04"
+    }
+  },
+  "H00R": {
+    "name": "Сибагат",
+    "properName": "Сибагат",
+    "role": "Керри",
+    "portrait": "portraits/sibagat.jpg",
+    "vfxTint": "#d9a452",
+    "abilityOverrides": {
+      "1": "SB01",
+      "2": "SB02",
+      "3": "SB03",
+      "4": "SB04"
+    }
+  },
+  "H00F": {
+    "name": "Трактор Закиров",
+    "properName": "Трактор Закиров",
+    "role": "Поддержка",
+    "portrait": "portraits/traktor_zakirov.jpg",
+    "vfxTint": "#4ea855",
+    "abilityOverrides": {
+      "1": "ZK01",
+      "2": "ZK02",
+      "3": "ZK03",
+      "4": "ZK04"
+    }
+  },
+  "H01I": {
+    "name": "Сунь Хуй Ляо",
+    "properName": "Сунь Хуй Ляо",
+    "role": "Керри",
+    "portrait": "portraits/sun_hui_liao.jpg",
+    "vfxTint": "#f07428",
+    "abilityOverrides": {
+      "1": "SL01",
+      "2": "SL02",
+      "3": "SL03",
+      "4": "SL04"
+    }
+  },
+  "H024": {
+    "name": "Латфуллин Нечистый",
+    "properName": "Латфуллин Нечистый",
+    "role": "Маг",
+    "portrait": "portraits/latfullin_nechisty.jpg",
+    "vfxTint": "#8b6c3e",
+    "abilityOverrides": {
+      "1": "LN01",
+      "2": "LN02",
+      "3": "LN03",
+      "4": "LN04"
+    }
+  },
+  "H017": {
+    "name": "Сержант Аглиев",
+    "properName": "Сержант Аглиев",
+    "role": "Танк",
+    "portrait": "portraits/serzhant_agliev.jpg",
+    "vfxTint": "#ebb234",
+    "abilityOverrides": {
+      "1": "SA01",
+      "2": "SA02",
+      "3": "SA03",
+      "4": "SA04"
+    }
+  },
+  "N0A3": {
+    "name": "Антоха Васильевский",
+    "properName": "Антоха Васильевский",
+    "role": "Керри",
+    "portrait": "portraits/antokha_vasilevsky.jpg",
+    "vfxTint": "#e05b72",
+    "abilityOverrides": {
+      "1": "AV01",
+      "2": "AV02",
+      "3": "AV03",
+      "4": "AV04"
+    }
   }
 }

@@ -125,6 +125,10 @@ func draw_aim_indicator(mouse: Vector2, hover: int) -> void:
 		filled_ring(mouse_world, 54.0, Color("#f0764928"), Color("#f07649e6"), 2.2)
 		draw_reticle_ticks(project_point(mouse_world), 14.0, Color("#ffb08f"))
 		return
+	if aim_kind == "moveOnly":
+		filled_ring(mouse_world, 54.0, Color("#7ce07c28"), Color("#7ce07ce6"), 2.2)
+		draw_reticle_ticks(project_point(mouse_world), 14.0, Color("#aaf2aa"))
+		return
 	if aim_kind == "patrol":
 		filled_ring(mouse_world, 54.0, Color("#64d8be28"), Color("#64d8bee6"), 2.2)
 		draw_reticle_ticks(project_point(mouse_world), 14.0, Color("#8ef2db"))

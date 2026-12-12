@@ -88,9 +88,11 @@ module.exports = function actors(e) {
       mp = Number(u.def.manaN || 0) + (u.permanentMana || 0),
       speed = 0,
       speedBuff = 0,
+      atkBuffPct = 0,
       haste = 0,
       regen = u.def.regenHP || 0,
       manaRegen = u.def.regenMana || 0,
+      regenMult = 1,
       manaMult = 1,
       steal = 0,
       evasion = 0,
@@ -265,7 +267,13 @@ module.exports = function actors(e) {
           }
           break;
         case "ANca":
+        case "AVcl":
           cleave = Math.max(cleave, A);
+          break;
+        case "SAps":
+          regenMult = Math.max(regenMult, A || 2);
+          regen += B;
+          manaRegen += C;
           break;
         case "AUts":
           thorns = Math.max(thorns, A);
@@ -290,12 +298,15 @@ module.exports = function actors(e) {
       if (k === "haste") haste += b.power;
       if (k === "armor") armor += b.power;
       if (k === "attack") atk += b.power;
-      if (k === "attackPercent") atk *= 1 + b.power;
+      if (k === "attackPercent") atkBuffPct += b.power;
       if (k === "vampiric") steal = Math.max(steal, b.power);
       if (k === "slowAttack") haste -= b.power;
       if (k === "movePercent") speedBuff += b.power;
       if (k === "manaRegen") manaRegen += b.power;
       if (k === "busPassenger") attackRange += b.power;
+      if (k === "evasion") evasion = Math.max(evasion, b.power);
+      if (k === "hpBonus") hp += b.power;
+      if (k === "windwalk" && b.regen) regen += b.regen;
     }
     for (const id of list(u.def.upgrades)) {
       const up = data.upgrades[id],
@@ -364,7 +375,7 @@ module.exports = function actors(e) {
       regen += str * 0.05;
       manaRegen += int * 0.05;
     }
-    let attackPercent = 0,
+    let attackPercent = atkBuffPct,
       armorPercent = 0,
       movePercent = speedBuff;
     for (const a of u.auras || []) {
@@ -410,6 +421,13 @@ module.exports = function actors(e) {
             else attackPercent += a.A;
           }
           break;
+        case "ZKau":
+          armor += a.A;
+          evasion = Math.max(evasion, a.B);
+          break;
+        case "SLau":
+          armor -= a.A;
+          break;
       }
     }
     return (u.stats = {
@@ -421,8 +439,8 @@ module.exports = function actors(e) {
       atk: atk * (1 + attackPercent),
       armor: armor * (1 + armorPercent),
       haste,
-      regen,
-      manaRegen: manaRegen * manaMult,
+      regen: regen * regenMult,
+      manaRegen: manaRegen * manaMult * regenMult,
       speed: Math.min(
         constant("MaxUnitSpeed", 400),
         Math.max(0, (u.moveSpeed + speed) * (1 + movePercent)),
@@ -576,6 +594,7 @@ module.exports = function actors(e) {
       u.hp = v;
       if (v <= 0.405 && !u.dead) {
         u.dead = true;
+        e.nav?.syncDestructible(u);
         e.fire("death", h, { GetTriggerDestructable: h });
       }
       return;
@@ -655,7 +674,9 @@ module.exports = function actors(e) {
       maxHp,
       dead: false,
     });
-    e.destructibles.set(h, obj(h));
+    const d = obj(h);
+    e.destructibles.set(h, d);
+    e.nav?.syncDestructible(d);
     return h;
   }
   const api = {
@@ -954,15 +975,19 @@ module.exports = function actors(e) {
       if (d.id) {
         d.dead = false;
         d.hp = Math.min(d.maxHp, hp);
+        e.nav?.syncDestructible(d);
       }
     },
     ShowDestructable: (h, show) => {
-      obj(h).hidden = !show;
+      const d = obj(h);
+      d.hidden = !show;
+      e.nav?.syncDestructible(d);
     },
     GetDestructableX: (h) => obj(h).x || 0,
     GetDestructableY: (h) => obj(h).y || 0,
     KillDestructable: (h) => life(h, 0),
     RemoveDestructable: (h) => {
+      e.nav?.removeDestructible(obj(h));
       e.destructibles.delete(h);
       e.handles.delete(h);
     },

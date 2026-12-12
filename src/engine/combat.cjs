@@ -1,5 +1,4 @@
 "use strict";
-const navigation = require("./pathing.cjs");
 const auras = require("./auras.cjs");
 const {
   data,
@@ -72,6 +71,11 @@ const passiveCodes = new Set([
   "Aven",
   "Agyb",
   "Aasl",
+  "ZKau",
+  "SLau",
+  "LNps",
+  "SAps",
+  "AVcl",
 ]);
 // Native unit-targeted spells that invoke Warcraft's hostile spell reaction.
 // Point and area spells can carry a clicked unit in the client input as well.
@@ -111,7 +115,10 @@ function isPassive(a) {
   );
 }
 module.exports = function combat(e) {
+  const navigation = e.nav;
   const obj = (h) => e.obj(h);
+  const unitRadius = (u) => Math.min(48, Math.max(16, Number(u.def?.collision) || 24));
+  const obstacleRadius = (u) => Math.min(36, Math.max(16, Number(u.def?.collision) || 24));
   const enemies = (u, r) =>
     [...e.units.values()].filter(
       (v) =>
@@ -137,7 +144,12 @@ module.exports = function combat(e) {
     let best = null,
       min = r;
     for (const v of e.units.values()) {
-      if (v === u || !canTarget(v) || !e.api.IsUnitEnemy(v.id, u.owner))
+      if (
+        v === u ||
+        !canTarget(v) ||
+        (v.buffs?.windwalk && v.buffs.windwalk.until > e.time) ||
+        !e.api.IsUnitEnemy(v.id, u.owner)
+      )
         continue;
       const d = distance(u, v);
       if (d <= min && (attackRange === undefined || d <= attackRange + (Number(v.def?.collision) || 16))) {
@@ -219,6 +231,12 @@ module.exports = function combat(e) {
         data.misc.Misc.MagicImmunesResistDamage !== "0"
       )
         amount = 0;
+      if (amount > 0 && v.buffs.hpShield && v.buffs.hpShield.until > e.time && v.buffs.hpShield.power > 0) {
+        const absorbed = Math.min(v.buffs.hpShield.power, amount);
+        v.buffs.hpShield.power -= absorbed;
+        amount -= absorbed;
+        if (v.buffs.hpShield.power <= 0) delete v.buffs.hpShield;
+      }
     }
     e.depth++;
     try {
@@ -233,6 +251,15 @@ module.exports = function combat(e) {
       if (e.onDamage && amount > 0) e.onDamage(u, v, Math.min(v.hp, amount));
       v.hp = Math.min(e.api.calc(v).hp, v.hp - amount);
       if (v.hp <= 0.405) {
+        if (v.abilities?.LN03 && !(v.cooldowns.LN03 > e.time)) {
+          const lv = v.abilities.LN03;
+          const pct = asNum(data.abilities.LN03, "DataA", lv) || 0.35;
+          const cool = asNum(data.abilities.LN03, "Cool", lv) || 60;
+          v.hp = Math.max(1, e.api.calc(v).hp * pct);
+          v.cooldowns.LN03 = e.time + cool;
+          e.fx("spell", v.x, v.y, v.id, "heal", v.id, "LN03");
+          return true;
+        }
         if (u.owner && obj(v.owner).state?.[7]) {
           const n =
             (v.def.bountyplus || 0) +
@@ -472,6 +499,94 @@ module.exports = function combat(e) {
       if (navigation.walkable(nx, ny)) e.move(p.id, nx, ny);
     }
   }
+  function coneEnemies(u, x, y, radius, halfDeg = 60) {
+    let dx = x - u.x, dy = y - u.y;
+    const len = Math.hypot(dx, dy);
+    if (len > 1) { dx /= len; dy /= len; }
+    else {
+      const rad = (u.facing || 0) * Math.PI / 180;
+      dx = Math.cos(rad); dy = Math.sin(rad);
+    }
+    const minCos = Math.cos((halfDeg * Math.PI) / 180);
+    return enemies(u, radius).filter((o) => {
+      const od = Math.hypot(o.x - u.x, o.y - u.y);
+      return od < 40 || ((o.x - u.x) * dx + (o.y - u.y) * dy) / od >= minCos;
+    });
+  }
+  function findEnemy(u, target, x, y, range) {
+    const valid = (o) =>
+      o?.kind === "unit" &&
+      o !== u &&
+      canTarget(o) &&
+      e.api.IsUnitEnemy(o.id, u.owner) &&
+      distance(u, o) <= range + 100;
+    const t = obj(target);
+    if (valid(t)) return t;
+    return [...e.units.values()]
+      .filter((o) => valid(o) && Math.hypot(o.x - x, o.y - y) <= 280)
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] || null;
+  }
+  function findAllyOrSelf(u, target, x, y, range) {
+    const valid = (o) =>
+      o?.kind === "unit" &&
+      !o.dead &&
+      !o.hidden &&
+      !o.abilities?.Aloc &&
+      !o.def?.isbldg &&
+      e.api.IsPlayerAlly(u.owner, o.owner) &&
+      distance(u, o) <= range + 80;
+    const t = obj(target);
+    if (valid(t)) return t;
+    const near = [...e.units.values()]
+      .filter((o) => valid(o) && Math.hypot(o.x - x, o.y - y) <= 220)
+      .sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0) || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    return near || u;
+  }
+  function dispelNegative(who) {
+    if (!who?.buffs) return;
+    for (const k of ["stun", "root", "slow", "slowAttack", "blind", "silence", "vulnerability", "disarm", "honeyDot", "poison", "burn"])
+      delete who.buffs[k];
+    e.api.invalidate(who);
+  }
+  function summonSibagat(u, kind, maxCount, bonusAtk, targetHp, duration) {
+    const baseType = kind === "pigeon" ? "earc" : "hfoo";
+    const listKey = kind === "pigeon" ? "sibagatPigeons" : "sibagatOrderlies";
+    const existing = (u[listKey] || [])
+      .map((id) => e.units.get(id))
+      .filter((o) => o && !o.dead && !o.hidden);
+    while (existing.length > 0) {
+      const old = existing.shift();
+      e.api.RemoveUnit(old.id);
+    }
+    const created = [];
+    const s = e.api.calc(u);
+    const intBonus = s.int || 0;
+    const rad = (u.facing || 0) * Math.PI / 180;
+    for (let i = 0; i < maxCount; i++) {
+      const side = i === 0 ? -1 : 1;
+      const sx = u.x + Math.cos(rad) * 70 - Math.sin(rad) * 55 * side;
+      const sy = u.y + Math.sin(rad) * 70 + Math.cos(rad) * 55 * side;
+      const px = navigation.walkable(sx, sy) ? sx : u.x;
+      const py = navigation.walkable(sx, sy) ? sy : u.y;
+      const h = e.api.CreateUnit(u.owner, four(baseType), px, py, u.facing || 0);
+      const unit = obj(h);
+      unit.summoned = true;
+      unit.sibagatOwner = u.id;
+      unit.sibagatKind = kind;
+      unit.customForm = kind === "pigeon" ? "bio_pigeon" : "sanitar";
+      const baseHp = Number(unit.def?.HP || 300);
+      const wantHp = Math.round(targetHp + intBonus * (kind === "pigeon" ? 4 : 8));
+      unit.permanentHp = Math.max(0, wantHp - baseHp);
+      e.api.invalidate(unit);
+      unit.hp = e.api.calc(unit).hp;
+      const baseAtk = Number(unit.def?.dmgplus1 || 10);
+      const wantAtk = Math.round(bonusAtk + intBonus * (kind === "pigeon" ? 1.1 : 1.3));
+      if (wantAtk > baseAtk) buff(unit, "attack", duration + 2, wantAtk - baseAtk);
+      e.api.UnitApplyTimedLife(h, 0, duration);
+      created.push(h);
+    }
+    u[listKey] = created;
+  }
   function abilityEffect(u, a, l, target, x, y) {
     const v = obj(target),
       A = asNum(a, "DataA", l),
@@ -594,6 +709,272 @@ module.exports = function combat(e) {
         u.busCharge = null;
         e.busMissions.push(mission);
         e.fx("spell", u.x, u.y, u.id, "busCharge", u.id, "KH04", Math.atan2(dy, dx));
+        break;
+      }
+      case "JNfb": {
+        const foe = findEnemy(u, target, x, y, asNum(a, "Rng", l) || 650);
+        if (!foe) break;
+        const s = e.api.calc(u);
+        const rad = (foe.facing || 0) * Math.PI / 180;
+        const bx = foe.x - Math.cos(rad) * 75, by = foe.y - Math.sin(rad) * 75;
+        if (navigation.walkable(bx, by)) e.move(u.id, bx, by);
+        else if (navigation.walkable(foe.x, foe.y)) e.move(u.id, foe.x, foe.y);
+        u.facing = (Math.atan2(foe.y - u.y, foe.x - u.x) * 180) / Math.PI;
+        damage(u.id, foe.id, A + B * (s.agi || 0), false, false, 0, 4);
+        buff(u, "movePercent", duration || 3.5, C || 0.35);
+        e.fx("spell", foe.x, foe.y, foe.id, "arcane", u.id, "JN01");
+        break;
+      }
+      case "JNin": {
+        buff(u, "windwalk", duration || 6, 0);
+        u.buffs.windwalk.regen = A || 30;
+        e.api.invalidate(u);
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "JN02");
+        break;
+      }
+      case "JNex": {
+        buff(u, "haste", duration || 6, A || 0.5);
+        buff(u, "movePercent", duration || 6, B || 0.3);
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "JN03");
+        break;
+      }
+      case "JNhh": {
+        buff(u, "evasion", duration || 6, A || 0.75);
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "JN04");
+        break;
+      }
+      case "SBpg": {
+        summonSibagat(u, "pigeon", Math.min(2, Math.max(1, Math.round(A || 2))), B || 30, C || 300, duration || 35);
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "SB01");
+        break;
+      }
+      case "SBbk": {
+        const s = e.api.calc(u);
+        const dmg = A + B * (s.int || 0);
+        for (const other of coneEnemies(u, x, y, area || 320, 65)) {
+          damage(u.id, other.id, dmg, false, false, 0, 14);
+          e.fx("spell", other.x, other.y, other.id, "arcane", u.id, "SB02");
+        }
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "SB02", Math.atan2(y - u.y, x - u.x));
+        break;
+      }
+      case "SBsn": {
+        summonSibagat(u, "sanitar", Math.min(2, Math.max(1, Math.round(A || 2))), B || 40, C || 500, duration || 40);
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "SB03");
+        break;
+      }
+      case "SBul": {
+        const dur = duration || 8;
+        buff(u, "haste", dur, A || 0.6);
+        buff(u, "attackPercent", dur, B || 0.45);
+        for (const o of e.units.values()) {
+          if (o.sibagatOwner === u.id && !o.dead && !o.hidden) {
+            buff(o, "haste", dur, A || 0.6);
+            buff(o, "attackPercent", dur, B || 0.45);
+            e.fx("spell", o.x, o.y, o.id, "fire", u.id, "SB04");
+          }
+        }
+        e.fx("spell", u.x, u.y, u.id, "fire", u.id, "SB04");
+        break;
+      }
+      case "ZKtw": {
+        const ally = findBusAlly(u, target, x, y, asNum(a, "Rng", l) || 650);
+        if (!ally) break;
+        const s = e.api.calc(u);
+        const rad = Math.atan2(ally.y - u.y, ally.x - u.x);
+        const px = u.x + Math.cos(rad) * 70, py = u.y + Math.sin(rad) * 70;
+        if (navigation.walkable(px, py)) e.move(ally.id, px, py);
+        else e.move(ally.id, u.x, u.y);
+        dispelNegative(ally);
+        buff(ally, "hpShield", duration || 6, A + B * (s.str || 0));
+        e.fx("spell", ally.x, ally.y, ally.id, "shield", u.id, "ZK02");
+        break;
+      }
+      case "ZKex": {
+        u.dieselExhaust = {
+          until: e.time + (duration || 6),
+          nextTick: e.time,
+          area: area || 360,
+          dps: A || 35,
+          slow: B || 0.35,
+          blind: C || 0.4,
+        };
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "ZK03");
+        break;
+      }
+      case "ZKul": {
+        const dur = duration || 8;
+        for (const o of e.units.values()) {
+          if (o.dead || o.hidden || o.abilities?.Aloc || o.def?.isbldg) continue;
+          if (o === u || e.api.IsPlayerAlly(u.owner, o.owner)) {
+            buff(o, "haste", dur, A || 0.5);
+            buff(o, "movePercent", dur, B || 0.3);
+            e.fx("spell", o.x, o.y, o.id, "shield", u.id, "ZK04");
+          }
+        }
+        break;
+      }
+      case "SLal": {
+        const dur = duration || 8;
+        buff(u, "hpBonus", dur, A || 200);
+        buff(u, "attack", dur, B || 30);
+        e.fx("spell", u.x, u.y, u.id, "heal", u.id, "SL01");
+        break;
+      }
+      case "SLdf": {
+        const s = e.api.calc(u);
+        const dmg = A + B * (s.agi || 0);
+        let dx = x - u.x, dy = y - u.y;
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len; dy /= len;
+        for (const other of coneEnemies(u, x, y, area || 300, 70)) {
+          damage(u.id, other.id, dmg, false, false, 0, 4);
+          buff(other, "stun", duration || 1.2);
+          knockback(other, other.x - u.x || dx, other.y - u.y || dy, 180);
+          e.fx("spell", other.x, other.y, other.id, "fire", u.id, "SL02");
+        }
+        e.fx("spell", u.x, u.y, u.id, "fire", u.id, "SL02", Math.atan2(dy, dx));
+        break;
+      }
+      case "SLul": {
+        const s = e.api.calc(u);
+        u.guitarSolo = {
+          until: e.time + (duration || 5),
+          nextTick: e.time,
+          area: area || 420,
+          dmg: A + B * (s.agi || 0),
+          stun: C || 0.8,
+        };
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "SL04");
+        break;
+      }
+      case "LNbg": {
+        const s = e.api.calc(u);
+        const dmg = A + B * (s.int || 0);
+        for (const other of e.units.values()) {
+          if (other === u || !canTarget(other) || !e.api.IsUnitEnemy(other.id, u.owner)) continue;
+          if (Math.hypot(other.x - x, other.y - y) <= (area || 280)) {
+            damage(u.id, other.id, dmg, false, false, 0, 14);
+            buff(other, "slow", duration || 4, C || 0.35);
+          }
+        }
+        e.fx("spell", x, y, 0, "arcane", u.id, "LN01");
+        break;
+      }
+      case "LNsp": {
+        const s = e.api.calc(u);
+        const dmg = A + B * (s.int || 0);
+        for (const other of coneEnemies(u, x, y, area || 420, 50)) {
+          damage(u.id, other.id, dmg, false, false, 0, 14);
+          buff(other, "blind", duration || 5, C || 0.4);
+        }
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "LN02", Math.atan2(y - u.y, x - u.x));
+        break;
+      }
+      case "LNul": {
+        const s = e.api.calc(u);
+        const dx = x - u.x, dy = y - u.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len;
+        e.ladaMissions ||= [];
+        e.ladaMissionSeq = (e.ladaMissionSeq || 0) + 1;
+        e.ladaMissions.push({
+          id: e.ladaMissionSeq,
+          ownerId: u.id,
+          x: x - ux * 420,
+          y: y - uy * 420,
+          tx: x,
+          ty: y,
+          facing: (Math.atan2(uy, ux) * 180) / Math.PI,
+          speed: 900,
+          area: area || 320,
+          dmg: A + B * (s.int || 0),
+          stun: C || 1.4,
+          wavesLeft: 3,
+          nextWave: e.time,
+          arrived: false,
+          until: e.time + (duration || 3) + 1.2,
+        });
+        e.fx("spell", x, y, 0, "arcane", u.id, "LN04");
+        break;
+      }
+      case "SAhn": {
+        const s = e.api.calc(u);
+        const dps = A + B * (s.str || 0);
+        const dur = duration || 2.4;
+        for (const other of coneEnemies(u, x, y, area || 360, 55)) {
+          buff(other, "root", dur);
+          buff(other, "honeyDot", dur, dps);
+          other.buffs.honeyDot.source = u.id;
+          other.buffs.honeyDot.nextTick = e.time;
+          e.fx("spell", other.x, other.y, other.id, "fire", u.id, "SA01");
+        }
+        e.fx("spell", u.x, u.y, u.id, "fire", u.id, "SA01", Math.atan2(y - u.y, x - u.x));
+        break;
+      }
+      case "SAlp": {
+        const s = e.api.calc(u);
+        let lx = x, ly = y;
+        const dx = lx - u.x, dy = ly - u.y;
+        const maxR = asNum(a, "Rng", l) || 650;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          lx = u.x + (dx / dist) * maxR;
+          ly = u.y + (dy / dist) * maxR;
+        }
+        if (navigation.walkable(lx, ly)) e.move(u.id, lx, ly);
+        u.goal = null; u.route = null;
+        const dmg = A + B * (s.str || 0);
+        for (const other of enemies(u, area || 280)) {
+          damage(u.id, other.id, dmg, false, false, 0, 4);
+          buff(other, "stun", duration || 1.6);
+        }
+        e.fx("spell", u.x, u.y, u.id, "busSlam", u.id, "SA02");
+        break;
+      }
+      case "SAul": {
+        const who = findAllyOrSelf(u, target, x, y, asNum(a, "Rng", l) || 550);
+        if (!who) break;
+        const s = e.api.calc(u);
+        const amount = A + B * (s.str || 0);
+        e.api.life(who.id, who.hp + amount);
+        e.fx("spell", who.x, who.y, who.id, "heal", u.id, "SA04");
+        break;
+      }
+      case "AVkb": {
+        const s = e.api.calc(u);
+        const foe = findEnemy(u, target, x, y, asNum(a, "Rng", l) || 650);
+        const ix = foe ? foe.x : x, iy = foe ? foe.y : y;
+        const dmg = A + B * (s.str || 0);
+        if (foe) e.fx("bolt", u.x, u.y, foe.id);
+        for (const other of e.units.values()) {
+          if (other === u || !canTarget(other) || !e.api.IsUnitEnemy(other.id, u.owner)) continue;
+          if (Math.hypot(other.x - ix, other.y - iy) <= (area || 220)) {
+            damage(u.id, other.id, dmg, false, false, 0, 4);
+            buff(other, "stun", duration || 1.5);
+          }
+        }
+        e.fx("spell", ix, iy, foe ? foe.id : 0, "busHit", u.id, "AV01");
+        break;
+      }
+      case "AVwc": {
+        const dur = duration || 7;
+        const rad = area || 500;
+        for (const o of e.units.values()) {
+          if (o.dead || o.hidden || o.abilities?.Aloc || o.def?.isbldg) continue;
+          if ((o === u || e.api.IsPlayerAlly(u.owner, o.owner)) && distance(u, o) <= rad) {
+            buff(o, "armor", dur, A || 6);
+            buff(o, "movePercent", dur, B || 0.25);
+            e.fx("spell", o.x, o.y, o.id, "shield", u.id, "AV03");
+          }
+        }
+        break;
+      }
+      case "AVul": {
+        const dur = duration || 10;
+        buff(u, "attackPercent", dur, A || 1.5);
+        buff(u, "slowAttack", dur, B || 0.15);
+        e.fx("spell", u.x, u.y, u.id, "fire", u.id, "AV04");
         break;
       }
       case "TZgr":
@@ -1225,14 +1606,20 @@ module.exports = function combat(e) {
     const range = asNum(a, "Rng", l);
     if (["KHgs", "KHrd", "KHst", "KHul"].includes(a.code) && u.busMission)
       return false;
-    if (a.code === "KHrd" && !findBusAlly(u, target, x, y, range || 500))
+    if ((a.code === "KHrd" || a.code === "ZKtw") && !findBusAlly(u, target, x, y, range || 500))
+      return false;
+    if (a.code === "JNfb" && !findEnemy(u, target, x, y, range || 650))
       return false;
     if (
-      !options.script && !["PSbl", "KHgs", "KHul"].includes(a.code) &&
+      !options.script && !["PSbl", "KHgs", "KHul", "SBbk", "SLdf", "LNsp", "SAhn"].includes(a.code) &&
       range > 0 &&
       Math.hypot(x - u.x, y - u.y) > range + 65
     )
       return false;
+    if (u.buffs.windwalk && a.code !== "JNin") {
+      delete u.buffs.windwalk;
+      e.api.invalidate(u);
+    }
     u.mp -= cost;
     u.cooldowns[id] = e.time + asNum(a, "Cool", l);
     u.attackSerial++;
@@ -1261,7 +1648,16 @@ module.exports = function combat(e) {
       e.fx("spell", u.x, u.y, target, "arcane", h, id, Math.atan2(y-u.y, x-u.x));
     else if (a.code === "KHgs")
       e.fx("spell", u.x, u.y, h, "busCharge", h, id, Math.atan2(y - u.y, x - u.x));
-    else if (!["KHrd", "KHst", "KHul"].includes(a.code))
+    else if (![
+      "KHrd", "KHst", "KHul",
+      "JNfb", "JNin", "JNex", "JNhh",
+      "SBpg", "SBbk", "SBsn", "SBul",
+      "ZKtw", "ZKex", "ZKul",
+      "SLal", "SLdf", "SLul",
+      "LNbg", "LNsp", "LNul",
+      "SAhn", "SAlp", "SAul",
+      "AVkb", "AVwc", "AVul",
+    ].includes(a.code))
       e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h, id);
     e.event("SPELL_FINISH", h, ctx);
     e.event("SPELL_ENDCAST", h, ctx);
@@ -1377,17 +1773,20 @@ module.exports = function combat(e) {
   function walk(u, v, dt, within = 0) {
     let target = v;
     if (Math.hypot(v.x - u.x, v.y - u.y) <= within + 3) return true;
-    if (
+    const ground =
       u.pathing !== false &&
       u.def.movetp !== "fly" &&
-      u.def.movetp !== "hover"
-    ) {
+      u.def.movetp !== "hover";
+    const obsR = ground ? obstacleRadius(u) : 0;
+    if (ground) {
       if (
         !u.route ||
+        u.routeVersion !== navigation.version ||
         e.time > u.routeUntil ||
         Math.hypot((u.routeX ?? 0) - v.x, (u.routeY ?? 0) - v.y) > 120
       ) {
-        u.route = navigation.route(u.x, u.y, v.x, v.y);
+        u.route = navigation.route(u.x, u.y, v.x, v.y, obsR);
+        u.routeVersion = navigation.version;
         u.routeX = v.x;
         u.routeY = v.y;
         u.routeUntil = e.time + 0.65 + e.random() * 0.25;
@@ -1395,7 +1794,7 @@ module.exports = function combat(e) {
       if (!u.route.length) return true;
       while (
         u.route.length > 1 &&
-        Math.hypot(u.route[0].x - u.x, u.route[0].y - u.y) < 10
+        Math.hypot(u.route[0].x - u.x, u.route[0].y - u.y) < 18
       )
         u.route.shift();
       target = u.route[0];
@@ -1411,7 +1810,14 @@ module.exports = function combat(e) {
       s.speed * (u.buffs.slow ? Math.max(0.1, 1 - u.buffs.slow.power) : 1);
     const step = Math.min(dist - within, pace * dt);
     u.facing = (Math.atan2(dy, dx) * 180) / Math.PI;
-    e.move(u.id, u.x + (dx / dist) * step, u.y + (dy / dist) * step);
+    const nx = u.x + (dx / dist) * step,
+      ny = u.y + (dy / dist) * step;
+    if (ground) {
+      const pos = navigation.resolve(u.x, u.y, nx, ny, obsR);
+      e.move(u.id, pos.x, pos.y);
+    } else {
+      e.move(u.id, nx, ny);
+    }
     u.animation = "walk";
     return false;
   }
@@ -1429,12 +1835,14 @@ module.exports = function combat(e) {
         unit.abilities.Aloc ||
         !unit.def.weapsOn ||
         unit.def.movetp === "fly" ||
+        unit.def.movetp === "hover" ||
         !unit.def.collision
       )
         continue;
       const cx = Math.floor(unit.x / cellSize),
         cy = Math.floor(unit.y / cellSize),
-        radius = Math.min(48, unit.def.collision);
+        radius = unitRadius(unit),
+        obsR = obstacleRadius(unit);
       for (let dx = -1; dx <= 1; dx++)
         for (let dy = -1; dy <= 1; dy++) {
           for (const other of cells.get(cx + dx + "," + (cy + dy)) || []) {
@@ -1443,7 +1851,7 @@ module.exports = function combat(e) {
             let nx = unit.x - other.x,
               ny = unit.y - other.y;
             const d = Math.hypot(nx, ny),
-              overlap = radius + Math.min(48, other.def.collision) - d;
+              overlap = radius + unitRadius(other) - d;
             if (overlap <= 0) continue;
             if (d > 0.001) {
               nx /= d;
@@ -1453,13 +1861,40 @@ module.exports = function combat(e) {
               nx = Math.cos(angle);
               ny = Math.sin(angle);
             }
-            const shift = Math.min(overlap * 0.5, 12);
-            const x = unit.x + nx * shift,
-              y = unit.y + ny * shift,
-              ox = other.x - nx * shift,
-              oy = other.y - ny * shift;
-            if (!unit.manualHold && navigation.walkable(x, y)) e.move(unit.id, x, y);
-            if (!other.manualHold && navigation.walkable(ox, oy)) e.move(other.id, ox, oy);
+            const can1 = !unit.manualHold,
+              can2 = !other.manualHold;
+            if (!can1 && !can2) continue;
+            const share1 = can1 ? (can2 ? 0.55 : 1) : 0,
+              share2 = can2 ? (can1 ? 0.55 : 1) : 0;
+            const shift1 = Math.min(overlap * share1, 24),
+              shift2 = Math.min(overlap * share2, 24);
+            let moved1 = 0;
+            if (shift1 > 0) {
+              const p1 = navigation.resolve(
+                unit.x,
+                unit.y,
+                unit.x + nx * shift1,
+                unit.y + ny * shift1,
+                obsR,
+              );
+              moved1 = Math.hypot(p1.x - unit.x, p1.y - unit.y);
+              if (moved1 > 0.01) e.move(unit.id, p1.x, p1.y);
+            }
+            if (can2) {
+              const extra = can1 ? Math.max(0, shift1 - moved1) : 0;
+              const push2 = Math.min(shift2 + extra, 24);
+              if (push2 > 0) {
+                const p2 = navigation.resolve(
+                  other.x,
+                  other.y,
+                  other.x - nx * push2,
+                  other.y - ny * push2,
+                  obstacleRadius(other),
+                );
+                if (Math.hypot(p2.x - other.x, p2.y - other.y) > 0.01)
+                  e.move(other.id, p2.x, p2.y);
+              }
+            }
           }
         }
       const key = cx + "," + cy;
@@ -1468,10 +1903,7 @@ module.exports = function combat(e) {
     }
   }
   function step(dt) {
-    if (e.time >= (e.nextSeparation || 0)) {
-      e.nextSeparation = e.time + 0.1;
-      separateGroundUnits();
-    }
+    separateGroundUnits();
     if (e.time >= (e.nextAuras || 0)) {
       e.nextAuras = e.time + 0.45;
       auras.refresh(e);
@@ -1480,6 +1912,8 @@ module.exports = function combat(e) {
       if (u.dead || u.hidden) {
         if (u.busPassengerId) dismountPassenger(u);
         u.busCharge = null;
+        u.dieselExhaust = null;
+        u.guitarSolo = null;
         continue;
       }
       for (const [k, b] of Object.entries(u.buffs))
@@ -1503,6 +1937,41 @@ module.exports = function combat(e) {
         for (const target of enemies(u, field(aura, "Area", auraLevel)))
           e.invoke(e.f.hL, u.id, target.id, field(aura, "DataA", auraLevel), 2);
         e.fx("spell", u.x, u.y, u.id, "ponoAura", u.id, "PS01");
+      }
+      if (u.buffs.honeyDot && u.buffs.honeyDot.until > e.time) {
+        const hd = u.buffs.honeyDot;
+        if (e.time >= (hd.nextTick || 0)) {
+          hd.nextTick = e.time + 0.5;
+          damage(hd.source || 0, u.id, hd.power * 0.5, false, false, 0, 14);
+          if (u.dead) continue;
+        }
+      }
+      if (u.dieselExhaust) {
+        if (u.dieselExhaust.until <= e.time) {
+          u.dieselExhaust = null;
+        } else if (e.time >= u.dieselExhaust.nextTick) {
+          const ex = u.dieselExhaust;
+          ex.nextTick = e.time + 0.5;
+          for (const other of enemies(u, ex.area)) {
+            damage(u.id, other.id, ex.dps * 0.5, false, false, 0, 14);
+            buff(other, "slow", 0.75, ex.slow);
+            buff(other, "blind", 0.75, ex.blind);
+          }
+          e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "ZK03");
+        }
+      }
+      if (u.guitarSolo) {
+        if (u.guitarSolo.until <= e.time) {
+          u.guitarSolo = null;
+        } else if (e.time >= u.guitarSolo.nextTick) {
+          const gs = u.guitarSolo;
+          gs.nextTick = e.time + 1.0;
+          for (const other of enemies(u, gs.area)) {
+            damage(u.id, other.id, gs.dmg, false, false, 0, 14);
+            buff(other, "stun", gs.stun);
+          }
+          e.fx("spell", u.x, u.y, u.id, "arcane", u.id, "SL04");
+        }
       }
       if (u.busCharge) {
         if (u.buffs.stun) {
@@ -1706,6 +2175,44 @@ module.exports = function combat(e) {
           if (owner && owner.busMission === m) owner.busMission = null;
           e.fx("spell", m.x, m.y, m.ownerId, "busCharge", m.ownerId, "KH04");
           e.busMissions.splice(i, 1);
+        }
+      }
+    }
+    // Advance Lada Zhiguli summoned by Latfullin's Ultimate "Старший брат"
+    if (e.ladaMissions?.length) {
+      for (let i = e.ladaMissions.length - 1; i >= 0; i--) {
+        const m = e.ladaMissions[i];
+        const owner = e.units.get(m.ownerId);
+        if (!m.arrived) {
+          const dx = m.tx - m.x, dy = m.ty - m.y;
+          const dist = Math.hypot(dx, dy);
+          const stepDist = Math.min(dist, m.speed * dt);
+          if (dist > 1e-4) {
+            m.x += (dx / dist) * stepDist;
+            m.y += (dy / dist) * stepDist;
+            m.facing = (Math.atan2(dy, dx) * 180) / Math.PI;
+          }
+          if (dist <= Math.max(24, stepDist + 4)) {
+            m.arrived = true;
+            m.nextWave = e.time;
+          }
+        }
+        if (m.arrived && m.wavesLeft > 0 && e.time >= m.nextWave) {
+          m.wavesLeft--;
+          m.nextWave = e.time + 1.0;
+          if (owner) {
+            for (const v of e.units.values()) {
+              if (v === owner || !canTarget(v) || !e.api.IsUnitEnemy(v.id, owner.owner)) continue;
+              if (Math.hypot(v.x - m.x, v.y - m.y) <= m.area) {
+                damage(owner.id, v.id, m.dmg, false, false, 0, 14);
+                buff(v, "stun", m.stun);
+              }
+            }
+            e.fx("spell", m.x, m.y, 0, "busSlam", owner.id, "LN04");
+          }
+        }
+        if (e.time >= m.until || (m.arrived && m.wavesLeft <= 0 && e.time >= m.nextWave - 0.3)) {
+          e.ladaMissions.splice(i, 1);
         }
       }
     }

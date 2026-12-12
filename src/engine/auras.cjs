@@ -13,6 +13,8 @@ const bases = new Set([
   "Aakb",
   "Aoar",
   "Aarm",
+  "ZKau",
+  "SLau",
 ]);
 function emitters(engine, unit) {
   const found = [];

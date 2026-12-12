@@ -11,6 +11,13 @@ Object.assign(
   require("../content/pono-abilities.json"),
   require("../content/tanya-abilities.json"),
   require("../content/khalyapov-abilities.json"),
+  require("../content/johnny-abilities.json"),
+  require("../content/sibagat-abilities.json"),
+  require("../content/zakirov-abilities.json"),
+  require("../content/sun-abilities.json"),
+  require("../content/latfullin-abilities.json"),
+  require("../content/agliev-abilities.json"),
+  require("../content/antokha-abilities.json"),
 );
 const constant = (name, fallback) => Number(data.misc.Misc[name] ?? fallback);
 function groundHeight(x, y) {

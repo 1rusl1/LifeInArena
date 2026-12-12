@@ -209,7 +209,7 @@ function help() {
     "help",
     "Управление",
     "ЖИЗНЬ НА АРЕНЕ",
-    `<div class="keyhelp"><kbd>ЛКМ / F1</kbd><span>Выбрать бойца, выделить рамкой или вернуться к герою</span><kbd>Двойной ЛКМ</kbd><span>Выбрать своих бойцов того же типа</span><kbd>A / P + ЛКМ</kbd><span>Атака с движением / патруль</span><kbd>H / Shift</kbd><span>Держать позицию / добавить приказ в очередь</span><kbd>Ctrl / Alt + 1–9</kbd><span>Назначить / выбрать группу</span><kbd>Tab</kbd><span>Таблица матча</span><kbd>ПКМ</kbd><span>Идти, атаковать врага или подобрать предмет</span><kbd>← ↑ ↓ →</kbd><span>Движение героя</span><kbd>Q W E R</kbd><span>Применить способность под курсор</span><kbd>K</kbd><span>Изучить способность за очко уровня</span><kbd>1–6</kbd><span>Использовать предмет</span><kbd>B / F8</kbd><span>Лавка / улучшения за души</span><kbd>Пробел</kbd><span>Подтвердить готовность к волне</span><kbd>S</kbd><span>Остановиться</span><kbd>Колесо</kbd><span>Изменить масштаб</span><kbd>Enter / Esc</kbd><span>Чат / меню</span></div>`,
+    `<div class="keyhelp"><kbd>ЛКМ / F1</kbd><span>Выбрать бойца, выделить рамкой или вернуться к герою</span><kbd>Двойной ЛКМ</kbd><span>Выбрать своих бойцов того же типа</span><kbd>A / M / P + ЛКМ</kbd><span>Атака с движением / только движение (без атаки) / патруль</span><kbd>Alt + ПКМ</kbd><span>Только движение — идти в точку, не ломая бочки</span><kbd>H / Shift</kbd><span>Держать позицию / добавить приказ в очередь</span><kbd>Ctrl / Alt + 1–9</kbd><span>Назначить / выбрать группу</span><kbd>Tab</kbd><span>Таблица матча</span><kbd>ПКМ</kbd><span>Идти, атаковать врага или подобрать предмет</span><kbd>← ↑ ↓ →</kbd><span>Движение героя</span><kbd>Q W E R</kbd><span>Применить способность под курсор</span><kbd>K</kbd><span>Изучить способность за очко уровня</span><kbd>1–6</kbd><span>Использовать предмет</span><kbd>B / F8</kbd><span>Лавка / улучшения за души</span><kbd>Пробел</kbd><span>Подтвердить готовность к волне</span><kbd>S</kbd><span>Остановиться</span><kbd>Колесо</kbd><span>Изменить масштаб</span><kbd>Enter / Esc</kbd><span>Чат / меню</span></div>`,
   );
 }
 $("#help").onclick = help;
@@ -1297,14 +1297,16 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
   const a = scene.aim(ev.clientX, ev.clientY);
   if (aim && ev.button === 0) {
-    if (aim.startsWith("order:")) issue(aim.slice(6), a, ev.shiftKey);
+    if (aim === "order:moveOnly") issue("moveOnly", { x: a.x, y: a.y }, ev.shiftKey);
+    else if (aim.startsWith("order:")) issue(aim.slice(6), a, ev.shiftKey);
     else if (aim.startsWith("item:")) act("use", { slot: Number(aim.slice(5)), ...a });
     else act("cast", { id: aim, ...a });
     aim = "";
     tone(325);
   } else if (ev.button === 2) {
     aim = "";
-    issue("move", a, ev.shiftKey);
+    if (ev.altKey) issue("moveOnly", { x: a.x, y: a.y }, ev.shiftKey);
+    else issue("move", a, ev.shiftKey);
     scene.effect("click", a.x, a.y);
   }
 });
@@ -1452,9 +1454,15 @@ window.addEventListener("keydown", (ev) => {
   } else if (k === "Space") {
     ev.preventDefault();
     if (state.phase === "prep") act("skip");
-  } else if (k === "A" || k === "P") {
-    aim = k === "A" ? "order:attackMove" : "order:patrol";
-    toast(k === "A" ? "Укажите точку атаки с движением" : "Укажите точку патруля");
+  } else if (k === "A" || k === "P" || k === "M") {
+    aim = k === "A" ? "order:attackMove" : k === "M" ? "order:moveOnly" : "order:patrol";
+    toast(
+      k === "A"
+        ? "Укажите точку атаки с движением"
+        : k === "M"
+          ? "Укажите точку движения (без атаки)"
+          : "Укажите точку патруля",
+    );
   } else if (k === "H") issue("hold", {}, ev.shiftKey);
   else if (k === "S") issue("stop", {}, ev.shiftKey);
   else if (/^Digit[1-6]$/.test(k)) use(Number(k.slice(-1)) - 1);

@@ -468,7 +468,7 @@ func _catalog(value: Dictionary) -> void:
 	world.skins.clear()
 	for hero in value.get("heroes", []):
 		hero_by_id[hero.id] = hero
-		if hero.has("role") and hero.id in ["E00C", "H00M", "H018"]:
+		if hero.has("role") and hero.id in ["E00C", "H00M", "H018", "E00S", "H00R", "H00F", "H01I", "H024", "H017", "N0A3"]:
 			world.skins[hero.id] = true
 	world.mod_models.endpoint = net.endpoint
 	if mode == "lobby":
@@ -1007,6 +1007,7 @@ func open_panel(title: String) -> void:
 				["Alt + Q W E R", "Применить способность на себя"],
 				["1–6 → ЛКМ", "Использовать предмет из инвентаря"],
 				["A + ЛКМ / S / H / P + ЛКМ", "Атака с движением / стоп / держать позицию / патруль"],
+				["M + ЛКМ / Alt + ПКМ", "Только движение — идти в точку, не ломая бочки и не атакуя врагов"],
 				["ЛКМ / рамка / 2×ЛКМ", "Выбрать бойца, отряд или всех бойцов одного типа"],
 				["Shift + приказ", "Добавить приказ в очередь"],
 				["СКМ (зажать) / Колесо / F1", "Сдвинуть камеру / масштаб / вернуться к герою"],
@@ -1283,7 +1284,7 @@ func _process(delta: float) -> void:
 	if hud and hud.parts.has("bottom") and is_instance_valid(hud.parts.bottom) and hud.parts.bottom.get_global_rect().has_point(pt):
 		return
 	var map := world.ground_point(pt)
-	group_order("move", {"x": map.x, "y": map.y}, false, true)
+	group_order("moveOnly", {"x": map.x, "y": map.y}, false, true)
 	if rmb_ping_timer <= 0.0:
 		rmb_ping_timer = 0.34
 		var click_pos := Vector3(map.x / world.SCALE, world.floor_height(map.x, map.y), -map.y / world.SCALE)
@@ -1310,7 +1311,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if overlay.map_box.has_point(point) and event.pressed:
 			var map_pt := overlay.minimap_to_world(point)
 			if event.button_index == MOUSE_BUTTON_LEFT:
-				if aim in ["attackMove", "patrol"]:
+				if aim in ["attackMove", "moveOnly", "patrol"]:
 					group_order(aim, {"x": map_pt.x, "y": map_pt.y}, queue)
 					world.effects.emit_click(Vector3(map_pt.x / world.SCALE, world.floor_height(map_pt.x, map_pt.y), -map_pt.y / world.SCALE), aim == "attackMove")
 					cancel_aim()
@@ -1344,7 +1345,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event.pressed:
 					if not aim.is_empty():
 						cancel_aim()
-					issue_at(point, "move", queue)
+					issue_at(point, "moveOnly" if event.alt_pressed else "move", queue)
 					if last_move_was_ground and not queue:
 						rmb_held = true
 						rmb_repeat_timer = 0.16
@@ -1430,6 +1431,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				group_order("hold", {}, event.shift_pressed)
 			KEY_A:
 				begin_aim("attackMove")
+			KEY_M:
+				begin_aim("moveOnly")
 			KEY_P:
 				begin_aim("patrol")
 			KEY_SPACE:
@@ -1467,7 +1470,7 @@ func issue_at(point: Vector2, kind: String, queue: bool) -> bool:
 	var map := world.ground_point(point)
 	var fields := {"x": map.x, "y": map.y}
 	var units_only := kind in ["cast", "use"]
-	var target := world.nearest(point, false, me, kind == "move", units_only)
+	var target := -1 if kind == "moveOnly" else world.nearest(point, false, me, kind == "move", units_only)
 	if kind == "move" and target == tactician.get("id", 0):
 		open_panel("Тактик")
 		return false
@@ -1496,7 +1499,7 @@ func issue_at(point: Vector2, kind: String, queue: bool) -> bool:
 		world.effects.emit_cast_ping(click_pos)
 		return false
 	else:
-		last_move_was_ground = (kind == "move" and target <= 0)
+		last_move_was_ground = (kind in ["move", "moveOnly"] and target <= 0)
 		group_order(kind, fields, queue)
 		var is_enemy := kind == "attackMove" or (target > 0 and world.is_enemy_row(world.rows.get(target, {}), me))
 		world.effects.emit_click(click_pos, is_enemy)

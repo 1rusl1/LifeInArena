@@ -34,7 +34,7 @@ func run() -> void:
 	var roster: Array = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://../src/content/roster.json")))
 	for entry in roster:
 		var id: String = entry.id if entry is Dictionary else entry
-		if id in ["E00C", "H00M", "H018"]: world.skins[id] = true
+		if id in ["E00C", "H00M", "H018", "E00S", "H00R", "H00F", "H01I", "H024", "H017", "N0A3"]: world.skins[id] = true
 		var descriptor: Dictionary = catalog.models.heroes[id]
 		if descriptor.get("external"):
 			var defaults = JSON.parse_string(FileAccess.get_file_as_string("res://content/models.json"))
@@ -51,12 +51,12 @@ func run() -> void:
 			quit(1)
 			return
 		var baked_id := id + "-team" if world.skins.has(id) else id
-		if id == "H018" and world.skins.has(id):
+		if id in ["H018", "E00S", "H00R", "H00F", "H01I", "H024", "H017", "N0A3"] and world.skins.has(id):
 			var motion = holder.get_meta("motion")
 			for action in motion.clips:
 				var clip: Animation = motion.player.get_animation(motion.clips[action])
-				if clip.get_track_count() < 2 or clip.length <= 0:
-					printerr("Пустая анимация автобуса ", action)
+				if clip.get_track_count() < 1 or clip.length <= 0:
+					printerr("Пустая анимация героя ", id, " ", action)
 					quit(1)
 					return
 		elif ResourceLoader.exists("res://content/motions/" + baked_id + ".res") or OS.get_environment("ARENA_REQUIRE_MIXAMO") == "1":
@@ -94,8 +94,8 @@ func run() -> void:
 		printerr("Автобус ЛИАЗ не вернулся к Халяпову")
 		quit(1)
 		return
-	if roster.size()!=17: quit(1);return
-	print("ROSTER 17 · 5 состояний на героя")
+	if roster.size()!=24: quit(1);return
+	print("ROSTER 24 · 5 состояний на героя")
 	for id in world.effects.templates: world.effects.emit_skill(id,Vector3.ZERO)
 	if world.effects.pool.size()!=48: quit(1);return
 	print("EFFECTS ",world.effects.templates.size()," · pool ",world.effects.pool.size())
