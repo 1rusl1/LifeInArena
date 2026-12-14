@@ -595,6 +595,7 @@ module.exports = function actors(e) {
       if (v <= 0.405 && !u.dead) {
         u.dead = true;
         e.nav?.syncDestructible(u);
+        e.fx("barrelBreak", u.x, u.y, u.id, u.type === "LTex" ? "powder" : "wood");
         e.fire("death", h, { GetTriggerDestructable: h });
       }
       return;

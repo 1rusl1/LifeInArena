@@ -19,6 +19,16 @@ var tactic_button: Button
 var ready_button: Button
 var skill_button: Button
 var aim_hint_panel := PanelContainer.new()
+var skill_tip_panel := PanelContainer.new()
+var skill_tip_title := Label.new()
+var skill_tip_rank := Label.new()
+var skill_tip_kind := Label.new()
+var skill_tip_desc := Label.new()
+var skill_tip_meta := Label.new()
+var skill_tip_state := Label.new()
+var hovered_skill_id := ""
+var hovered_skill_btn: Button = null
+var skill_buttons := {}
 var serif := preload("res://fonts/CormorantGaramond.ttf")
 
 static func style(fill: Color, edge: Color, radius := 4, border := 1) -> StyleBoxFlat:
@@ -32,7 +42,7 @@ static func style(fill: Color, edge: Color, radius := 4, border := 1) -> StyleBo
 static func create_theme() -> Theme:
 	var theme := Theme.new()
 	theme.default_font = preload("res://fonts/Inter.ttf")
-	theme.default_font_size = 14
+	theme.default_font_size = 15
 	theme.set_stylebox("panel", "PanelContainer", style(Color("#162822f2"), Color("#afad895c")))
 	theme.set_stylebox("panel", "Panel", style(Color("#152520f2"), Color("#afad895c")))
 	for pair in [["normal", "#1f332b", "#a99b6f66"], ["hover", "#2f463b", "#cbb67d99"], ["pressed", "#3e523d", "#e3c991cc"], ["disabled", "#15231e", "#5b645344"]]:
@@ -72,13 +82,13 @@ func caption(parent: Control, key: String, font_size: int, color := Color("#edea
 	text[key] = node
 	return node
 
-func _make_badge(parent: Control, txt: String, corner_bottom := true, right_align := false, tint := Color("#eee9db")) -> Label:
+func _make_badge(parent: Control, txt: String, corner_bottom := true, right_align := false, tint := Color("#eee9db"), bg := Color("#0c1613d6")) -> Label:
 	var lbl := Label.new()
 	lbl.text = txt
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_font_size_override("font_size", 10)
 	lbl.add_theme_color_override("font_color", tint)
-	lbl.add_theme_stylebox_override("normal", style(Color("#0c1613d6"), Color.TRANSPARENT, 2, 0))
+	lbl.add_theme_stylebox_override("normal", style(bg, Color.TRANSPARENT, 2, 0))
 	if corner_bottom and not right_align:
 		lbl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 		lbl.offset_left = 2
@@ -119,6 +129,26 @@ func _ready() -> void:
 	wave_info.tooltip_text = "Сведения о волне"
 	wave_info.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wave_info.pressed.connect(func(): arena.open_panel("Сведения о волне"))
+
+	# Top-center Wave Countdown banner (visible during prep phase)
+	var cd_panel := PanelContainer.new()
+	parts.countdown = cd_panel
+	cd_panel.add_theme_stylebox_override("panel", style(Color("#1a2f27f2"), Color("#d9be7bcc"), 6, 2))
+	cd_panel.hide()
+	add_child(cd_panel)
+	var cd_margin := MarginContainer.new()
+	for side in ["left", "right"]:
+		cd_margin.add_theme_constant_override("margin_" + side, 18)
+	for side in ["top", "bottom"]:
+		cd_margin.add_theme_constant_override("margin_" + side, 7)
+	cd_panel.add_child(cd_margin)
+	var cd_vbox := VBoxContainer.new()
+	cd_vbox.add_theme_constant_override("separation", 2)
+	cd_margin.add_child(cd_vbox)
+	var cd_main := caption(cd_vbox, "countdown_main", 22, Color("#f7e3a8"), true)
+	cd_main.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var cd_sub := caption(cd_vbox, "countdown_sub", 12, Color("#c7d6cb"))
+	cd_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# Top-center Boss bar
 	var boss_panel := PanelContainer.new()
@@ -163,8 +193,12 @@ func _ready() -> void:
 	var wallet_row := HBoxContainer.new()
 	wallet_row.add_theme_constant_override("separation", 10)
 	wallet_margin.add_child(wallet_row)
-	caption(wallet_row, "gold", 14, Color("#e5c986"))
-	caption(wallet_row, "souls", 14, Color("#91d7ce"))
+	var gold_lbl := caption(wallet_row, "gold", 16, Color("#e5c986"))
+	gold_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+	gold_lbl.tooltip_text = "Золото (◆) — даётся за убийство врагов и завершение волн. Тратится в лавке (B)."
+	var souls_lbl := caption(wallet_row, "souls", 16, Color("#91d7ce"))
+	souls_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+	souls_lbl.tooltip_text = "Души (✧) — особая валюта. Даются за завершение волн, убийство боссов и победы в дуэлях. Тратьте их в Улучшениях (F8)."
 	var help_btn: Button = arena.button(wallet_row, "?", func(): arena.open_panel("Управление"))
 	help_btn.tooltip_text = "Управление и горячие клавиши"
 	help_btn.custom_minimum_size = Vector2(28, 26)
@@ -205,6 +239,54 @@ func _ready() -> void:
 	aim_hint_panel.hide()
 	add_child(aim_hint_panel)
 
+	# Rich hover tooltip card for learned skills
+	skill_tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_tip_panel.z_index = 20
+	skill_tip_panel.add_theme_stylebox_override("panel", style(Color("#101d1af5"), Color("#d6bd7acc"), 5, 1))
+	var tip_margin := MarginContainer.new()
+	tip_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right"]:
+		tip_margin.add_theme_constant_override("margin_" + side, 12)
+	for side in ["top", "bottom"]:
+		tip_margin.add_theme_constant_override("margin_" + side, 9)
+	skill_tip_panel.add_child(tip_margin)
+	var tip_col := VBoxContainer.new()
+	tip_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_col.add_theme_constant_override("separation", 4)
+	tip_margin.add_child(tip_col)
+	var tip_head := HBoxContainer.new()
+	tip_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_head.add_theme_constant_override("separation", 8)
+	tip_col.add_child(tip_head)
+	skill_tip_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_tip_title.add_theme_font_override("font", serif)
+	skill_tip_title.add_theme_font_size_override("font_size", 18)
+	skill_tip_title.add_theme_color_override("font_color", Color("#f4efe0"))
+	skill_tip_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tip_head.add_child(skill_tip_title)
+	skill_tip_rank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_tip_rank.add_theme_font_size_override("font_size", 11)
+	skill_tip_rank.add_theme_color_override("font_color", Color("#ddbc7a"))
+	tip_head.add_child(skill_tip_rank)
+	skill_tip_kind.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_tip_kind.add_theme_font_size_override("font_size", 10)
+	tip_col.add_child(skill_tip_kind)
+	skill_tip_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_tip_desc.add_theme_font_size_override("font_size", 12)
+	skill_tip_desc.add_theme_color_override("font_color", Color("#d6dfd2"))
+	skill_tip_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	skill_tip_desc.custom_minimum_size = Vector2(310, 0)
+	tip_col.add_child(skill_tip_desc)
+	skill_tip_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_tip_meta.add_theme_font_size_override("font_size", 11)
+	skill_tip_meta.add_theme_color_override("font_color", Color("#b8c9bc"))
+	tip_col.add_child(skill_tip_meta)
+	skill_tip_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_tip_state.add_theme_font_size_override("font_size", 11)
+	tip_col.add_child(skill_tip_state)
+	skill_tip_panel.hide()
+	add_child(skill_tip_panel)
+
 	# Bottom Console (4 responsive blocks inside HBoxContainer)
 	var bottom := HBoxContainer.new()
 	parts.bottom = bottom
@@ -224,7 +306,7 @@ func _ready() -> void:
 	var vitals_row := HBoxContainer.new()
 	vitals_row.add_theme_constant_override("separation", 9)
 	vitals_margin.add_child(vitals_row)
-	portrait_rect.custom_minimum_size = Vector2(54, 54)
+	portrait_rect.custom_minimum_size = Vector2(64, 64)
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -241,22 +323,22 @@ func _ready() -> void:
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 6)
 	vitals_col.add_child(name_row)
-	caption(name_row, "level", 11, Color("#ddbc7a"))
-	var hero_lbl := caption(name_row, "name", 19, Color("#f2eee0"), true)
+	caption(name_row, "level", 13, Color("#ddbc7a"))
+	var hero_lbl := caption(name_row, "name", 21, Color("#f2eee0"), true)
 	hero_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero_lbl.clip_text = true
 	for progress in [health, mana]:
 		vitals_col.add_child(progress)
-		progress.custom_minimum_size = Vector2(0, 14 if progress == health else 12)
+		progress.custom_minimum_size = Vector2(0, 18 if progress == health else 15)
 		progress.show_percentage = false
 		progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		progress.add_theme_stylebox_override("background", style(Color("#0d1b19"), Color("#53614c"), 2, 1))
 		progress.add_theme_stylebox_override("fill", style(Color("#559969") if progress == health else Color("#528bad"), Color.TRANSPARENT, 2, 0))
-		var value := caption(progress, "hp" if progress == health else "mp", 9, Color.WHITE)
+		var value := caption(progress, "hp" if progress == health else "mp", 11, Color.WHITE)
 		value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var stats_lbl := caption(vitals_col, "stats", 10, Color("#c5cec0"))
+	var stats_lbl := caption(vitals_col, "stats", 12, Color("#d4ded0"))
 	stats_lbl.clip_text = true
 
 	# 2. Actions block (Abilities + quick attack/orders)
@@ -332,7 +414,7 @@ func _ready() -> void:
 	bottom.add_child(utility)
 	for pair in [["Лавка   B", "Лавки"], ["Улучшения   F8", "Исследования"]]:
 		var b: Button = arena.button(utility, pair[0], func(): arena.open_panel(pair[1]))
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", 13)
 		b.clip_text = true
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
@@ -347,28 +429,33 @@ func layout() -> void:
 
 	# Wave card top-left
 	parts.wave.position = Vector2(pad, 16)
-	parts.wave.custom_minimum_size = Vector2(minf(340, size.x * 0.36), 0)
-	parts.wave.size = Vector2(minf(430, size.x * 0.42), parts.wave.get_combined_minimum_size().y)
-
-	# Boss bar top-center
-	parts.bossbar.size = parts.bossbar.get_combined_minimum_size()
-	parts.bossbar.position = Vector2((size.x - parts.bossbar.size.x) * 0.5, 16)
+	parts.wave.custom_minimum_size = Vector2(minf(310, size.x * 0.30), 0)
+	parts.wave.size = Vector2(minf(360, size.x * 0.34), parts.wave.get_combined_minimum_size().y)
 
 	# Wallet + ready + tactician top-right
 	parts.top_right.size = parts.top_right.get_combined_minimum_size()
 	parts.top_right.position = Vector2(size.x - parts.top_right.size.x - pad, 16)
 
+	# Countdown & Boss bar top-center (drop slightly if narrow viewport would crowd side panels)
+	for center_panel: Control in [parts.countdown, parts.bossbar]:
+		center_panel.size = center_panel.get_combined_minimum_size()
+		var cx: float = (size.x - center_panel.size.x) * 0.5
+		var overlaps_left: bool = cx < parts.wave.position.x + parts.wave.size.x + 10.0
+		var overlaps_right: bool = cx + center_panel.size.x > parts.top_right.position.x - 10.0
+		var cy: float = 16.0 if not (overlaps_left or overlaps_right) else maxf(parts.wave.position.y + parts.wave.size.y, parts.top_right.position.y + parts.top_right.size.y) + 8.0
+		center_panel.position = Vector2(cx, cy)
+
 	# Party below wave card
 	var wave_bottom: float = parts.wave.position.y + parts.wave.size.y + 10.0
 	party.position = Vector2(pad, wave_bottom)
-	party.custom_minimum_size = Vector2(126 if compact else 156, 0)
-	party.size.x = 126 if compact else 156
+	party.custom_minimum_size = Vector2(132 if compact else 164, 0)
+	party.size.x = 132 if compact else 164
 
 	# Bottom bar centered and strictly bounded within viewport
-	var max_w := minf(1140.0, size.x - pad * 2.0)
-	parts.utility.custom_minimum_size.x = 114 if compact else 128
+	var max_w := minf(1240.0, size.x - pad * 2.0)
+	parts.utility.custom_minimum_size.x = 128 if compact else 144
 	parts.bottom.custom_minimum_size = Vector2(max_w, 0)
-	var min_h := maxf(88.0 if compact else 98.0, parts.bottom.get_combined_minimum_size().y)
+	var min_h := maxf(102.0 if compact else 116.0, parts.bottom.get_combined_minimum_size().y)
 	parts.bottom.size = Vector2(max_w, min_h)
 	parts.bottom.position = Vector2((size.x - max_w) * 0.5, size.y - min_h - 12.0)
 
@@ -379,6 +466,80 @@ func layout() -> void:
 	hint_size.x = minf(hint_size.x, size.x - 32.0)
 	aim_hint_panel.size = hint_size
 	aim_hint_panel.position = Vector2((size.x - hint_size.x) * 0.5, parts.bottom.position.y - hint_size.y - 8.0)
+	if skill_tip_panel.visible:
+		_position_skill_tooltip()
+
+func show_skill_tooltip(skill: Dictionary, anchor: Button, cur_mp: float) -> void:
+	hovered_skill_id = str(skill.get("id", ""))
+	hovered_skill_btn = anchor
+	var is_passive := bool(skill.get("passive", false))
+	skill_tip_panel.add_theme_stylebox_override("panel", style(Color("#101b24f6") if is_passive else Color("#101d1af6"), Color("#7aa8cccc") if is_passive else Color("#d6bd7acc"), 5, 1))
+	skill_tip_title.text = str(skill.get("name", ""))
+	var rank := int(skill.get("l", 0))
+	skill_tip_rank.text = "Ранг %d" % rank if rank > 0 else ""
+	skill_tip_rank.visible = rank > 0
+	if is_passive:
+		skill_tip_kind.text = "ПАССИВНАЯ СПОСОБНОСТЬ"
+		skill_tip_kind.add_theme_color_override("font_color", Color("#8ec5eb"))
+	else:
+		var hk := str(skill.get("key", "")).strip_edges()
+		skill_tip_kind.text = "АКТИВНАЯ СПОСОБНОСТЬ · клавиша %s" % hk if not hk.is_empty() else "АКТИВНАЯ СПОСОБНОСТЬ"
+		skill_tip_kind.add_theme_color_override("font_color", Color("#e5c986"))
+	var desc_txt := str(skill.get("desc", "")).strip_edges()
+	skill_tip_desc.text = desc_txt if not desc_txt.is_empty() else "Описание отсутствует."
+	if is_passive:
+		skill_tip_meta.hide()
+		skill_tip_state.hide()
+	else:
+		var meta_parts := PackedStringArray()
+		var mp_cost := int(skill.get("mp", 0))
+		if mp_cost > 0:
+			meta_parts.append("Мана %d" % mp_cost)
+		var cool := float(skill.get("cooldown", 0))
+		if cool > 0.0:
+			meta_parts.append("Перезарядка %s с" % str(int(cool) if is_equal_approx(cool, roundf(cool)) else snappedf(cool, 0.1)))
+		var rng := int(skill.get("range", 0))
+		meta_parts.append("Мгновенная" if rng <= 0 else "Дальность %d" % rng)
+		skill_tip_meta.text = "  ·  ".join(meta_parts)
+		skill_tip_meta.show()
+		var cd_left := float(skill.get("cd", 0))
+		if cd_left > 0.1:
+			skill_tip_state.text = "Перезарядка: ещё %d с" % ceili(cd_left)
+			skill_tip_state.add_theme_color_override("font_color", Color("#f09a7a"))
+			skill_tip_state.show()
+		elif cur_mp < float(mp_cost):
+			skill_tip_state.text = "Недостаточно маны (%d / %d)" % [int(cur_mp), mp_cost]
+			skill_tip_state.add_theme_color_override("font_color", Color("#7eb8e8"))
+			skill_tip_state.show()
+		else:
+			skill_tip_state.hide()
+	skill_tip_panel.show()
+	_position_skill_tooltip()
+	_position_skill_tooltip.call_deferred()
+
+func hide_skill_tooltip() -> void:
+	hovered_skill_id = ""
+	hovered_skill_btn = null
+	skill_tip_panel.hide()
+
+func _position_skill_tooltip() -> void:
+	if not skill_tip_panel.visible or size.x <= 0 or size.y <= 0:
+		return
+	var max_tip_w := minf(360.0, size.x - 24.0)
+	skill_tip_desc.custom_minimum_size = Vector2(max_tip_w - 24.0, 0)
+	skill_tip_panel.custom_minimum_size = Vector2.ZERO
+	skill_tip_panel.reset_size()
+	var tip_size := skill_tip_panel.get_combined_minimum_size()
+	tip_size.x = minf(maxf(tip_size.x, 220.0), max_tip_w)
+	skill_tip_panel.size = tip_size
+	var anchor_center_x := size.x * 0.5
+	if is_instance_valid(hovered_skill_btn) and hovered_skill_btn.is_inside_tree():
+		var r := hovered_skill_btn.get_global_rect()
+		anchor_center_x = r.position.x + r.size.x * 0.5
+	var base_top: float = aim_hint_panel.position.y if aim_hint_panel.visible else parts.bottom.position.y
+	var x := clampf(anchor_center_x - tip_size.x * 0.5, 12.0, size.x - tip_size.x - 12.0)
+	var y := maxf(12.0, base_top - tip_size.y - 10.0)
+	skill_tip_panel.position = Vector2(x, y)
 
 func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 	if not p.has("uid"):
@@ -392,10 +553,22 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 
 	text.name.text = arena.hero_name(hero_id_str)
 	text.level.text = "Ур. %d" % p.level
-	text.stats.text = "Герой пал" if p.get("dead", false) else "Атака %d · Броня %d" % [p.atk, p.armor]
+	var atk_range := int(p.get("range", arena.hero_by_id.get(hero_id_str, {}).get("range", 100)))
+	text.stats.text = "Герой пал" if p.get("dead", false) else "Атака %d · Броня %d · Дальн. %d" % [p.atk, p.armor, atk_range]
 	var phase_title: String = {"prep": "ПОДГОТОВКА", "battle": "ВОЛНА", "duel": "ДУЭЛЬ"}.get(state.phase, "ИТОГИ")
 	text.phase.text = "%s · %d / 30" % [phase_title, int(state.wave)]
 	text.wave.text = "Волна %d · %s" % [int(state.wave), str(state.waveName)]
+
+	var left_sec := maxi(0, int(state.left))
+	if state.phase == "prep":
+		parts.countdown.show()
+		var mins := left_sec / 60
+		var secs := left_sec % 60
+		text.countdown_main.text = "Волна %d через %d:%02d" % [int(state.wave), mins, secs]
+		text.countdown_main.add_theme_color_override("font_color", Color("#ff9c66") if left_sec <= 5 else Color("#f7e3a8"))
+		text.countdown_sub.text = "Вы готовы — ожидание остальных" if p.ready else "Подготовка · Пробел — начать раньше"
+	else:
+		parts.countdown.hide()
 
 	var goal := "%d с · Алтари %d" % [int(state.left), int(state.altars)] if state.phase == "prep" else "Врагов %d · Алтари %d" % [int(state.remaining), int(state.altars)]
 	if int(state.wave) == 26 and state.phase == "battle" and state.get("portals") is Array:
@@ -471,32 +644,57 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 	if not hint_msg.is_empty():
 		text.aimhint.text = hint_msg
 
-	var sq_size := Vector2(36, 36) if size.y <= 720 or size.x <= 1040 else Vector2(42, 42)
+	var sq_size := Vector2(44, 44) if size.y <= 720 or size.x <= 1040 else Vector2(50, 50)
 	var key: String = str(sq_size.x) + "|" + str(arena.aim) + "|" + str(arena.cast_id) + "|"
 	for skill in skills:
-		key += str([skill.id, skill.l, ceili(skill.cd), cur_mp >= skill.mp])
+		key += str([skill.id, skill.l, skill.get("passive", false), ceili(skill.cd), cur_mp >= skill.mp])
 	if key != spell_key or spells.get_child_count() == 0:
 		spell_key = key
+		skill_buttons.clear()
 		arena.clear(spells)
 		for skill in skills:
-			var b: Button = arena.button(spells, "", func(): arena.choose_cast(skill))
+			var is_passive := bool(skill.get("passive", false))
+			var b: Button = arena.button(spells, "", func():
+				if not is_passive:
+					arena.choose_cast(skill))
 			b.custom_minimum_size = sq_size
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			var is_primed: bool = arena.aim == "cast" and arena.cast_id == skill.id
-			b.add_theme_stylebox_override("normal", style(Color("#2f4e45") if is_primed else Color("#243930"), Color("#7ae4f5") if is_primed else Color("#80927566"), 3, 2 if is_primed else 1))
+			b.tooltip_text = ""
+			var is_primed: bool = not is_passive and arena.aim == "cast" and arena.cast_id == skill.id
+			if is_passive:
+				var p_norm := style(Color("#182430"), Color("#6e93b0cc"), 10, 2)
+				var p_hov := style(Color("#203142"), Color("#8ec5ebee"), 10, 2)
+				b.add_theme_stylebox_override("normal", p_norm)
+				b.add_theme_stylebox_override("hover", p_hov)
+				b.add_theme_stylebox_override("pressed", p_hov)
+				b.disabled = false
+				b.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			else:
+				var a_norm := style(Color("#2f4e45") if is_primed else Color("#243d32"), Color("#7ae4f5") if is_primed else Color("#c9b37899"), 3, 2 if is_primed else 1)
+				var a_hov := style(Color("#34594d") if is_primed else Color("#315444"), Color("#99f0ff") if is_primed else Color("#e5cb85cc"), 3, 2 if is_primed else 1)
+				var a_dis := style(Color("#16241f"), Color("#63705e55"), 3, 1)
+				b.add_theme_stylebox_override("normal", a_norm)
+				b.add_theme_stylebox_override("hover", a_hov)
+				b.add_theme_stylebox_override("disabled", a_dis)
+				b.disabled = skill.cd > 0 or cur_mp < skill.mp
+				b.mouse_default_cursor_shape = Control.CURSOR_ARROW if b.disabled else Control.CURSOR_POINTING_HAND
 			if skill.get("modIcon"):
 				arena.media.set_icon(b, skill.modIcon)
 			else:
 				b.icon = arena.icons.texture_for(skill.name, true)
-			b.tooltip_text = "%s · ранг %d\n%s" % [skill.name, skill.l, skill.desc]
-			if not skill.passive:
-				b.tooltip_text += "\nМана %d · Дальность %d" % [skill.mp, skill.range]
-				if skill.get("cooldown", 0) > 0:
-					b.tooltip_text += " · Перезарядка %s с" % str(skill.cooldown)
-			b.disabled = skill.passive or skill.cd > 0 or cur_mp < skill.mp
-			_make_badge(b, "◆" if skill.passive else str(skill.key), true, false, Color("#7ae4f5") if is_primed else Color("#e5d7ac"))
-			if float(skill.cd) > 0.4:
+			var sid := str(skill.id)
+			skill_buttons[sid] = b
+			b.mouse_entered.connect(func():
+				show_skill_tooltip(skill, b, cur_mp))
+			b.mouse_exited.connect(func():
+				if hovered_skill_btn == b:
+					hide_skill_tooltip())
+			if is_passive:
+				_make_badge(b, "ПАСС", true, false, Color("#9bc4e2"), Color("#0c1722eb"))
+			else:
+				_make_badge(b, str(skill.key), true, false, Color("#7ae4f5") if is_primed else Color("#f0d78c"), Color("#0c1714e6"))
+			if not is_passive and float(skill.cd) > 0.4:
 				var cd_lbl := Label.new()
 				cd_lbl.text = str(ceili(skill.cd))
 				cd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -507,10 +705,22 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 				cd_lbl.add_theme_stylebox_override("normal", style(Color("#0c1a17b8"), Color.TRANSPARENT, 2, 0))
 				b.add_child(cd_lbl)
 			elif int(skill.l) > 0:
-				_make_badge(b, str(int(skill.l)), false, true, Color("#ddbc7a"))
+				_make_badge(b, str(int(skill.l)), false, true, Color("#9bc4e2") if is_passive else Color("#ddbc7a"))
 		if skills.is_empty():
 			var b: Button = arena.button(spells, "+ Навык", func(): arena.open_panel("Навыки"))
 			b.custom_minimum_size = Vector2(76, sq_size.y)
+			hide_skill_tooltip()
+
+	if not hovered_skill_id.is_empty():
+		var matched_skill: Dictionary = {}
+		for skill in skills:
+			if str(skill.id) == hovered_skill_id:
+				matched_skill = skill
+				break
+		if matched_skill.is_empty() or not skill_buttons.has(hovered_skill_id):
+			hide_skill_tooltip()
+		else:
+			show_skill_tooltip(matched_skill, skill_buttons[hovered_skill_id], cur_mp)
 
 	var next_items: String = str(sq_size.x) + "|" + str(arena.aim) + "|" + str(arena.aimed_slot) + "|" + str(p.inv.map(func(item): return [item.id, item.count, ceili(item.cd)] if item is Dictionary else null))
 	if next_items != item_key:

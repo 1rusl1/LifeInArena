@@ -9,6 +9,7 @@ var media := preload("res://art/HeroMedia.gd").new()
 var icons := Icons.new()
 var hero_by_id := {}
 var previously_dead := false
+var prev_hero_level := 0
 var sound := preload("res://Audio.gd").new()
 var last_sound_event := -1
 var tactician: Dictionary = {}
@@ -61,6 +62,9 @@ var shop_selected := ""
 var shop_wallet_lbl: Label
 var shop_list_box: VBoxContainer
 var shop_detail_box: VBoxContainer
+var shop_tabs_box: HFlowContainer
+var shop_last_click_id := ""
+var shop_last_click_ms := 0
 var chat: LineEdit
 var address: LineEdit
 var nickname: LineEdit
@@ -837,13 +841,22 @@ func update_hud() -> void:
 				cancel_aim()
 	hud.update_snapshot(state, p)
 	if active_dialog == "Лавки":
-		if is_instance_valid(shop_wallet_lbl):
-			shop_wallet_lbl.text = "◆ %d    ✧ %d" % [int(p.gold), int(p.souls)]
+		var wallet_txt := "◆ %d    ✧ %d" % [int(p.gold), int(p.souls)]
+		if is_instance_valid(shop_wallet_lbl) and shop_wallet_lbl.text != wallet_txt:
+			shop_wallet_lbl.text = wallet_txt
+			_fill_shop_detail()
 		if dialog_body.has_node("QuickBuy"):
 			dialog_body.get_node("QuickBuy").text = "Быстрая сборка · " + ("вкл." if p.quick else "выкл.")
 	if p.get("dead", false) and not previously_dead:
 		speak("death")
 	previously_dead = p.get("dead", false)
+	var cur_lv := int(p.get("level", 1))
+	if prev_hero_level > 0 and cur_lv > prev_hero_level:
+		sound.sfx_levelup()
+		if world.rows.has(int(p.get("uid", -1))):
+			var hr: Dictionary = world.rows[int(p.uid)]
+			overlay.spawn_float(Vector2(float(hr.x), float(hr.y)), "УРОВЕНЬ %d!" % cur_lv, Color("#ffe082"), 17)
+	prev_hero_level = cur_lv
 	if prior_phase != state.phase and state.phase == "battle":
 		sound.tone(142, 0.30)
 	prior_phase = state.phase
@@ -852,10 +865,45 @@ func update_hud() -> void:
 		if int(effect.id) <= last_sound_event:
 			continue
 		last_sound_event = int(effect.id)
-		if effect.kind == "spell" and effect.color == "phone":
-			delivery = true
-		if effect.kind == "hit" and effect.target == p.uid:
-			sound.hit()
+		var fpos := Vector2(float(effect.get("x", 0.0)), float(effect.get("y", 0.0)))
+		var kind: String = str(effect.get("kind", ""))
+		if kind == "spell":
+			var scol: String = str(effect.get("color", ""))
+			if scol == "phone":
+				delivery = true
+			sound.sfx_spell(scol)
+			if scol in ["busSlam", "fire", "lightning"]:
+				world.add_shake(0.28 if scol == "busSlam" else 0.18)
+		elif kind == "hit":
+			var dmg := int(effect.get("color", 0))
+			var tid := int(effect.get("target", 0))
+			world.trigger_hit_flash(tid)
+			if tid == int(p.get("uid", -1)):
+				sound.hit()
+				if dmg > 0:
+					overlay.spawn_float(fpos, "-%d" % dmg, Color("#ff7e6b"), 14)
+			elif dmg > 0:
+				var is_big := dmg >= 120
+				overlay.spawn_float(fpos, "%d!" % dmg if is_big else str(dmg), Color("#ffe282") if is_big else Color("#f4f0dc"), 16 if is_big else 13)
+		elif kind == "heal":
+			var hval := int(effect.get("color", 0))
+			if hval > 0:
+				overlay.spawn_float(fpos, "+%d" % hval, Color("#74f09e"), 14)
+		elif kind == "gold":
+			var gval := int(effect.get("color", 0))
+			if gval > 0 and int(effect.get("target", 0)) == int(p.get("uid", -1)):
+				overlay.spawn_float(fpos, "+%d ◆" % gval, Color("#f2d072"), 13)
+		elif kind == "slash":
+			if str(effect.get("color", "")) == "hero":
+				sound.sfx_slash()
+		elif kind == "bolt":
+			sound.sfx_arrow()
+		elif kind == "barrelBreak":
+			if str(effect.get("color", "")) == "powder":
+				sound.sfx_explosion()
+				world.add_shake(0.55)
+			else:
+				sound.sfx_wood()
 	if delivery:
 		sound.ring()
 
@@ -885,6 +933,46 @@ func order(kind: String, fields := {}) -> void:
 	command.merge(fields)
 	net.send(command)
 
+func _grouped_shops() -> Array:
+	var groups := {}
+	var order_keys: Array = []
+	for shop in state.get("shops", []):
+		var sname := str(shop.get("name", "Лавка")).strip_edges()
+		if sname.is_empty():
+			sname = "Лавка"
+		var key := sname.to_lower()
+		if not groups.has(key):
+			groups[key] = {"key": key, "name": sname, "items": [], "seen": {}}
+			order_keys.append(key)
+		var g: Dictionary = groups[key]
+		for id in shop.get("items", []):
+			if not g.seen.has(id):
+				g.seen[id] = true
+				g.items.append(id)
+	var out: Array = []
+	for key in order_keys:
+		out.append(groups[key])
+	return out
+
+func _refresh_shop_tabs() -> void:
+	if not is_instance_valid(shop_tabs_box):
+		return
+	clear(shop_tabs_box)
+	var all_tab := button(shop_tabs_box, "Все", func():
+		shop_cat = "all"
+		_refresh_shop_tabs()
+		_fill_shop_list())
+	if shop_cat == "all":
+		all_tab.add_theme_stylebox_override("normal", hud.style(Color("#364535"), Color("#ccb477")))
+	for g in _grouped_shops():
+		var gkey: String = g.key
+		var tb := button(shop_tabs_box, "%s (%d)" % [g.name, g.items.size()], func():
+			shop_cat = gkey
+			_refresh_shop_tabs()
+			_fill_shop_list())
+		if shop_cat == gkey:
+			tb.add_theme_stylebox_override("normal", hud.style(Color("#364535"), Color("#ccb477")))
+
 func _fill_shop_list() -> void:
 	if not is_instance_valid(shop_list_box):
 		return
@@ -892,11 +980,15 @@ func _fill_shop_list() -> void:
 	var q := shop_query.strip_edges().to_lower()
 	var seen := {}
 	var first_id := ""
-	for shop in state.get("shops", []):
-		if shop_cat != "all" and str(shop.get("id", "")) != shop_cat:
+	var p := person()
+	var my_gold := int(p.get("gold", 0))
+	var my_souls := int(p.get("souls", 0))
+	var entries: Array = []
+	for g in _grouped_shops():
+		if shop_cat != "all" and g.key != shop_cat:
 			continue
-		for id in shop.items:
-			if shop_cat == "all" and seen.has(id):
+		for id in g.items:
+			if seen.has(id):
 				continue
 			seen[id] = true
 			var item: Dictionary = catalog.get("items", {}).get(id, {})
@@ -906,23 +998,46 @@ func _fill_shop_list() -> void:
 				continue
 			if first_id.is_empty():
 				first_id = id
-			var price_txt := "%d душ" % int(item.souls) if int(item.souls) > 0 else "%d зол." % int(item.gold)
-			var has_price: bool = item.name.contains("(%d)" % int(item.gold))
-			var btn_txt := "%s · %s" % [shop.name, item.name] if int(item.souls) == 0 and has_price else ("%s · %s (%d)" % [shop.name, item.name, int(item.gold)] if int(item.souls) == 0 else "%s · %s · %s" % [shop.name, item.name, price_txt])
-			var purchase := button(shop_list_box, btn_txt, func():
-				shop_selected = id
-				order("buy", {"id": id, "bag": shop_bag})
-				_fill_shop_detail())
-			purchase.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			purchase.clip_text = true
-			purchase.icon = icons.texture_for(item.name, false)
-			purchase.add_theme_constant_override("icon_max_width", 26)
-			purchase.tooltip_text = item.get("desc", "")
+			entries.append({"id": id, "item": item, "shop_name": g.name})
 	if shop_selected.is_empty() or not seen.has(shop_selected):
 		shop_selected = first_id
+	for entry_data in entries:
+		var id: String = entry_data.id
+		var item: Dictionary = entry_data.item
+		var g_cost := int(item.get("gold", 0))
+		var s_cost := int(item.get("souls", 0))
+		var price_txt := "✧ %d душ" % s_cost if s_cost > 0 else "◆ %d" % g_cost
+		var item_name := str(item.get("name", ""))
+		var has_price: bool = s_cost == 0 and item_name.contains("(%d)" % g_cost)
+		var btn_txt: String = item_name if has_price else "%s   ·   %s" % [item_name, price_txt]
+		var row_btn := button(shop_list_box, btn_txt, func():
+			var now := Time.get_ticks_msec()
+			if shop_last_click_id == id and now - shop_last_click_ms <= 420:
+				shop_last_click_id = ""
+				sound.sfx_coin()
+				order("buy", {"id": id, "bag": shop_bag})
+			else:
+				shop_last_click_id = id
+				shop_last_click_ms = now
+			if shop_selected != id:
+				shop_selected = id
+				_fill_shop_list()
+			else:
+				_fill_shop_detail())
+		row_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row_btn.clip_text = true
+		row_btn.icon = icons.texture_for(item.name, false)
+		row_btn.add_theme_constant_override("icon_max_width", 30)
+		row_btn.add_theme_font_size_override("font_size", 14)
+		row_btn.tooltip_text = item.get("desc", "")
+		var can_afford := my_gold >= g_cost and my_souls >= s_cost
+		if id == shop_selected:
+			row_btn.add_theme_stylebox_override("normal", hud.style(Color("#324a3d"), Color("#e3c991"), 3, 2))
+		elif not can_afford:
+			row_btn.add_theme_color_override("font_color", Color("#939d94"))
 	if shop_list_box.get_child_count() == 0:
 		var msg := "Лавки открыты в перерывах между волнами (фаза подготовки)" if state.get("shops", []).is_empty() else "Предметы не найдены"
-		var empty_lbl := label(shop_list_box, msg, 13)
+		var empty_lbl := label(shop_list_box, msg, 14)
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty_lbl.add_theme_color_override("font_color", Color("#9eb0a5"))
 	_fill_shop_detail()
@@ -932,33 +1047,71 @@ func _fill_shop_detail() -> void:
 		return
 	clear(shop_detail_box)
 	if shop_selected.is_empty():
-		label(shop_detail_box, "Выберите предмет", 13)
+		label(shop_detail_box, "Выберите предмет слева, чтобы увидеть характеристики и описание", 14).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
 	var item: Dictionary = catalog.get("items", {}).get(shop_selected, {})
 	if item.is_empty():
 		return
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
+	h.add_theme_constant_override("separation", 12)
 	shop_detail_box.add_child(h)
 	var icon_r := TextureRect.new()
-	icon_r.custom_minimum_size = Vector2(38, 38)
+	icon_r.custom_minimum_size = Vector2(48, 48)
+	icon_r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon_r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_r.texture = icons.texture_for(item.name, false)
 	h.add_child(icon_r)
-	var t := label(h, item.name, 20)
+	var title_col := VBoxContainer.new()
+	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_col.add_theme_constant_override("separation", 2)
+	h.add_child(title_col)
+	var t := label(title_col, item.name, 22)
 	t.add_theme_font_override("font", hud.serif)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var price := "%d душ" % int(item.souls) if int(item.souls) > 0 else "%d золота" % int(item.gold)
-	label(shop_detail_box, "Цена: " + price, 13).add_theme_color_override("font_color", Color("#e5c986"))
-	var d := label(shop_detail_box, str(item.get("desc", "")), 12)
+	var kind_tag := "Активный предмет" if item.get("active", false) else ("Рецепт" if item.name.to_lower().contains("рецепт") else "Пассивный предмет")
+	label(title_col, kind_tag, 12).add_theme_color_override("font_color", Color("#9ab8a8"))
+
+	var p := person()
+	var g_cost := int(item.get("gold", 0))
+	var s_cost := int(item.get("souls", 0))
+	var price := "✧ %d душ" % s_cost if s_cost > 0 else "◆ %d золота" % g_cost
+	var can_afford := int(p.get("gold", 0)) >= g_cost and int(p.get("souls", 0)) >= s_cost
+	var price_lbl := label(shop_detail_box, "Цена: " + price, 15)
+	price_lbl.add_theme_color_override("font_color", Color("#e5c986") if can_afford else Color("#e07b6b"))
+
+	var desc_txt := str(item.get("desc", "")).strip_edges()
+	if desc_txt.is_empty():
+		desc_txt = "Описание отсутствует."
+	var d := label(shop_detail_box, desc_txt, 14)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.add_theme_color_override("font_color", Color("#c1cabd"))
-	var buy_b := button(shop_detail_box, "Купить · " + price, func(): order("buy", {"id": shop_selected, "bag": shop_bag}))
-	buy_b.add_theme_stylebox_override("normal", hud.style(Color("#344939"), Color("#d6bd7a")))
+	d.add_theme_color_override("font_color", Color("#dce3d6"))
+
+	var buy_txt := ("Купить · " + price) if can_afford else ("Не хватает " + ("душ" if s_cost > int(p.get("souls", 0)) else "золота"))
+	var buy_b := button(shop_detail_box, buy_txt, func():
+		sound.sfx_coin()
+		order("buy", {"id": shop_selected, "bag": shop_bag}))
+	buy_b.disabled = not can_afford
+	buy_b.add_theme_font_size_override("font_size", 15)
+	if can_afford:
+		buy_b.add_theme_stylebox_override("normal", hud.style(Color("#344939"), Color("#d6bd7a"), 4, 2))
+	var owned_count := 0
+	for slot_item in p.get("inv", []):
+		if slot_item is Dictionary and str(slot_item.get("id", "")) == shop_selected:
+			owned_count += 1
+	for bag_item in p.get("bag", []):
+		if bag_item is Dictionary and str(bag_item.get("id", "")) == shop_selected:
+			owned_count += 1
+	if owned_count > 0:
+		var own_lbl := label(shop_detail_box, "✓ Уже есть у вас (%d шт.)" % owned_count, 13)
+		own_lbl.add_theme_color_override("font_color", Color("#79e09b"))
+	var tip := label(shop_detail_box, "Подсказка: клик по предмету показывает описание, двойной клик или эта кнопка — покупает.", 11)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.add_theme_color_override("font_color", Color("#8fa397"))
 
 func open_panel(title: String) -> void:
 	if not aim.is_empty():
 		cancel_aim()
+	hud.hide_skill_tooltip()
 	rmb_held = false
 	panning_camera = false
 	minimap_dragging = false
@@ -1002,6 +1155,8 @@ func open_panel(title: String) -> void:
 			dialog_body.add_child(grid)
 			for row in [
 				["ПКМ (клик / удержание)", "Идти к точке, атаковать врага или подобрать предмет"],
+				["Ctrl + ПКМ", "Повернуться на месте в сторону курсора, не сходя с позиции"],
+				["Alt (удерживать)", "Показать радиус атаки героя и полоски здоровья всех бойцов"],
 				["Q W E R → ЛКМ", "Выбрать способность клавишей и указать цель мышью (мгновенные срабатывают сразу)"],
 				["ПКМ / Esc", "Отменить прицеливание способности или предмета"],
 				["Alt + Q W E R", "Применить способность на себя"],
@@ -1032,18 +1187,54 @@ func open_panel(title: String) -> void:
 						definition = candidate
 						break
 				var sname: String = str(definition.get("name", skill.id))
-				var learn_button := button(dialog_body, "%s   %d/%d   ·   изучить" % [sname, skill.level, skill.max], func(): order("learn", {"id": skill.id}); _close_dialog())
+				var is_passive: bool = bool(skill.get("passive", definition.get("passive", false)))
+				var hk: String = str(definition.get("key", "")).strip_edges()
+				var kind_tag: String = "[Пассивная]" if is_passive else ("[Активная · %s]" % hk if not hk.is_empty() else "[Активная]")
+				var learn_button := button(dialog_body, "%s  %s   %d/%d   ·   изучить" % [kind_tag, sname, skill.level, skill.max], func(): order("learn", {"id": skill.id}); _close_dialog())
 				learn_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 				learn_button.icon = icons.texture_for(sname, true)
 				learn_button.add_theme_constant_override("icon_max_width", 26)
-				learn_button.tooltip_text = definition.get("desc", "") + "\nТребуемый уровень: %d" % skill.req
+				if is_passive:
+					learn_button.add_theme_stylebox_override("normal", hud.style(Color("#192632"), Color("#6e93b099"), 6, 1))
+					learn_button.add_theme_stylebox_override("hover", hud.style(Color("#223444"), Color("#8ec5ebcc"), 6, 1))
+				else:
+					learn_button.add_theme_stylebox_override("normal", hud.style(Color("#1f352c"), Color("#c9b37888"), 3, 1))
+					learn_button.add_theme_stylebox_override("hover", hud.style(Color("#2b483c"), Color("#e5cb85bb"), 3, 1))
+				var kind_desc: String = "Пассивная способность" if is_passive else "Активная способность"
+				learn_button.tooltip_text = "%s · %s\n%s\nТребуемый уровень: %d" % [sname, kind_desc, str(definition.get("desc", "")), skill.req]
 				learn_button.disabled = p.points <= 0 or p.level < skill.req or skill.level >= skill.max
-			for skill in p.get("skills", []):
-				if not skill.passive:
-					var cb := button(dialog_body, "Применить " + skill.name, func(): choose_cast(skill))
+			var learned_skills: Array = p.get("skills", [])
+			if not learned_skills.is_empty():
+				var learned_hdr := label(dialog_body, "Изученные способности", 14)
+				learned_hdr.add_theme_color_override("font_color", Color("#b8c2ad"))
+				for skill in learned_skills:
+					var is_passive: bool = bool(skill.get("passive", false))
+					var hk: String = str(skill.get("key", "")).strip_edges()
+					var kind_tag: String = "[Пассивная]" if is_passive else ("[Активная · %s]" % hk if not hk.is_empty() else "[Активная]")
+					var btn_txt: String = "%s  %s  ·  ранг %d" % [kind_tag, skill.name, int(skill.get("l", 1))]
+					if not is_passive:
+						btn_txt += "  ·  применить"
+					var cb := button(dialog_body, btn_txt, func():
+						if not is_passive:
+							choose_cast(skill))
 					cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 					cb.icon = icons.texture_for(skill.name, true)
 					cb.add_theme_constant_override("icon_max_width", 24)
+					if is_passive:
+						var p_st := hud.style(Color("#182430"), Color("#6e93b0aa"), 6, 1)
+						cb.add_theme_stylebox_override("normal", p_st)
+						cb.add_theme_stylebox_override("hover", hud.style(Color("#203142"), Color("#8ec5ebcc"), 6, 1))
+						cb.add_theme_stylebox_override("pressed", p_st)
+						cb.mouse_default_cursor_shape = Control.CURSOR_ARROW
+					else:
+						cb.add_theme_stylebox_override("normal", hud.style(Color("#21382f"), Color("#c9b37899"), 3, 1))
+						cb.add_theme_stylebox_override("hover", hud.style(Color("#2d4c3f"), Color("#e5cb85cc"), 3, 1))
+					var tip := "%s · ранг %d\n%s\n%s" % [skill.name, int(skill.get("l", 1)), "Пассивная способность" if is_passive else "Активная способность", str(skill.get("desc", ""))]
+					if not is_passive:
+						tip += "\nМана %d · Дальность %d" % [int(skill.get("mp", 0)), int(skill.get("range", 0))]
+						if float(skill.get("cooldown", 0)) > 0.0:
+							tip += " · Перезарядка %s с" % str(skill.cooldown)
+					cb.tooltip_text = tip
 		"Лавки":
 			var top := HBoxContainer.new()
 			top.add_theme_constant_override("separation", 10)
@@ -1063,26 +1254,19 @@ func open_panel(title: String) -> void:
 				shop_bag = not shop_bag
 				bag_btn.text = "Доставка в хранилище" if shop_bag else "Доставка герою")
 
-			var tabs := HFlowContainer.new()
-			tabs.add_theme_constant_override("h_separation", 6)
-			tabs.add_theme_constant_override("v_separation", 6)
-			dialog_body.add_child(tabs)
-			var all_tab := button(tabs, "Все", func(): shop_cat = "all"; _fill_shop_list())
-			if shop_cat == "all":
-				all_tab.add_theme_stylebox_override("normal", hud.style(Color("#364535"), Color("#ccb477")))
-			for shop in state.get("shops", []):
-				var sid := str(shop.get("id", ""))
-				var tb := button(tabs, str(shop.name), func(): shop_cat = sid; open_panel("Лавки"))
-				if shop_cat == sid:
-					tb.add_theme_stylebox_override("normal", hud.style(Color("#364535"), Color("#ccb477")))
+			shop_tabs_box = HFlowContainer.new()
+			shop_tabs_box.add_theme_constant_override("h_separation", 6)
+			shop_tabs_box.add_theme_constant_override("v_separation", 6)
+			dialog_body.add_child(shop_tabs_box)
+			_refresh_shop_tabs()
 
 			var split := HBoxContainer.new()
 			split.add_theme_constant_override("separation", 14)
 			dialog_body.add_child(split)
 			var list_scroll := ScrollContainer.new()
-			list_scroll.custom_minimum_size = Vector2(360, 280)
+			list_scroll.custom_minimum_size = Vector2(360, 310)
 			list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			list_scroll.size_flags_stretch_ratio = 1.4
+			list_scroll.size_flags_stretch_ratio = 1.35
 			list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 			split.add_child(list_scroll)
 			shop_list_box = VBoxContainer.new()
@@ -1092,20 +1276,47 @@ func open_panel(title: String) -> void:
 
 			shop_detail_box = VBoxContainer.new()
 			shop_detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			shop_detail_box.size_flags_stretch_ratio = 1.0
+			shop_detail_box.size_flags_stretch_ratio = 1.05
 			shop_detail_box.add_theme_constant_override("separation", 8)
 			split.add_child(shop_detail_box)
 
 			search.text_changed.connect(func(v): shop_query = v; _fill_shop_list())
 			_fill_shop_list()
 		"Исследования":
-			label(dialog_body, "Души: ✧ %d" % int(p.get("souls", 0)), 14).add_theme_color_override("font_color", Color("#91d7ce"))
+			label(dialog_body, "Ваши души: ✧ %d" % int(p.get("souls", 0)), 16).add_theme_color_override("font_color", Color("#91d7ce"))
+			var souls_info := label(dialog_body, "Откуда берутся души: выдаются за завершение волн, убийство боссов и победы в дуэлях. Тратьте их здесь на постоянные улучшения героя.", 13)
+			souls_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			souls_info.add_theme_color_override("font_color", Color("#b8cac0"))
 			for research in p.get("research", []):
-				var b := button(dialog_body, "%s  %d/%d  ·  ✧ %d душ" % [research.name, research.level, research.max, research.cost], func(): order("research", {"id": research.id}); _close_dialog())
-				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				b.icon = icons.texture_for(research.name, false)
-				b.add_theme_constant_override("icon_max_width", 26)
-				b.tooltip_text = research.desc
+				var card := PanelContainer.new()
+				card.add_theme_stylebox_override("panel", hud.style(Color("#1b2e26"), Color("#788f7955"), 4, 1))
+				dialog_body.add_child(card)
+				var cm := MarginContainer.new()
+				for side in ["left", "right"]:
+					cm.add_theme_constant_override("margin_" + side, 10)
+				for side in ["top", "bottom"]:
+					cm.add_theme_constant_override("margin_" + side, 7)
+				card.add_child(cm)
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 10)
+				cm.add_child(row)
+				var ic := TextureRect.new()
+				ic.custom_minimum_size = Vector2(36, 36)
+				ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				ic.texture = icons.texture_for(research.name, false)
+				row.add_child(ic)
+				var info_col := VBoxContainer.new()
+				info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				info_col.add_theme_constant_override("separation", 2)
+				row.add_child(info_col)
+				var title_l := label(info_col, "%s   (%d / %d)" % [research.name, research.level, research.max], 14)
+				title_l.add_theme_color_override("font_color", Color("#f2eee0"))
+				var desc_l := label(info_col, str(research.get("desc", "")), 12)
+				desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				desc_l.add_theme_color_override("font_color", Color("#b4c4b8"))
+				var b := button(row, "✧ %d" % research.cost if research.level < research.max else "Макс.", func(): order("research", {"id": research.id}); _close_dialog())
+				b.custom_minimum_size = Vector2(76, 36)
 				b.disabled = research.locked or research.level >= research.max or research.cost > p.souls
 		"Рюкзак":
 			for bag in [false, true]:
@@ -1345,13 +1556,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event.pressed:
 					if not aim.is_empty():
 						cancel_aim()
-					issue_at(point, "moveOnly" if event.alt_pressed else "move", queue)
-					if last_move_was_ground and not queue:
-						rmb_held = true
-						rmb_repeat_timer = 0.16
-						rmb_ping_timer = 0.34
-					else:
+					if event.ctrl_pressed:
+						issue_at(point, "face", false)
 						rmb_held = false
+					else:
+						issue_at(point, "moveOnly" if event.alt_pressed else "move", queue)
+						if last_move_was_ground and not queue:
+							rmb_held = true
+							rmb_repeat_timer = 0.16
+							rmb_ping_timer = 0.34
+						else:
+							rmb_held = false
 				else:
 					rmb_held = false
 			MOUSE_BUTTON_LEFT:
@@ -1470,7 +1685,7 @@ func issue_at(point: Vector2, kind: String, queue: bool) -> bool:
 	var map := world.ground_point(point)
 	var fields := {"x": map.x, "y": map.y}
 	var units_only := kind in ["cast", "use"]
-	var target := -1 if kind == "moveOnly" else world.nearest(point, false, me, kind == "move", units_only)
+	var target := -1 if kind in ["moveOnly", "face"] else world.nearest(point, false, me, kind == "move", units_only)
 	if kind == "move" and target == tactician.get("id", 0):
 		open_panel("Тактик")
 		return false

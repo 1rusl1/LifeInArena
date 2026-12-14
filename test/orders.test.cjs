@@ -195,3 +195,68 @@ test("casting a spell while moving cancels the old move order so hero auto-attac
   for (let i = 0; i < 120; i++) match.tick();
   assert(enemy.hp < hpAfterCast, "hero should auto-attack after casting a spell instead of walking away");
 });
+
+test("standing hero in a 1-barrel choke is not pushed out by spiders and spiders stay separated", (t) => {
+  const match = new Match([{ hero: "H00Z" }], { difficulty: 2 }, 32);
+  t.after(() => match.e.dispose());
+  const { e } = match;
+  const hero = match.hero(0);
+  // 1-barrel alcove open only on the +x side at (64, -512)
+  const wall = [
+    [-64, -576], [0, -576], [64, -576],
+    [-64, -512],
+    [-64, -448], [0, -448], [64, -448],
+  ];
+  wall.forEach(([x, y]) => e.api.CreateDestructable(four("LTbs"), x, y, 0, 1));
+  e.api.SetUnitPosition(hero.id, 0, -512);
+  hero.invul = true;
+
+  const spiders = [
+    e.obj(e.api.CreateUnit(e.players[11], four("n008"), 140, -512, 180)),
+    e.obj(e.api.CreateUnit(e.players[11], four("n008"), 190, -520, 180)),
+    e.obj(e.api.CreateUnit(e.players[11], four("n008"), 230, -504, 180)),
+    e.obj(e.api.CreateUnit(e.players[11], four("n008"), 270, -512, 180)),
+  ];
+  for (const sp of spiders) sp.hp = 50000;
+  for (let i = 0; i < 150; i++) {
+    for (const sp of spiders) {
+      if (!sp.dead && !sp.target) e.api.IssuePointOrder(sp.id, "attack", hero.x, hero.y);
+    }
+    match.tick();
+  }
+  assert(Math.hypot(hero.x - 0, hero.y - -512) < 12, `hero should stay anchored in alcove, moved to (${hero.x}, ${hero.y})`);
+  // Check spiders did not stack onto the exact same point
+  for (let i = 0; i < spiders.length; i++) {
+    for (let j = i + 1; j < spiders.length; j++) {
+      const d = Math.hypot(spiders[i].x - spiders[j].x, spiders[i].y - spiders[j].y);
+      assert(d >= 28, `spiders ${i} and ${j} stacked too closely: dist=${d}`);
+    }
+  }
+});
+
+test("face order and close click turn hero in place without walking away", (t) => {
+  const { match, hero } = fixture(t);
+  match.command(0, { kind: "face", x: 100, y: -300 });
+  match.tick();
+  assert.deepEqual([hero.x, hero.y], [100, -500]);
+  assert(Math.abs(hero.facing - 90) < 1, `expected facing ~90, got ${hero.facing}`);
+  match.command(0, { kind: "move", x: 120, y: -500 });
+  for (let i = 0; i < 15; i++) match.tick();
+  assert.deepEqual([hero.x, hero.y], [100, -500]);
+  assert(Math.abs(hero.facing - 0) < 1, `expected facing ~0, got ${hero.facing}`);
+});
+
+test("breaking barrels emits wood/powder FX and barrels stay finite like WC3 3.9c / Dota 2 LiA", (t) => {
+  const match = new Match([{ hero: "H00Z" }], { difficulty: 2 }, 32);
+  t.after(() => match.e.dispose());
+  const { e } = match;
+  const wood = [...e.destructibles.values()].find((d) => d.type === "LTbs" && !d.dead);
+  const powder = [...e.destructibles.values()].find((d) => d.type === "LTex" && !d.dead);
+  assert(wood && powder, "map should have both wood and powder barrels");
+  e.events.length = 0;
+  e.api.KillDestructable(wood.id);
+  e.api.KillDestructable(powder.id);
+  assert(wood.dead && powder.dead);
+  assert(e.events.some((ev) => ev.kind === "barrelBreak" && ev.color === "wood" && ev.target === wood.id));
+  assert(e.events.some((ev) => ev.kind === "barrelBreak" && ev.color === "powder" && ev.target === powder.id));
+});

@@ -2,6 +2,7 @@
 const fs = require("node:fs"),
   path = require("node:path");
 const { data, clean, tooltip, list, heroAbilities } = require("../engine/data.cjs");
+const { isPassive } = require("../engine/combat.cjs");
 const charmap = {
   A: "А",
   a: "а",
@@ -55,12 +56,21 @@ function heroView(id, skin) {
     mp: (u.manaN || 0) + 10 * (u.INT || 0),
     icon: icon(u),
     story: desc(u).replace(/^Сложность[^\n]*\n?/i, ""),
-    skills: heroAbilities(u, skin).map((k) => abilityAppearance({
-      id: k,
-      name: ru(data.abilities[k]?.Name),
-      desc: desc(data.abilities[k]),
-      icon: icon(data.abilities[k]),
-    }, skin)),
+    skills: heroAbilities(u, skin).map((k) => {
+      const a = data.abilities[k];
+      const passive = isPassive(a);
+      const hotkey = String(a?.Hotkey || "")
+        .split(",")[0]
+        .toUpperCase();
+      return abilityAppearance({
+        id: k,
+        name: ru(a?.Name),
+        desc: desc(a),
+        icon: icon(a),
+        passive,
+        key: passive ? "" : hotkey,
+      }, skin);
+    }),
   };
 }
 const item = {};

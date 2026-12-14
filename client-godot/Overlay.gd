@@ -2,11 +2,40 @@ extends Control
 
 var arena
 var map_box := Rect2()
+var floating_texts: Array = []
+
+const STATUS_BADGES := {
+	"stun": ["⚡", Color("#ffe066")],
+	"root": ["⛓", Color("#8fd97a")],
+	"silence": ["✕", Color("#d294ff")],
+	"slow": ["❄", Color("#7be0ff")],
+	"poison": ["☠", Color("#9be84a")],
+	"shield": ["◈", Color("#f2d282")],
+}
+
+func spawn_float(world_pos: Vector2, txt: String, col: Color, font_sz := 14) -> void:
+	if floating_texts.size() >= 48:
+		floating_texts.pop_front()
+	floating_texts.append({
+		"pos": world_pos + Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0)),
+		"text": txt,
+		"color": col,
+		"size": font_sz,
+		"age": 0.0,
+		"ttl": 0.85,
+	})
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not floating_texts.is_empty():
+		var alive: Array = []
+		for ft in floating_texts:
+			ft.age = float(ft.age) + delta
+			if float(ft.age) < float(ft.ttl):
+				alive.append(ft)
+		floating_texts = alive
 	queue_redraw()
 
 func minimap_to_world(screen_pos: Vector2) -> Vector2:
@@ -26,6 +55,7 @@ func _draw() -> void:
 		world.hovered_id = hover
 		world._refresh_rings()
 	draw_aim_indicator(mouse, hover)
+	draw_attack_range_ring(own, hover)
 	var all_bars := Input.is_key_pressed(KEY_ALT)
 	var font := ThemeDB.fallback_font
 	for id in world.rows:
@@ -51,6 +81,25 @@ func _draw() -> void:
 			draw_string(font, point - Vector2(70, 35), prefix + title, HORIZONTAL_ALIGNMENT_CENTER, 140, 13, label_col)
 		if r.get("mark", 0) > 0:
 			draw_string(font, point - Vector2(18, 46), "★ " + str(int(r.mark)), HORIZONTAL_ALIGNMENT_CENTER, 36, 15, Color.GOLD)
+		if r.get("st") is Array and not r.st.is_empty():
+			var badges := PackedStringArray()
+			var badge_col := Color("#f2eee0")
+			for sk in r.st:
+				var info: Array = STATUS_BADGES.get(str(sk), [])
+				if not info.is_empty():
+					badges.append(str(info[0]))
+					badge_col = info[1]
+			if not badges.is_empty():
+				draw_string(font, point - Vector2(36, 36), " ".join(badges), HORIZONTAL_ALIGNMENT_CENTER, 72, 12, badge_col)
+	for ft in floating_texts:
+		var frac: float = clampf(float(ft.age) / float(ft.ttl), 0.0, 1.0)
+		var screen_pt := project_point(ft.pos, 1.15 + frac * 1.15)
+		var col: Color = ft.color
+		col.a = 1.0 - maxf(0.0, (frac - 0.55) / 0.45)
+		var shadow_col := Color(0.05, 0.08, 0.07, col.a * 0.85)
+		var sz: int = int(ft.size)
+		draw_string(font, screen_pt - Vector2(44, 0) + Vector2(1, 1), str(ft.text), HORIZONTAL_ALIGNMENT_CENTER, 90, sz, shadow_col)
+		draw_string(font, screen_pt - Vector2(44, 0), str(ft.text), HORIZONTAL_ALIGNMENT_CENTER, 90, sz, col)
 	if arena.dragging:
 		draw_rect(Rect2(arena.pressed_at, mouse - arena.pressed_at).abs(), Color("#8de7a6"), false, 1.5)
 		draw_rect(Rect2(arena.pressed_at, mouse - arena.pressed_at).abs(), Color("#71ca9b26"), true)
@@ -110,6 +159,32 @@ func filled_ring(center: Vector2, radius: float, fill: Color, edge: Color, width
 func draw_reticle_ticks(screen_pt: Vector2, radius: float, color: Color) -> void:
 	for dir in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		draw_line(screen_pt + dir * (radius - 5.0), screen_pt + dir * (radius + 5.0), color, 2.0, true)
+
+func draw_attack_range_ring(own: Dictionary, hover: int) -> void:
+	if own.is_empty() or own.get("dead", false):
+		return
+	var world = arena.world
+	var uid := int(own.get("uid", -1))
+	if not world.rows.has(uid):
+		return
+	var hover_enemy: bool = hover > 0 and world.rows.has(hover) and world.is_enemy_row(world.rows[hover], arena.me)
+	var show_range: bool = arena.aim == "attackMove" or Input.is_key_pressed(KEY_ALT) or hover_enemy
+	if not show_range:
+		return
+	var hero_row: Dictionary = world.rows[uid]
+	var hero_pos := Vector2(float(hero_row.x), float(hero_row.y))
+	var atk_range := float(own.get("range", 0.0))
+	if atk_range <= 0.0:
+		atk_range = float(arena.hero_by_id.get(str(own.get("hero", "")), {}).get("range", 100.0))
+	var col := Color("#f0c87899")
+	if hover_enemy:
+		var er: Dictionary = world.rows[hover]
+		var dist := hero_pos.distance_to(Vector2(float(er.x), float(er.y)))
+		var in_reach := dist <= atk_range + 40.0
+		col = Color("#7de69acc") if in_reach else Color("#f09b59b8")
+	elif arena.aim == "attackMove":
+		col = Color("#f07649cc")
+	filled_ring(hero_pos, atk_range + 24.0, Color(col.r, col.g, col.b, 0.06), col, 2.0)
 
 func draw_aim_indicator(mouse: Vector2, hover: int) -> void:
 	var aim_kind: String = arena.aim

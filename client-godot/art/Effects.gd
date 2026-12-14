@@ -15,6 +15,11 @@ const ELEMENT_COLORS := {
 	"heal": Color("#6fe89a"),
 	"motherHeal": Color("#66e997"),
 	"ice": Color("#70d6ff"),
+	"lightning": Color("#8ce4ff"),
+	"wave": Color("#f5c26b"),
+	"poison": Color("#8be04a"),
+	"dark": Color("#a86be8"),
+	"dash": Color("#7ae8d4"),
 	"shield": Color("#f0c869"),
 	"ponoAura": Color("#9bc53d"),
 	"phone": Color("#f5b952"),
@@ -139,10 +144,209 @@ func emit_skill(id: String, where: Vector3, tint := "", heading := 0.0, color_ke
 	if id == "KH03" or color_key == "busSlam":
 		emit_ring(ground, col, 0.45, 4.4, 0.62, 0.66)
 		emit_ring(ground, Color("#ffe39a"), 0.25, 2.8, 0.48, 0.78)
+	elif color_key == "lightning":
+		_emit_lightning(ground, col)
+	elif color_key == "ice":
+		_emit_ice_burst(ground, col)
+	elif color_key == "fire":
+		emit_ring(ground, col, 0.35, 2.5, 0.52, 0.64)
+		emit_pillar(ground, Color("#ffae4a"), 2.4, 0.55, 0.42)
+	elif color_key == "wave":
+		_emit_wave(ground, heading, col)
+	elif color_key in ["poison", "dark"]:
+		emit_ring(ground, col, 0.25, 2.2, 0.58, 0.62)
+		_emit_rising_motes(ground, col, 7)
+	elif color_key in ["dash", "busCharge"]:
+		emit_ring(ground, col, 0.30, 1.9, 0.36, 0.74)
 	else:
 		emit_ring(ground, col, 0.28, 1.85 if id in ["KH01", "KH04"] else 1.45, 0.48, 0.76)
 	if color_key in ["heal", "motherHeal", "shield"] or id in ["A01G", "A0G4", "A02I", "TZ02", "TZ03", "PS02", "PS03", "A01J", "KH02"]:
-		emit_pillar(ground, col, 1.8, 0.35, 0.42)
+		emit_pillar(ground, col, 1.9, 0.38, 0.45)
+
+func _emit_lightning(ground: Vector3, col: Color) -> void:
+	emit_ring(ground, col, 0.22, 1.9, 0.36, 0.72)
+	var prev := ground + Vector3(0.0, 4.2, 0.0)
+	for seg in 5:
+		var t := float(seg + 1) / 5.0
+		var next := ground.lerp(ground + Vector3(0.0, 4.2, 0.0), 1.0 - t)
+		if seg < 4:
+			next.x += randf_range(-0.35, 0.35)
+			next.z += randf_range(-0.35, 0.35)
+		var delta := next - prev
+		var bolt := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.055
+		cyl.bottom_radius = 0.055
+		cyl.height = maxf(0.1, delta.length())
+		cyl.radial_segments = 6
+		bolt.mesh = cyl
+		bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_color = Color(col.r, col.g, col.b, 0.95)
+		bolt.material_override = mat
+		add_child(bolt)
+		bolt.position = (prev + next) * 0.5
+		if delta.length_squared() > 0.001:
+			var dir := delta.normalized()
+			if absf(dir.dot(Vector3.UP)) < 0.999:
+				bolt.basis = Basis(Quaternion(Vector3.UP, dir))
+		var tw := bolt.create_tween()
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.24)
+		tw.tween_callback(bolt.queue_free)
+		prev = next
+
+func _emit_ice_burst(ground: Vector3, col: Color) -> void:
+	emit_ring(ground, col, 0.28, 2.3, 0.52, 0.68)
+	for i in 6:
+		var ang := TAU * float(i) / 6.0 + randf_range(-0.18, 0.18)
+		var shard := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.0
+		cyl.bottom_radius = 0.16
+		cyl.height = 0.95
+		cyl.radial_segments = 5
+		shard.mesh = cyl
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+		shard.material_override = mat
+		add_child(shard)
+		var offset := Vector3(cos(ang), 0.0, sin(ang)) * 0.85
+		shard.position = ground + offset + Vector3.UP * 0.15
+		shard.rotation = Vector3(sin(ang) * 0.35, -ang, -cos(ang) * 0.35)
+		shard.scale = Vector3(0.4, 0.1, 0.4)
+		var tw := shard.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(shard, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(shard, "position:y", ground.y + 0.48, 0.14)
+		tw.chain().tween_property(mat, "albedo_color:a", 0.0, 0.36)
+		tw.tween_callback(shard.queue_free)
+
+func _emit_wave(ground: Vector3, heading: float, col: Color) -> void:
+	emit_ring(ground, col, 0.3, 1.5, 0.35, 0.74)
+	var forward := Vector3(cos(heading), 0.0, -sin(heading))
+	var wave := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.9, 0.35, 0.45)
+	wave.mesh = box
+	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.78)
+	wave.material_override = mat
+	add_child(wave)
+	wave.position = ground + Vector3.UP * 0.25 + forward * 0.5
+	wave.rotation.y = heading - PI * 0.5
+	var tw := wave.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(wave, "position", ground + Vector3.UP * 0.25 + forward * 4.2, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(wave, "scale", Vector3(1.6, 0.6, 1.2), 0.42)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.42)
+	tw.chain().tween_callback(wave.queue_free)
+
+func _emit_rising_motes(ground: Vector3, col: Color, count: int) -> void:
+	for i in count:
+		var ang := TAU * float(i) / float(count) + randf_range(-0.3, 0.3)
+		var mote := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 0.11
+		sph.height = 0.22
+		sph.radial_segments = 6
+		sph.rings = 4
+		mote.mesh = sph
+		mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+		mote.material_override = mat
+		add_child(mote)
+		var r := randf_range(0.35, 1.15)
+		mote.position = ground + Vector3(cos(ang) * r, 0.15, sin(ang) * r)
+		var tw := mote.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(mote, "position:y", ground.y + randf_range(1.4, 2.3), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.55)
+		tw.chain().tween_callback(mote.queue_free)
+
+func emit_barrel_break(where: Vector3, is_powder: bool) -> void:
+	if is_powder:
+		# Fiery barrel explosion: flash core + double shockwave + blast pillar + flaming debris
+		emit_ring(where, Color("#ff8a33"), 0.35, 3.8, 0.55, 0.58)
+		emit_ring(where, Color("#ff3e1f"), 0.22, 4.7, 0.68, 0.72)
+		emit_pillar(where, Color("#ff9c38"), 3.2, 0.75, 0.45)
+		var flash := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 0.55
+		sph.height = 1.1
+		sph.radial_segments = 10
+		sph.rings = 6
+		flash.mesh = sph
+		flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		fmat.albedo_color = Color("#ffe082", 0.92)
+		flash.material_override = fmat
+		add_child(flash)
+		flash.position = where + Vector3.UP * 0.55
+		var ftw := flash.create_tween()
+		ftw.set_parallel(true)
+		ftw.tween_property(flash, "scale", Vector3.ONE * 3.1, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ftw.tween_property(fmat, "albedo_color:a", 0.0, 0.28)
+		ftw.chain().tween_callback(flash.queue_free)
+	else:
+		# Wooden barrel shatter: dust puff ring
+		emit_ring(where, Color("#bba47c"), 0.22, 1.35, 0.38, 0.68)
+
+	var shard_count := 12 if is_powder else 8
+	for i in shard_count:
+		var shard := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		if is_powder and i % 3 == 0:
+			box.size = Vector3(0.18, 0.18, 0.18)
+		else:
+			box.size = Vector3(0.11, 0.36, 0.06)
+		shard.mesh = box
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		if is_powder:
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if i % 2 == 0 else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			mat.albedo_color = Color("#ff8f3a") if i % 2 == 0 else Color("#5e2d24")
+		else:
+			mat.albedo_color = Color("#8f6741") if i % 3 != 0 else Color("#404543")
+		shard.material_override = mat
+		add_child(shard)
+		var ang := TAU * float(i) / float(shard_count) + randf_range(-0.35, 0.35)
+		var spd := randf_range(1.6, 3.2) if is_powder else randf_range(0.85, 1.75)
+		var peak_y := randf_range(1.5, 2.7) if is_powder else randf_range(0.75, 1.35)
+		var start_pos := where + Vector3(cos(ang) * 0.18, randf_range(0.25, 0.65), sin(ang) * 0.18)
+		var end_xz := where + Vector3(cos(ang) * spd, 0.08, sin(ang) * spd)
+		var mid_pos := start_pos.lerp(end_xz, 0.45)
+		mid_pos.y = where.y + peak_y
+		shard.position = start_pos
+		shard.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+		var dur := randf_range(0.45, 0.65) if is_powder else randf_range(0.38, 0.55)
+		var tw := shard.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(shard, "rotation", shard.rotation + Vector3(randf_range(4.0, 9.0), randf_range(4.0, 9.0), randf_range(3.0, 7.0)), dur)
+		tw.tween_property(shard, "position:x", end_xz.x, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(shard, "position:z", end_xz.z, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "albedo_color:a", 0.0, dur * 0.45).set_delay(dur * 0.55)
+		var y_tw := shard.create_tween()
+		y_tw.tween_property(shard, "position:y", mid_pos.y, dur * 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		y_tw.tween_property(shard, "position:y", end_xz.y, dur * 0.58).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		y_tw.tween_callback(shard.queue_free)
 
 func apply(events: Array, world: Node3D) -> void:
 	var initial := last_event < 0
@@ -155,6 +359,13 @@ func apply(events: Array, world: Node3D) -> void:
 		last_event = int(fx.id)
 		if fx.kind == "bolt":
 			draw_projectile(fx, world)
+			continue
+		if fx.kind == "slash":
+			draw_slash(fx, world)
+			continue
+		if fx.kind == "barrelBreak":
+			var bpos := Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y), -fx.y / 80.0)
+			emit_barrel_break(bpos, str(fx.get("color", "")) == "powder")
 			continue
 		if fx.kind == "death":
 			var death_pos := Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y), -fx.y / 80.0)
@@ -178,35 +389,134 @@ func apply(events: Array, world: Node3D) -> void:
 			fx.get("color", ""),
 		)
 
+const PROJECTILE_STYLES := {
+	"arrow": [Color("#f0e4c8"), Color("#fff7e0"), 0.045, 0.72],
+	"fire": [Color("#ff7b33"), Color("#ffe082"), 0.13, 0.58],
+	"ice": [Color("#6ce0ff"), Color("#d6f7ff"), 0.095, 0.62],
+	"poison": [Color("#7de04a"), Color("#d2ff99"), 0.11, 0.50],
+	"arcane": [Color("#9f86ff"), Color("#e0d6ff"), 0.10, 0.58],
+	"paper": [Color("#f2ead8"), Color("#a8343a"), 0.12, 0.42],
+	"mud": [Color("#6e5236"), Color("#9c7852"), 0.15, 0.44],
+	"bolt": [Color("#ffd873"), Color("#fff3c4"), 0.075, 0.56],
+}
+
+func draw_slash(fx: Dictionary, world: Node3D) -> void:
+	var sstyle := str(fx.get("color", ""))
+	var is_hero := sstyle != "creep"
+	var origin := Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y) + 0.75, -fx.y / 80.0)
+	var heading := float(fx.get("heading", 0.0))
+	var arc := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.55 if is_hero else 0.42
+	torus.outer_radius = 0.82 if is_hero else 0.62
+	torus.rings = 10
+	torus.ring_segments = 6
+	arc.mesh = torus
+	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	if sstyle == "acid":
+		mat.albedo_color = Color("#9ee84a", 0.78)
+	elif sstyle == "fire":
+		mat.albedo_color = Color("#ff8833", 0.82)
+	elif is_hero:
+		mat.albedo_color = Color("#ffe5a3", 0.72)
+	else:
+		mat.albedo_color = Color("#ff9c7a", 0.42)
+	arc.material_override = mat
+	add_child(arc)
+	var forward := Vector3(cos(heading), 0.0, -sin(heading))
+	arc.position = origin + forward * 0.48
+	arc.rotation = Vector3(0.0, heading, 0.0)
+	arc.scale = Vector3(0.7, 0.25, 0.9)
+	var tw := arc.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(arc, "scale", Vector3(1.15, 0.18, 1.25), 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.17)
+	tw.chain().tween_callback(arc.queue_free)
+
 func draw_projectile(fx: Dictionary, world: Node3D) -> void:
 	var target: Vector3 = world.targets.get(int(fx.target), Vector3.INF)
 	if not target.is_finite():
 		return
-	var origin := Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y) + 0.85, -fx.y / 80.0)
-	target += Vector3.UP * 0.7
+	var origin := Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y) + 0.92, -fx.y / 80.0)
+	target += Vector3.UP * 0.75
 	var delta := target - origin
 	if delta.length_squared() < 0.001:
 		return
-	var bolt := MeshInstance3D.new()
-	if not projectile_mesh:
-		projectile_mesh = SphereMesh.new()
-		projectile_mesh.radius = 0.11
-		projectile_mesh.height = 0.22
-		projectile_mesh.radial_segments = 8
-		projectile_mesh.rings = 4
-		var gold := StandardMaterial3D.new()
-		gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		gold.albedo_color = Color("#ffe594")
-		projectile_mesh.material = gold
-	bolt.mesh = projectile_mesh
-	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(bolt)
-	bolt.position = origin
-	bolt.look_at(target, Vector3.RIGHT if absf(delta.normalized().y) > 0.99 else Vector3.UP)
-	var duration := clampf(delta.length() / 22.0, 0.08, 0.35)
-	var flight := bolt.create_tween()
-	flight.tween_property(bolt, "position", target, duration)
-	flight.tween_callback(bolt.queue_free)
+	var style_key := str(fx.get("color", "bolt"))
+	var spec: Array = PROJECTILE_STYLES.get(style_key, PROJECTILE_STYLES["bolt"])
+	var main_col: Color = spec[0]
+	var core_col: Color = spec[1]
+	var rad: float = spec[2]
+	var length: float = spec[3]
+
+	var holder := Node3D.new()
+	var body := MeshInstance3D.new()
+	if style_key == "paper":
+		var page := BoxMesh.new()
+		page.size = Vector3(0.30, 0.04, 0.40)
+		body.mesh = page
+	elif style_key == "mud":
+		var glob := SphereMesh.new()
+		glob.radius = 0.17
+		glob.height = 0.30
+		glob.radial_segments = 8
+		glob.rings = 5
+		body.mesh = glob
+	else:
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = rad * 0.22
+		cyl.bottom_radius = rad
+		cyl.height = length
+		cyl.radial_segments = 8
+		cyl.rings = 1
+		body.mesh = cyl
+		body.rotation.x = -PI * 0.5
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if style_key != "mud" else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	mat.albedo_color = main_col
+	body.material_override = mat
+	holder.add_child(body)
+
+	# Glowing tail for clear visual trajectory
+	var tail := MeshInstance3D.new()
+	var tail_cyl := CylinderMesh.new()
+	tail_cyl.top_radius = rad * 0.65
+	tail_cyl.bottom_radius = 0.01
+	tail_cyl.height = length * 1.45
+	tail_cyl.radial_segments = 6
+	tail_cyl.rings = 1
+	tail.mesh = tail_cyl
+	tail.rotation.x = -PI * 0.5
+	tail.position.z = length * 0.95
+	tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tail_mat := StandardMaterial3D.new()
+	tail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	tail_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	tail_mat.albedo_color = Color(core_col.r, core_col.g, core_col.b, 0.58)
+	tail.material_override = tail_mat
+	holder.add_child(tail)
+
+	add_child(holder)
+	holder.position = origin
+	holder.look_at(target, Vector3.RIGHT if absf(delta.normalized().y) > 0.99 else Vector3.UP)
+
+	var speed_wc3 := clampf(float(fx.get("speed", 900.0)), 450.0, 1800.0)
+	var speed_3d := speed_wc3 / 80.0
+	var duration := clampf(delta.length() / speed_3d, 0.14, 0.72)
+	var flight := holder.create_tween()
+	flight.tween_property(holder, "position", target, duration)
+	flight.tween_callback(func():
+		if is_instance_valid(self):
+			emit_ring(Vector3(target.x, target.y - 0.55, target.z), main_col, 0.12, 0.45, 0.22, 0.72)
+		holder.queue_free())
 
 func _exit_tree() -> void:
 	for emitter in pool:

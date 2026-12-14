@@ -66,25 +66,25 @@ func mesh_for(form: String) -> ArrayMesh:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	match form:
 		"arachnid":
-			# Armored abdomen & crystal back
-			_taper(surface, Vector3(0, 0.58, -0.35), 0.36, 0.52, 0.95, 6, Color("#56415c"), Vector3(1.38, 0, 0))
-			_crystal(surface, Vector3(0, 0.85, -0.45), 0.38, 0.95, Color("#3a8a81"), Vector3(-0.35, 0, 0))
+			# Compact arachnid proportioned to match its 24u collision radius (~0.62x)
+			_taper(surface, Vector3(0, 0.38, -0.22), 0.22, 0.32, 0.58, 6, Color("#56415c"), Vector3(1.38, 0, 0))
+			_crystal(surface, Vector3(0, 0.54, -0.28), 0.24, 0.58, Color("#3a8a81"), Vector3(-0.35, 0, 0))
 			for i in [-1, 0, 1]:
-				_crystal(surface, Vector3(i * 0.22, 1.02, -0.42), 0.12, 0.55, Color("#84d1bb"), Vector3(-0.3, 0, i * -0.4))
+				_crystal(surface, Vector3(i * 0.14, 0.65, -0.26), 0.08, 0.34, Color("#84d1bb"), Vector3(-0.3, 0, i * -0.4))
 			# Thorax & head
-			_box(surface, Vector3(0, 0.52, 0.26), Vector3(0.62, 0.44, 0.56), Color("#454857"))
-			_box(surface, Vector3(0, 0.54, 0.62), Vector3(0.46, 0.34, 0.34), Color("#3b414c"))
+			_box(surface, Vector3(0, 0.34, 0.16), Vector3(0.38, 0.28, 0.35), Color("#454857"))
+			_box(surface, Vector3(0, 0.35, 0.38), Vector3(0.28, 0.22, 0.22), Color("#3b414c"))
 			# 8 jointed angular legs + glowing eyes + fangs
 			for side in [-1, 1]:
 				for i in 4:
-					var z := -0.42 + i * 0.28
-					var hip := Vector3(side * 0.28, 0.50, z)
-					var knee := Vector3(side * (0.68 + i * 0.04), 0.82, z - 0.12)
-					var foot := Vector3(side * (1.06 + i * 0.03), 0.04, z + 0.10)
-					_beam(surface, hip, knee, 0.075, 5, Color("#5a6270"))
-					_beam(surface, knee, foot, 0.052, 5, Color("#3e5451"))
-				_box(surface, Vector3(side * 0.16, 0.60, 0.80), Vector3(0.11, 0.09, 0.06), Color("#f5a651"))
-				_taper(surface, Vector3(side * 0.17, 0.36, 0.78), 0.0, 0.06, 0.26, 4, Color("#e2d9ae"), Vector3(2.85, 0, side * -0.15))
+					var z := -0.26 + i * 0.17
+					var hip := Vector3(side * 0.17, 0.32, z)
+					var knee := Vector3(side * (0.42 + i * 0.025), 0.52, z - 0.07)
+					var foot := Vector3(side * (0.64 + i * 0.02), 0.03, z + 0.06)
+					_beam(surface, hip, knee, 0.048, 5, Color("#5a6270"))
+					_beam(surface, knee, foot, 0.034, 5, Color("#3e5451"))
+				_box(surface, Vector3(side * 0.10, 0.39, 0.49), Vector3(0.07, 0.06, 0.04), Color("#f5a651"))
+				_taper(surface, Vector3(side * 0.11, 0.23, 0.48), 0.0, 0.04, 0.17, 4, Color("#e2d9ae"), Vector3(2.85, 0, side * -0.15))
 		"golem":
 			var stone := Color("#6f7b72")
 			var trim := Color("#4f5a55")

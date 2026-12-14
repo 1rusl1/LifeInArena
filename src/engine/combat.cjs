@@ -267,8 +267,10 @@ module.exports = function combat(e) {
             Array.from({ length: v.def.bountydice || 0 }, () =>
               e.int(1, Math.max(1, v.def.bountysides || 1)),
             ).reduce((a, b) => a + b, 0);
-          if (n)
+          if (n) {
             e.api.SetPlayerState(u.owner, 1, (obj(u.owner).state[1] || 0) + n);
+            e.fx("gold", v.x, v.y, u.id, n);
+          }
         }
         e.api.kill(target, source);
       } else if (amount > 0 && guard && guard.until > e.time) {
@@ -278,6 +280,8 @@ module.exports = function combat(e) {
     }
     if (amount > 1 && (u.hero || v.hero))
       e.fx("hit", v.x, v.y, target, Math.round(amount));
+    else if (amount <= -10 && (u.hero || v.hero))
+      e.fx("heal", v.x, v.y, target, Math.round(-amount));
     return true;
   }
   function beginAttack(u, v) {
@@ -306,7 +310,36 @@ module.exports = function combat(e) {
     u.animation = "attack";
     u.animUntil = e.time + 0.45;
     e.event("ATTACKED", v.id, { GetAttacker: u.id });
-    if (ranged) e.fx("bolt", u.x, u.y, v.id);
+    if (ranged) {
+      const art = String(u.def.Missileart || "").toLowerCase();
+      const style = u.type === "H00R" && e.heroSkins?.H00R
+        ? "paper"
+        : u.type === "H024" && e.heroSkins?.H024
+          ? "mud"
+          : /arrow|spear|glaive|quill|dart/.test(art)
+            ? "arrow"
+            : /fire|flame|phoenix|lava|reddragon|catapult/.test(art)
+              ? "fire"
+              : /frost|ice|cold|lich|wyrm/.test(art)
+                ? "ice"
+                : /poison|venom|acid|chimaera|plague/.test(art)
+                  ? "poison"
+                  : /magic|arcane|orb|lightning|mana|shadow|priest|sorceress|banshee|necromancer|faerie/.test(art)
+                    ? "arcane"
+                    : "bolt";
+      const missileSpeed = Math.max(450, Math.min(1800, Number(u.def.Missilespeed) || 900));
+      e.fx("bolt", u.x, u.y, v.id, style, u.id, undefined, undefined, { speed: missileSpeed });
+    } else {
+      const slashStyle =
+        u.type === "E00C" && e.heroSkins?.E00C
+          ? "acid"
+          : u.type === "H01I" && e.heroSkins?.H01I
+            ? "fire"
+            : u.hero
+              ? "hero"
+              : "creep";
+      e.fx("slash", u.x, u.y, v.id, slashStyle, u.id, undefined, Math.atan2(v.y - u.y, v.x - u.x));
+    }
     const land = () => {
       if (
         !canTarget(v) ||
@@ -1658,8 +1691,31 @@ module.exports = function combat(e) {
       "LNbg", "LNsp", "LNul",
       "SAhn", "SAlp", "SAul",
       "AVkb", "AVwc", "AVul",
-    ].includes(a.code))
-      e.fx("spell", x, y, target, a.code === "AHhb" ? "heal" : "arcane", h, id);
+    ].includes(a.code)) {
+      const code = String(a.code || "");
+      const nm = String(a.Name || "").toLowerCase();
+      const spellKind =
+        ["AHhb", "Ahea", "ANhw", "AOre", "AUdc", "AEtr"].includes(code) || /леч|исцел|реген|восстан|благодат/.test(nm)
+          ? "heal"
+          : ["AHds", "AHad", "AIam", "ACam", "AInf", "AOfu"].includes(code) || /щит|брон|защит|неуязв|барьер/.test(nm)
+            ? "shield"
+            : ["AOsh", "AUcs", "ACsh", "ANbf", "ACbf", "AOsf"].includes(code) || /волн|дыхан|конус|ударная|вихр|шторм/.test(nm)
+              ? "wave"
+              : ["AOcl", "ACcl", "ANfl", "AOfk", "ACmo"].includes(code) || /молн|гром|разряд|электр|ток/.test(nm)
+                ? "lightning"
+                : ["AHfs", "ANrf", "AOfs", "ACfs", "ANso", "ANfb", "ACfb", "ANin"].includes(code) || /огон|огнен|плам|метеор|пепел|инферн|жар/.test(nm)
+                  ? "fire"
+                  : ["AUfn", "AHbz", "ACfn", "ACbz", "ACf2", "AUfa"].includes(code) || /лед|лёд|мороз|холод|хлад|снег|вьюг/.test(nm)
+                    ? "ice"
+                    : ["AEsh", "ACps", "ANab", "AUpl"].includes(code) || /яд|чум|кислот|отрав|инфекц/.test(nm)
+                      ? "poison"
+                      : ["AUan", "AUdd", "AUsl", "ACdc", "ANdr", "AUcb"].includes(code) || /смерт|тьм|проклят|тень|некро|мертв|страх/.test(nm)
+                        ? "dark"
+                        : ["AEbl", "AOwk", "ANch"].includes(code) || /скач|рывок|телепорт|блинк/.test(nm)
+                          ? "dash"
+                          : "arcane";
+      e.fx("spell", x, y, target, spellKind, h, id, Math.atan2(y - u.y, x - u.x));
+    }
     e.event("SPELL_FINISH", h, ctx);
     e.event("SPELL_ENDCAST", h, ctx);
     return true;
@@ -1820,7 +1876,47 @@ module.exports = function combat(e) {
     const nx = u.x + (dx / dist) * step,
       ny = u.y + (dy / dist) * step;
     if (ground) {
-      const pos = navigation.resolve(u.x, u.y, nx, ny, obsR);
+      let pos = navigation.resolve(u.x, u.y, nx, ny, obsR);
+      if (u.def.collision && u.def.weapsOn) {
+        const myR = unitRadius(u);
+        for (const other of e.units.values()) {
+          if (
+            other === u ||
+            other.dead ||
+            other.hidden ||
+            other.paused ||
+            other.busCharge ||
+            other.buffs?.busPassenger ||
+            other.pathing === false ||
+            other.abilities?.Aloc ||
+            !other.def?.collision ||
+            !other.def?.weapsOn ||
+            other.def.movetp === "fly" ||
+            other.def.movetp === "hover"
+          )
+            continue;
+          const minD = (myR + unitRadius(other)) * 0.92;
+          const ddx = pos.x - other.x,
+            ddy = pos.y - other.y;
+          if (Math.abs(ddx) >= minD || Math.abs(ddy) >= minD) continue;
+          const dNow = Math.hypot(u.x - other.x, u.y - other.y);
+          const dNext = Math.hypot(ddx, ddy);
+          if (dNext < minD && dNext < dNow + 0.5) {
+            const bx = dNext > 0.001 ? ddx / dNext : (u.x - other.x) / (dNow || 1);
+            const by = dNext > 0.001 ? ddy / dNext : (u.y - other.y) / (dNow || 1);
+            const px = other.x + bx * minD;
+            const py = other.y + by * minD;
+            const slid = navigation.resolve(u.x, u.y, px, py, obsR);
+            const dSlid = Math.hypot(slid.x - other.x, slid.y - other.y);
+            if (dSlid >= dNext - 0.5) {
+              pos = slid;
+            } else {
+              pos = { x: u.x, y: u.y };
+              break;
+            }
+          }
+        }
+      }
       e.move(u.id, pos.x, pos.y);
     } else {
       e.move(u.id, nx, ny);
@@ -1865,8 +1961,6 @@ module.exports = function combat(e) {
       for (let dx = -1; dx <= 1; dx++)
         for (let dy = -1; dy <= 1; dy++) {
           for (const other of cells.get(cx + dx + "," + (cy + dy)) || []) {
-            if (!unit.target && !unit.goal && !other.target && !other.goal)
-              continue;
             let nx = unit.x - other.x,
               ny = unit.y - other.y;
             const d = Math.hypot(nx, ny),
@@ -1880,13 +1974,15 @@ module.exports = function combat(e) {
               nx = Math.cos(angle);
               ny = Math.sin(angle);
             }
-            const can1 = !unit.manualHold,
-              can2 = !other.manualHold;
+            const hold1 = !!unit.manualHold || (unit.hero && !unit.goal),
+              hold2 = !!other.manualHold || (other.hero && !other.goal);
+            const can1 = !unit.manualHold && !(hold1 && !hold2),
+              can2 = !other.manualHold && !(hold2 && !hold1);
             if (!can1 && !can2) continue;
-            const share1 = can1 ? (can2 ? 0.55 : 1) : 0,
-              share2 = can2 ? (can1 ? 0.55 : 1) : 0;
-            const shift1 = Math.min(overlap * share1, 24),
-              shift2 = Math.min(overlap * share2, 24);
+            const share1 = can1 ? (can2 ? 0.52 : 1) : 0,
+              share2 = can2 ? (can1 ? 0.52 : 1) : 0;
+            const shift1 = Math.min(overlap * share1, 32),
+              shift2 = Math.min(overlap * share2, 32);
             let moved1 = 0;
             if (shift1 > 0) {
               const p1 = navigation.resolve(
@@ -1901,7 +1997,7 @@ module.exports = function combat(e) {
             }
             if (can2) {
               const extra = can1 ? Math.max(0, shift1 - moved1) : 0;
-              const push2 = Math.min(shift2 + extra, 24);
+              const push2 = Math.min(shift2 + extra, 32);
               if (push2 > 0) {
                 const p2 = navigation.resolve(
                   other.x,
@@ -1922,7 +2018,6 @@ module.exports = function combat(e) {
     }
   }
   function step(dt) {
-    separateGroundUnits();
     if (e.time >= (e.nextAuras || 0)) {
       e.nextAuras = e.time + 0.45;
       auras.refresh(e);
@@ -2170,6 +2265,8 @@ module.exports = function combat(e) {
         u.manualTarget = false;
       }
     }
+    separateGroundUnits();
+    separateGroundUnits();
     // Sync any bus passengers onto their driver's bus AFTER all driver movement & dashes
     for (const u of e.units.values()) {
       if (!u.busPassengerId) continue;

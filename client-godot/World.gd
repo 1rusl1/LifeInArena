@@ -13,6 +13,38 @@ const TEAM_MODELS := {
 	"N0A3": "res://art/heroes/antokha_vasilevsky.glb",
 }
 const LIAZ_BUS_MODEL := "res://art/heroes/liaz_bus.glb"
+const CREATURE_MODELS := {
+	"arachnid": ["res://content/models/Spider.glb", 0.22],
+	"beast": ["res://content/models/Wolf.glb", 0.34],
+	"hydra": ["res://content/models/Hydra.glb", 0.55],
+	"golem": ["res://content/models/Golem.glb", 0.06],
+}
+const PROP_GLBS := {
+	"barrel": ["res://content/models/Barrel.glb", 0.42],
+	"powder": ["res://content/models/PowderBarrel.glb", 0.38],
+	"crate": ["res://content/models/Crate.glb", 0.54],
+	"chest": ["res://content/models/Chest.glb", 0.36],
+}
+
+func _spawn_cached_glb(path: String) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	if not model_cache.has(path):
+		model_cache[path] = load(path)
+	return model_cache[path].instantiate()
+
+func _tint_glb(node: Node, tint: Color, emission_strength := 0.0) -> void:
+	for mesh in node.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = tint
+		mat.roughness = 0.78
+		if emission_strength > 0.0:
+			mat.emission_enabled = true
+			mat.emission = tint
+			mat.emission_energy_multiplier = emission_strength
+		mesh.material_override = mat
+
 const CUSTOM_FORM_MODELS := {
 	"liaz_bus": "res://art/heroes/liaz_bus.glb",
 	"bio_pigeon": "res://art/heroes/bio_pigeon.glb",
@@ -54,7 +86,18 @@ var skins := {}
 var prop_meshes := {}
 var ring_quad: QuadMesh
 var flames: Array = []
+var banners: Array = []
 var demo_mode := false
+var shake_trauma := 0.0
+var hit_flashes := {}
+
+func add_shake(amount: float) -> void:
+	shake_trauma = clampf(shake_trauma + amount, 0.0, 1.0)
+
+func trigger_hit_flash(id: int) -> void:
+	if not actors.has(id):
+		return
+	hit_flashes[id] = 0.11
 
 func _ready() -> void:
 	add_child(effects)
@@ -268,15 +311,28 @@ func _build_arena_props() -> void:
 		_append_static(surface, cyl, Vector3(cx, by + 0.14, cz), Vector3(0.75, 0.28, 0.75), Color("#686b59"))
 		_append_static(surface, spire, Vector3(cx, by + 0.62, cz), Vector3(0.42, 0.85, 0.42), Color("#68b8a6"))
 
-	# Arena banners along northern wall
+	# Arena banners along northern wall (separate meshes so they fade when between camera and hero)
 	for i in 7:
 		var bx := -18.0 + i * 6.0
 		var bz := -28.0
 		var by := _floor_at_3d(bx, bz)
-		_append_static(surface, cyl, Vector3(bx, by + 3.3, bz), Vector3(0.16, 6.6, 0.16), Color("#736951"))
-		_append_static(surface, box, Vector3(bx, by + 5.9, bz), Vector3(1.28, 0.12, 0.11), Color("#af9868"))
-		_append_static(surface, box, Vector3(bx, by + 4.72, bz), Vector3(0.97, 2.3, 0.07), Color("#32675f") if i % 2 == 1 else Color("#783f40"))
-		_append_static(surface, spire, Vector3(bx, by + 4.9, bz + 0.07), Vector3(0.4, 0.65, 0.05), Color("#b3a477"))
+		var bsurf := SurfaceTool.new()
+		bsurf.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_static(bsurf, cyl, Vector3(bx, by + 3.3, bz), Vector3(0.16, 6.6, 0.16), Color("#736951"))
+		_append_static(bsurf, box, Vector3(bx, by + 5.9, bz), Vector3(1.28, 0.12, 0.11), Color("#af9868"))
+		_append_static(bsurf, box, Vector3(bx, by + 4.72, bz), Vector3(0.97, 2.3, 0.07), Color("#32675f") if i % 2 == 1 else Color("#783f40"))
+		_append_static(bsurf, spire, Vector3(bx, by + 4.9, bz + 0.07), Vector3(0.4, 0.65, 0.05), Color("#b3a477"))
+		bsurf.index()
+		var bmesh := MeshInstance3D.new()
+		bmesh.mesh = bsurf.commit()
+		var bmat := StandardMaterial3D.new()
+		bmat.vertex_color_use_as_albedo = true
+		bmat.vertex_color_is_srgb = true
+		bmat.roughness = 0.88
+		bmesh.material_override = bmat
+		bmesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(bmesh)
+		banners.append({"node": bmesh, "mat": bmat, "pos": Vector3(bx, by, bz), "alpha": 1.0})
 
 	# Outer trees & perimeter boulders
 	for sign: float in [-1.0, 1.0]:
@@ -488,25 +544,65 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 			shape(holder, PrismMesh.new(), Color("#7be0c7"), Vector3(0, 0.32, 0), Vector3(0.28, 0.44, 0.28))
 			shape(holder, BoxMesh.new(), Color("#cfb36e"), Vector3(0, 0.10, 0), Vector3(0.32, 0.10, 0.32))
 		else:
-			shape(holder, BoxMesh.new(), Color("#7e5838"), Vector3(0, 0.17, 0), Vector3(0.46, 0.28, 0.34))
-			shape(holder, BoxMesh.new(), Color("#cfa95e"), Vector3(0, 0.33, 0), Vector3(0.50, 0.07, 0.38))
+			var chest_glb := _spawn_cached_glb(PROP_GLBS["chest"][0])
+			if chest_glb:
+				chest_glb.scale = Vector3.ONE * float(PROP_GLBS["chest"][1])
+				for mesh in chest_glb.find_children("*", "MeshInstance3D", true, false):
+					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				holder.add_child(chest_glb)
+			else:
+				shape(holder, BoxMesh.new(), Color("#7e5838"), Vector3(0, 0.17, 0), Vector3(0.46, 0.28, 0.34))
+				shape(holder, BoxMesh.new(), Color("#cfa95e"), Vector3(0, 0.33, 0), Vector3(0.50, 0.07, 0.38))
 		return holder
 	if group == "props" or row.has("form"):
 		var form: String = row.get("form", "")
 		holder.scale *= clampf(float(row.get("size", 1)), 0.5, 2.4)
 		if form in ["barrel", "powder"]:
-			var wood_col := Color("#8c4435") if form == "powder" else Color("#795535")
-			shape(holder, cylinder("barrel", 0.30, 0.29, 0.84, 10), wood_col, Vector3.UP * 0.42, Vector3.ONE)
-			for height in [0.18, 0.66]:
-				shape(holder, cylinder("band", 0.312, 0.312, 0.07, 10), Color("#373c3a"), Vector3.UP * height, Vector3.ONE)
-			shape(holder, cylinder("lid", 0.27, 0.27, 0.04, 10), Color("#a67d4f"), Vector3.UP * 0.85, Vector3.ONE)
+			var bspec: Array = PROP_GLBS[form]
+			var bglb := _spawn_cached_glb(bspec[0])
+			if bglb:
+				bglb.scale = Vector3.ONE * float(bspec[1])
+				for mesh in bglb.find_children("*", "MeshInstance3D", true, false):
+					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if form == "powder":
+					_tint_glb(bglb, Color("#c9382b"), 0.18)
+				holder.add_child(bglb)
+			else:
+				var wood_col := Color("#b8352a") if form == "powder" else Color("#7d5836")
+				shape(holder, cylinder("barrel", 0.30, 0.29, 0.84, 10), wood_col, Vector3.UP * 0.42, Vector3.ONE)
 			if form == "powder":
-				shape(holder, cylinder("fuse", 0.04, 0.04, 0.20, 5), Color("#f2a654"), Vector3.UP * 0.94, Vector3.ONE)
+				shape(holder, cylinder("fuse", 0.035, 0.035, 0.22, 5), Color("#f2d08b"), Vector3.UP * 0.98, Vector3.ONE)
+				var spark := MeshInstance3D.new()
+				var sph := SphereMesh.new()
+				sph.radius = 0.10
+				sph.height = 0.20
+				sph.radial_segments = 6
+				sph.rings = 4
+				spark.mesh = sph
+				spark.position = Vector3.UP * 1.12
+				spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var smat := StandardMaterial3D.new()
+				smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				smat.albedo_color = Color("#ffae33")
+				spark.material_override = smat
+				holder.add_child(spark)
+				holder.set_meta("powder_spark", spark)
+			var target_scale := holder.scale
+			holder.scale = target_scale * 0.2
+			var pop := holder.create_tween()
+			pop.tween_property(holder, "scale", target_scale, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		elif form == "crate":
-			shape(holder, BoxMesh.new(), Color("#886440"), Vector3.UP * 0.40, Vector3(0.84, 0.80, 0.84))
-			for height in [0.11, 0.72]:
-				shape(holder, BoxMesh.new(), Color("#5c442c"), Vector3.UP * height, Vector3(0.88, 0.09, 0.88))
-			shape(holder, BoxMesh.new(), Color("#b48d5a"), Vector3.UP * 0.83, Vector3(0.82, 0.06, 0.82))
+			var cgl := _spawn_cached_glb(PROP_GLBS["crate"][0])
+			if cgl:
+				cgl.scale = Vector3.ONE * float(PROP_GLBS["crate"][1])
+				for mesh in cgl.find_children("*", "MeshInstance3D", true, false):
+					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				holder.add_child(cgl)
+			else:
+				shape(holder, BoxMesh.new(), Color("#886440"), Vector3.UP * 0.40, Vector3(0.84, 0.80, 0.84))
+				for height in [0.11, 0.72]:
+					shape(holder, BoxMesh.new(), Color("#5c442c"), Vector3.UP * height, Vector3(0.88, 0.09, 0.88))
+				shape(holder, BoxMesh.new(), Color("#b48d5a"), Vector3.UP * 0.83, Vector3(0.82, 0.06, 0.82))
 		elif form in ["crystal", "ice", "portal", "rift", "pulseRune"]:
 			var crys_col := Color("#84ccdf") if form == "ice" else Color("#9376ca") if form == "crystal" else Color("#8d52a1") if form == "rift" else Color("#5cd2c2") if form == "portal" else Color("#8be095")
 			shape(holder, cylinder("pedestal", 0.56, 0.64, 0.24, 6), Color("#546461"), Vector3.UP * 0.12, Vector3.ONE)
@@ -524,8 +620,18 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 	var models = catalog.get("models", {})
 	var descriptor: Dictionary = models.get("heroes", {}).get(row.t, models.get("bosses", {}).get(row.t, models.get("creeps", {}).get(row.t, {})))
 	if descriptor.has("prefab") and not descriptor.has("file"):
+		var prefab_name: String = str(descriptor.prefab)
+		if CREATURE_MODELS.has(prefab_name):
+			var cspec: Array = CREATURE_MODELS[prefab_name]
+			var cglb := _spawn_cached_glb(cspec[0])
+			if cglb:
+				_attach_model(holder, cglb, row, {"scale": float(cspec[1])}, false)
+				if holder.has_meta("motion"):
+					holder.get_meta("motion").show_action("idle", 1.0, false)
+				actor_rings[int(row.id)] = _make_ring(holder, 0.55, Color("#e86c5a"))
+				return holder
 		var body := MeshInstance3D.new()
-		body.mesh = creatures.mesh_for(descriptor.prefab)
+		body.mesh = creatures.mesh_for(prefab_name)
 		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		holder.add_child(body)
 		holder.set_meta("creature", body)
@@ -719,11 +825,34 @@ func _position_camera() -> void:
 		camera.look_at(Vector3(-2.4, 1.15, -12.4))
 		return
 	camera.fov = 42
-	camera.position = focus + Vector3(0, zoom * 0.92, zoom * 0.79)
-	camera.look_at(focus)
+	var shake_off := Vector3.ZERO
+	if shake_trauma > 0.001:
+		var mag := shake_trauma * shake_trauma * 0.45
+		shake_off = Vector3(randf_range(-mag, mag), randf_range(-mag * 0.6, mag * 0.6), randf_range(-mag, mag))
+	camera.position = focus + Vector3(0, zoom * 0.92, zoom * 0.79) + shake_off
+	camera.look_at(focus + shake_off * 0.4)
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	if shake_trauma > 0.0:
+		shake_trauma = maxf(0.0, shake_trauma - delta * 2.4)
+	if not hit_flashes.is_empty():
+		var expired: Array = []
+		for fid in hit_flashes:
+			hit_flashes[fid] = float(hit_flashes[fid]) - delta
+			if not actors.has(fid) or float(hit_flashes[fid]) <= 0.0:
+				expired.append(fid)
+				if actors.has(fid):
+					var base_sc: Vector3 = actors[fid].get_meta("base_scale", Vector3.ONE)
+					actors[fid].scale = base_sc
+			else:
+				if not actors[fid].has_meta("base_scale"):
+					actors[fid].set_meta("base_scale", actors[fid].scale)
+				var base_sc: Vector3 = actors[fid].get_meta("base_scale", Vector3.ONE)
+				var pulse := 1.0 + 0.10 * (float(hit_flashes[fid]) / 0.11)
+				actors[fid].scale = Vector3(base_sc.x * pulse, base_sc.y / sqrt(pulse), base_sc.z * pulse)
+		for fid in expired:
+			hit_flashes.erase(fid)
 	var smooth := 1.0 - exp(-15.0 * delta)
 	var rot_smooth := 1.0 - exp(-14.0 * delta)
 	for id in targets:
@@ -738,9 +867,14 @@ func _process(delta: float) -> void:
 			var body: Node3D = actors[id].get_meta("creature")
 			var action: String = rows[id].get("a", "idle")
 			var phase := Time.get_ticks_msec() * 0.008 + float(id % 11)
-			body.position.y = absf(sin(phase)) * 0.10 if action == "walk" else 0.02 * sin(phase * 0.3)
-			body.rotation.x = sin(phase) * 0.20 if action in ["attack", "cast"] else 0.0
-			body.rotation.z = 1.38 if action == "death" else 0.0
+			body.position.y = absf(sin(phase)) * 0.11 if action == "walk" else 0.025 * sin(phase * 0.35)
+			body.position.z = sin(phase * 1.4) * 0.14 if action in ["attack", "cast"] else 0.0
+			body.rotation.x = sin(phase) * 0.22 if action in ["attack", "cast"] else (0.06 if action == "walk" else 0.0)
+			body.rotation.z = 1.38 if action == "death" else (sin(phase) * 0.08 if action == "walk" else 0.0)
+		if actors[id].has_meta("powder_spark"):
+			var sp: Node3D = actors[id].get_meta("powder_spark")
+			var pulse := 0.82 + 0.32 * sin(Time.get_ticks_msec() * 0.018 + float(id % 7))
+			sp.scale = Vector3.ONE * pulse
 	for f in flames:
 		var n: Node3D = f.node
 		var t := Time.get_ticks_msec() * 0.005 + float(f.phase)
@@ -751,6 +885,51 @@ func _process(delta: float) -> void:
 		if actors.has(id):
 			focus = focus.lerp(actors[id].position, 1.0 - exp(-8.0 * delta))
 	_position_camera()
+	_update_banner_occlusion(delta)
+
+func _update_banner_occlusion(delta: float) -> void:
+	if banners.is_empty():
+		return
+	var sight_targets: Array[Vector3] = []
+	if not demo_mode:
+		if actors.has(hero_id):
+			sight_targets.append(actors[hero_id].position + Vector3(0.0, 1.0, 0.0))
+		if not selected.is_empty():
+			var sel_id := int(selected.front())
+			if sel_id != hero_id and actors.has(sel_id):
+				sight_targets.append(actors[sel_id].position + Vector3(0.0, 1.0, 0.0))
+		sight_targets.append(focus + Vector3(0.0, 0.8, 0.0))
+	var cam := camera.position
+	var smooth := 1.0 - exp(-12.0 * delta)
+	for b in banners:
+		var bp: Vector3 = b.pos
+		var occluded := false
+		for tp in sight_targets:
+			var ab := tp - cam
+			var len_sq := ab.length_squared()
+			if len_sq > 0.001:
+				var t := clampf((Vector3(bp.x, bp.y + 3.2, bp.z) - cam).dot(ab) / len_sq, 0.0, 1.0)
+				if t > 0.05 and t < 0.99:
+					var closest := cam + ab * t
+					if absf(closest.x - bp.x) < 2.4 and absf(closest.z - bp.z) < 2.4 and closest.y >= bp.y - 0.6 and closest.y <= bp.y + 7.2:
+						occluded = true
+						break
+			if tp.z < bp.z + 0.5 and tp.z > bp.z - 8.5 and absf(tp.x - bp.x) < 2.2:
+				occluded = true
+				break
+		var target_a := 0.14 if occluded else 1.0
+		var next_a := lerpf(float(b.alpha), target_a, smooth)
+		b.alpha = next_a
+		var bmat: StandardMaterial3D = b.mat
+		var bmesh: MeshInstance3D = b.node
+		if next_a < 0.98:
+			bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bmat.albedo_color = Color(1.0, 1.0, 1.0, next_a)
+			bmesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			bmat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			bmat.albedo_color = Color.WHITE
+			bmesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func set_preview(enabled: bool) -> void:
 	demo_mode = enabled

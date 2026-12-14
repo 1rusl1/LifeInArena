@@ -1,11 +1,11 @@
 extends AnimationTree
 
 const DEFAULTS := {
-	"idle": ["Idle", "stand"],
-	"walk": ["Running_A", "Walking_A", "walk", "run"],
-	"attack": ["1H_Melee_Attack_Chop", "attack"],
-	"cast": ["Spellcast_Shoot", "Spellcast_Raise", "cast"],
-	"death": ["Death_A", "death"]
+	"idle": ["Idle", "stand", "SpiderArmature|Spider_Idle", "AnimalArmature|Idle", "SnakeArmature|Snake_Idle", "Armature|TRex_Idle"],
+	"walk": ["Running_A", "Walking_A", "walk", "run", "SpiderArmature|Spider_Walk", "AnimalArmature|Gallop", "SnakeArmature|Snake_Walk", "Armature|TRex_Walk", "Armature|TRex_Run"],
+	"attack": ["1H_Melee_Attack_Chop", "attack", "SpiderArmature|Spider_Attack", "AnimalArmature|Attack", "SnakeArmature|Snake_Attack", "Armature|TRex_Attack"],
+	"cast": ["Spellcast_Shoot", "Spellcast_Raise", "cast", "SpiderArmature|Spider_Jump", "SnakeArmature|Snake_Jump"],
+	"death": ["Death_A", "death", "SpiderArmature|Spider_Death", "AnimalArmature|Death", "Armature|TRex_Death"]
 }
 var machine := AnimationNodeStateMachine.new()
 var clips := {}

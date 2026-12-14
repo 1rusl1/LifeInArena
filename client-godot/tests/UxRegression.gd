@@ -122,7 +122,8 @@ func run() -> void:
 		"players": [{"uid": 10, "hero": "H002", "name": "Гладиатор", "level": 3, "hp": 590, "hpMax": 590, "mp": 285, "mpMax": 285, "atk": 43, "armor": 5, "gold": 130, "souls": 4, "points": 0, "ready": true, "quick": false, "skills": [
 			{"id": "A0FU", "name": "Оковы Света", "l": 1, "mp": 60, "cd": 0, "cooldown": 10, "range": 700, "area": 300, "key": "Q", "order": "cloudoffog", "point": null, "passive": false, "icon": "", "desc": "Оковы"},
 			{"id": "A0G4", "name": "Божественная защита", "l": 1, "mp": 80, "cd": 0, "cooldown": 25, "range": 0, "key": "R", "order": "stomp", "point": null, "passive": false, "icon": "", "desc": "Защита"},
-			{"id": "A0A5", "name": "Точечный удар", "l": 1, "mp": 50, "cd": 0, "cooldown": 8, "range": 500, "key": "W", "order": "shadowstrike", "point": 1, "passive": false, "icon": "", "desc": "Цель"}
+			{"id": "A0A5", "name": "Точечный удар", "l": 1, "mp": 50, "cd": 0, "cooldown": 8, "range": 500, "key": "W", "order": "shadowstrike", "point": 1, "passive": false, "icon": "", "desc": "Цель"},
+			{"id": "A0PA", "name": "Аура стойкости", "l": 2, "mp": 0, "cd": 0, "cooldown": 0, "range": 0, "key": "", "order": "", "point": null, "passive": true, "icon": "", "desc": "Увеличивает броню и регенерацию союзников"}
 		], "learn": [], "research": [], "inv": [null, null, null, null, null, null], "bag": [null, null, null, null, null, null]}],
 		"units": [
 			{"id": 10, "t": "H002", "p": 0, "x": 0.0, "y": 1000.0, "f": 270.0, "h": 590, "m": 590, "a": "idle"},
@@ -198,6 +199,40 @@ func run() -> void:
 	verify(not arena.world.camera_follow, "Camera panning detaches hero follow")
 	arena.world.center_on_hero()
 	verify(arena.world.camera_follow and 10 in arena.world.selected, "F1 re-locks camera on hero")
+
+	# 6. Verify passive vs active skill differentiation & hover description tooltip
+	var active_btn: Button = arena.hud.skill_buttons.get("A0FU")
+	var passive_btn: Button = arena.hud.skill_buttons.get("A0PA")
+	verify(active_btn != null and passive_btn != null, "HUD tracks learned active and passive skill buttons")
+	verify(not passive_btn.disabled, "Passive skill button is not greyed out as disabled")
+	var passive_has_tag := false
+	for child in passive_btn.get_children():
+		if child is Label and child.text == "ПАСС":
+			passive_has_tag = true
+	verify(passive_has_tag, "Passive skill displays explicit ПАСС badge")
+	passive_btn.mouse_entered.emit()
+	await process_frame
+	verify(arena.hud.skill_tip_panel.visible and arena.hud.skill_tip_kind.text.contains("ПАССИВНАЯ") and arena.hud.skill_tip_desc.text.contains("броню"), "Hovering learned passive skill shows description and passive type")
+	active_btn.mouse_entered.emit()
+	await process_frame
+	verify(arena.hud.skill_tip_panel.visible and arena.hud.skill_tip_kind.text.contains("АКТИВНАЯ") and arena.hud.skill_tip_desc.text.contains("Оковы"), "Hovering learned active skill shows description and active type")
+	active_btn.mouse_exited.emit()
+	await process_frame
+	verify(not arena.hud.skill_tip_panel.visible, "Leaving skill button hides tooltip cleanly")
+
+	# 7. Verify northern arena banners turn transparent when hero is behind them
+	verify(arena.world.banners.size() == 7, "Arena creates 7 individual fadeable banners")
+	# Hero at y=1000 -> z=-12.5 (in front of banners at z=-28): banners stay opaque
+	for step in 12:
+		arena.world._process(0.1)
+	verify(float(arena.world.banners[3].alpha) > 0.95, "Center banner stays opaque when hero is in front of it (alpha=%s)" % arena.world.banners[3].alpha)
+	# Move hero behind center banner (x=0, y=2480 -> z=-31.0)
+	arena.world.targets[10] = Vector3(0.0, arena.world._floor_at_3d(0.0, -31.0), -31.0)
+	arena.world.actors[10].position = arena.world.targets[10]
+	arena.world.focus = arena.world.targets[10]
+	for step in 12:
+		arena.world._process(0.1)
+	verify(float(arena.world.banners[3].alpha) < 0.35, "Center banner fades transparent when camera views hero through it (alpha=%s)" % arena.world.banners[3].alpha)
 
 	arena.queue_free()
 	world.queue_free()

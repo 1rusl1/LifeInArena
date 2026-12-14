@@ -133,6 +133,7 @@ func draw_card() -> void:
 	var keys := ["Q", "W", "E", "R", "D"]
 	for i in hero.skills.size():
 		var skill: Dictionary = hero.skills[i]
+		var is_passive := bool(skill.get("passive", false))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		card.add_child(row)
@@ -145,11 +146,14 @@ func draw_card() -> void:
 		else:
 			icon_rect.texture = arena.icons.texture_for(skill.name, true)
 		row.add_child(icon_rect)
-		if i < keys.size():
-			var k_lbl: Label = arena.label(row, keys[i], 11)
-			k_lbl.add_theme_color_override("font_color", Color("#ddbc7a"))
+		var badge_txt: String = "ПАСС." if is_passive else (str(skill.get("key", "")) if not str(skill.get("key", "")).is_empty() else (str(keys[i]) if i < keys.size() else "АКТ."))
+		var k_lbl: Label = arena.label(row, badge_txt, 10)
+		k_lbl.custom_minimum_size = Vector2(36, 0)
+		k_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		k_lbl.add_theme_color_override("font_color", Color("#8ec5eb") if is_passive else Color("#ddbc7a"))
+		k_lbl.add_theme_stylebox_override("normal", arena.hud.style(Color("#152330") if is_passive else Color("#24362c"), Color("#6e93b088") if is_passive else Color("#c9b37888"), 4 if is_passive else 2, 1))
 		var name_label: Label = arena.label(row, skill.name, 14)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.clip_text = true
 		name_label.mouse_filter = Control.MOUSE_FILTER_PASS
-		name_label.tooltip_text = skill.desc
+		name_label.tooltip_text = "%s · %s\n%s" % [skill.name, "Пассивная способность" if is_passive else "Активная способность", str(skill.get("desc", ""))]

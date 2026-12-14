@@ -7,7 +7,7 @@ const { ru, desc, icon } = require("./catalog.cjs");
 const mainRoster = require("../content/roster.json");
 const { rules, validOptions } = require("./rules.cjs");
 const DT = 1 / 30;
-const movementOrders = new Set(["move", "moveOnly", "attack", "attackMove", "stop", "hold", "patrol"]);
+const movementOrders = new Set(["move", "moveOnly", "attack", "attackMove", "stop", "hold", "patrol", "face"]);
 const orderQueueLimit = 32;
 const n = (v) => Math.round(Number(v) || 0);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -454,12 +454,34 @@ class Match {
     if (order.kind === "stop" || order.kind === "hold") {
       issued = e.api.IssueImmediateOrder(u.id, order.kind === "hold" ? "holdposition" : "stop");
       if (issued && order.kind === "hold") u.manualHold = true;
+    } else if (order.kind === "face") {
+      if (Number.isFinite(order.x) && Number.isFinite(order.y)) {
+        const dx = order.x - u.x,
+          dy = order.y - u.y;
+        if (dx * dx + dy * dy > 1)
+          u.facing = (Math.atan2(dy, dx) * 180) / Math.PI;
+      }
+      u.goal = null;
+      u.route = null;
+      u.order = u.manualHold ? data.orders.holdposition : 0;
+      return true;
     } else if (order.target) {
       const t = e.obj(order.target);
       if (!t.kind || t.dead || t.hidden || t.carrier ||
           (t.kind === "unit" && !e.api.IsUnitEnemy(t.id, u.owner))) return false;
       issued = e.api.IssueTargetOrder(u.id, t.kind === "item" ? "smart" : "attack", t.id);
     } else {
+      if (
+        (order.kind === "move" || order.kind === "moveOnly") &&
+        !u.goal &&
+        Math.hypot(order.x - u.x, order.y - u.y) < 42
+      ) {
+        const dx = order.x - u.x,
+          dy = order.y - u.y;
+        if (dx * dx + dy * dy > 1)
+          u.facing = (Math.atan2(dy, dx) * 180) / Math.PI;
+        return true;
+      }
       const pointOrder = order.kind === "patrol" ? "patrol" : (order.kind === "move" || order.kind === "moveOnly") ? "move" : "attack";
       issued = e.api.IssuePointOrder(u.id, pointOrder, order.x, order.y);
     }
@@ -658,6 +680,8 @@ class Match {
         souls: pl.state[2] || 0,
         atk: n(s.atk + ((u.def.dice1 || 1) * ((u.def.sides1 || 1) + 1)) / 2),
         armor: n(s.armor),
+        range: n(s.attackRange || u.def.rangeN1 || 100),
+        speed: n(s.speed),
         skills: this.abilityInfo(u),
         learn: list(u.def.heroAbilList).map((id) => ({
           id,
@@ -666,6 +690,7 @@ class Match {
             (Number(data.abilities[id]?.reqLevel) || 1) +
             (u.abilities[id] || 0) * (data.abilities[id]?.levelSkip || 2),
           max: data.abilities[id]?.levels || 1,
+          passive: isPassive(data.abilities[id]),
         })),
         inv: inventory(u),
         bag: inventory(panel),
@@ -742,10 +767,18 @@ class Match {
       )
         continue;
       const s = e.api.calc(u);
+      const st = [];
+      if (u.buffs.stun) st.push("stun");
+      if (u.buffs.root) st.push("root");
+      if (u.buffs.silence) st.push("silence");
+      if (u.buffs.slow) st.push("slow");
+      if (u.buffs.poison || u.buffs.dot) st.push("poison");
+      if (u.buffs.hpShield?.power > 0 || u.buffs.magicShield?.power > 0 || u.invul) st.push("shield");
       units.push({
         id: u.id,
         t: u.type,
         p: player,
+        ...(st.length && { st }),
         control:
           player < 6 && !heroIds.has(u.id)
             ? { name: ru(u.def.Name), mp: n(u.mp), skills: this.abilityInfo(u) }
