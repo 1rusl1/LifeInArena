@@ -264,8 +264,68 @@ def patch_humanoid(filename, H, attack_style):
         overwrite_accessor_joints_vec4(gltf, blob, j_acc, new_j)
         overwrite_accessor_floats(gltf, blob, w_acc, new_w)
 
+    # Straighten outward-splayed ("duck") feet smoothly around each ankle pivot (idempotent)
+    norm_acc = prim["attributes"].get("NORMAL")
+    normals = read_accessor(gltf, blob, norm_acc) if norm_acc is not None else None
+    y_min = min(p[1] for p in positions)
+    y_max = max(p[1] for p in positions)
+    H_mesh = max(0.01, y_max - y_min)
+    new_pos = [list(p) for p in positions]
+    new_norm = [list(n) for n in normals] if normals is not None else None
+    foot_log = []
+    for side_sign, target_deg in ((+1, 3.0), (-1, -3.0)):
+        fpts = [p for p in positions if (p[1] - y_min) < 0.11 * H_mesh and p[0] * side_sign > 0.02]
+        if len(fpts) < 12:
+            continue
+        mx = sum(p[0] for p in fpts) / len(fpts)
+        mz = sum(p[2] for p in fpts) / len(fpts)
+        sxx = sum((p[0] - mx) ** 2 for p in fpts)
+        szz = sum((p[2] - mz) ** 2 for p in fpts)
+        sxz = sum((p[0] - mx) * (p[2] - mz) for p in fpts)
+        cur_ang = 0.5 * math.atan2(2.0 * sxz, szz - sxx)
+        cur_deg = math.degrees(cur_ang)
+        # Only straighten when splayed outward beyond target
+        if cur_deg * side_sign <= abs(target_deg) + 1.5:
+            continue
+        corr = math.radians(target_deg) - cur_ang
+        # Pivot at ankle center (y in 0.09..0.16 H)
+        apts = [p for p in positions if 0.09 * H_mesh <= (p[1] - y_min) <= 0.16 * H_mesh and p[0] * side_sign > 0.02]
+        px = (sum(p[0] for p in apts) / len(apts)) if apts else mx
+        pz = (sum(p[2] for p in apts) / len(apts)) if apts else mz
+        for i, (x, y, z) in enumerate(positions):
+            if x * side_sign <= 0.015:
+                continue
+            yn = (y - y_min) / H_mesh
+            if yn >= 0.18:
+                continue
+            if yn <= 0.08:
+                w = 1.0
+            else:
+                t = (yn - 0.08) / 0.10
+                w = 1.0 - (t * t * (3.0 - 2.0 * t))
+            ang = corr * w
+            ca, sa = math.cos(ang), math.sin(ang)
+            dx, dz = x - px, z - pz
+            # Rotate around +Y so positive angle rotates +Z toward +X (matching atan2(x, z))
+            new_pos[i][0] = px + dx * ca + dz * sa
+            new_pos[i][2] = pz - dx * sa + dz * ca
+            if new_norm is not None:
+                nx, ny, nz = new_norm[i]
+                new_norm[i][0] = nx * ca + nz * sa
+                new_norm[i][2] = -nx * sa + nz * ca
+        foot_log.append(f"{'L' if side_sign > 0 else 'R'}:{cur_deg:+.1f}->{target_deg:+.1f}")
+
+    if foot_log:
+        flat_p = [c for p in new_pos for c in p]
+        overwrite_accessor_floats(gltf, blob, pos_acc, flat_p)
+        gltf["accessors"][pos_acc]["min"] = [min(p[k] for p in new_pos) for k in range(3)]
+        gltf["accessors"][pos_acc]["max"] = [max(p[k] for p in new_pos) for k in range(3)]
+        if new_norm is not None:
+            flat_n = [c for n in new_norm for c in n]
+            overwrite_accessor_floats(gltf, blob, norm_acc, flat_n)
+
     write_glb(path, gltf, blob)
-    print(f"OK humanoid {filename}: updated {updated_tracks} animation tracks, separated {fixed_verts} arm/leg mixed verts")
+    print(f"OK humanoid {filename}: updated {updated_tracks} tracks, separated {fixed_verts} arm/leg verts, feet={foot_log}")
 
 
 def patch_khalyapov_wheels():
