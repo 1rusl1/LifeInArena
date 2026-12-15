@@ -61,13 +61,21 @@ var ring_shader := preload("res://Ring.gdshader")
 var seal_shader := preload("res://Seal.gdshader")
 var camera := Camera3D.new()
 var terrain: Dictionary = {}
+var pathing: Dictionary = {}
+var pathing_bytes := PackedByteArray()
 var catalog: Dictionary = {}
 var actors := {}
 var targets := {}
 var starts := {}
 var target_rotations := {}
 var actor_rings := {}
+var hero_chevron: MeshInstance3D
+var hero_outer_ring: MeshInstance3D
+var ranged_shots := {}
 var rows := {}
+var preview_hero_id := ""
+var preview_motion: Node = null
+var preview_return_at := 0
 var selected: Array = []
 var hovered_id := -1
 var hero_id := -1
@@ -98,6 +106,48 @@ func trigger_hit_flash(id: int) -> void:
 	if not actors.has(id):
 		return
 	hit_flashes[id] = 0.11
+
+func mark_ranged_shot(src_id: int, target_id: int) -> void:
+	ranged_shots[src_id] = {"target": target_id, "ttl": 0.95}
+
+func walkable(wx: float, wy: float) -> bool:
+	if not pathing_bytes.is_empty():
+		var w := int(pathing.get("width", 256))
+		var h := int(pathing.get("height", 256))
+		var ox := float(pathing.get("x", -4096.0))
+		var oy := float(pathing.get("y", -4096.0))
+		var cs := float(pathing.get("cellSize", 32.0))
+		var cx := floori((wx - ox) / cs)
+		var cy := floori((wy - oy) / cs)
+		if cx < 0 or cy < 0 or cx >= w or cy >= h:
+			return false
+		var idx := cy * w + cx
+		if (pathing_bytes[idx >> 3] & (1 << (idx & 7))) != 0:
+			return false
+	for id in rows:
+		var r: Dictionary = rows[id]
+		if not r.has("form") or r.has("p"):
+			continue
+		var f := str(r.get("form", ""))
+		if f in ["barrel", "powder", "crate", "rock", "ward", "portal", "rift"]:
+			if absf(wx - float(r.x)) <= 32.0 and absf(wy - float(r.y)) <= 32.0:
+				return false
+	return true
+
+func trace_dash(start: Vector2, dir: Vector2, max_dist: float, step := 41.6667) -> Dictionary:
+	var remaining := max_dist
+	var cur := start
+	var blocked := false
+	while remaining > 0.5:
+		var s := minf(remaining, step)
+		var nxt := cur + dir * s
+		if walkable(nxt.x, nxt.y):
+			cur = nxt
+			remaining -= s
+		else:
+			blocked = true
+			break
+	return {"end": cur, "dist": start.distance_to(cur), "blocked": blocked}
 
 func _ready() -> void:
 	add_child(effects)
@@ -135,6 +185,11 @@ func _ready() -> void:
 	ring_quad = QuadMesh.new()
 	ring_quad.size = Vector2(2.0, 2.0)
 	terrain = JSON.parse_string(FileAccess.get_file_as_string("res://content/terrain.json"))
+	if FileAccess.file_exists("res://content/pathing.json"):
+		var parsed_path = JSON.parse_string(FileAccess.get_file_as_string("res://content/pathing.json"))
+		if parsed_path is Dictionary and parsed_path.has("blocked"):
+			pathing = parsed_path
+			pathing_bytes = Marshalls.base64_to_raw(str(parsed_path.blocked))
 	_build_ground()
 	_build_seals()
 	_build_arena_props()
@@ -420,8 +475,14 @@ func apply(snapshot: Dictionary, index: int) -> void:
 			incoming[id] = row
 			var target := Vector3(row.x / SCALE, floor_height(row.x, row.y) + float(row.get("z", 0)) / SCALE, -row.y / SCALE)
 			var facing := deg_to_rad(float(row.get("f", 90)) + 90.0)
+			var actor_key := "%s:%s:%s" % [group, str(row.get("t", "")), str(row.get("form", ""))]
+			if actors.has(id) and str(actors[id].get_meta("actor_key", "")) != actor_key:
+				actors[id].queue_free()
+				actors.erase(id)
+				actor_rings.erase(id)
 			if not actors.has(id):
 				actors[id] = _actor(row, group)
+				actors[id].set_meta("actor_key", actor_key)
 				actors[id].position = target
 				actors[id].rotation.y = facing
 				add_child(actors[id])
@@ -433,10 +494,14 @@ func apply(snapshot: Dictionary, index: int) -> void:
 				dress.set_blend_shape_value(0, clampf((float(row.get("belly", 1)) - 1.0) / 0.4, 0.0, 1.0))
 			if actors[id].has_meta("bus_root"):
 				var away := bool(row.get("busAway", false))
-				actors[id].get_meta("bus_root").visible = not away
+				var bus_node: Node3D = actors[id].get_meta("bus_root")
+				bus_node.visible = not away
 				var rider: Node3D = actors[id].get_meta("rider_root")
 				if rider:
-					rider.position.y = 0.72 if away else float(actors[id].get_meta("rider_rest_y"))
+					rider.visible = true
+					var rest_y := float(actors[id].get_meta("rider_rest_y", 0.0))
+					var drop_y := float(actors[id].get_meta("rider_drop_y", -1.18))
+					rider.position.y = (rest_y + drop_y) if away else rest_y
 					var tl := rider.find_child("ThighL", true, false) as Node3D
 					var tr := rider.find_child("ThighR", true, false) as Node3D
 					if tl and tr:
@@ -466,7 +531,43 @@ func apply(snapshot: Dictionary, index: int) -> void:
 		selected.assign([hero_id])
 		_refresh_rings()
 
+func _ensure_hero_marker() -> void:
+	if hero_id <= 0 or not actors.has(hero_id):
+		return
+	var holder: Node3D = actors[hero_id]
+	var dead := bool(rows.get(hero_id, {}).get("dead", false))
+	if not is_instance_valid(hero_outer_ring) or hero_outer_ring.get_parent() != holder:
+		if is_instance_valid(hero_outer_ring):
+			hero_outer_ring.queue_free()
+		hero_outer_ring = _make_ring(holder, 0.86, Color("#ffe885"), 0.11)
+		hero_outer_ring.position.y = 0.055
+	hero_outer_ring.visible = not dead
+	if not is_instance_valid(hero_chevron) or hero_chevron.get_parent() != holder:
+		if is_instance_valid(hero_chevron):
+			hero_chevron.queue_free()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Crisp forward arrow (+Z in actor local space)
+		st.add_vertex(Vector3(0.0, 0.0, 1.18))
+		st.add_vertex(Vector3(-0.26, 0.0, 0.82))
+		st.add_vertex(Vector3(0.26, 0.0, 0.82))
+		st.add_vertex(Vector3(0.0, 0.0, 1.18))
+		st.add_vertex(Vector3(0.26, 0.0, 0.82))
+		st.add_vertex(Vector3(-0.26, 0.0, 0.82))
+		st.generate_normals()
+		hero_chevron = MeshInstance3D.new()
+		hero_chevron.mesh = st.commit()
+		hero_chevron.position = Vector3(0.0, 0.065, 0.0)
+		hero_chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cmat := StandardMaterial3D.new()
+		cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cmat.albedo_color = Color("#8af5d2")
+		hero_chevron.material_override = cmat
+		holder.add_child(hero_chevron)
+	hero_chevron.visible = not dead
+
 func _refresh_rings() -> void:
+	_ensure_hero_marker()
 	for id in actor_rings:
 		var ring: MeshInstance3D = actor_rings[id]
 		if not is_instance_valid(ring) or not rows.has(id):
@@ -477,11 +578,15 @@ func _refresh_rings() -> void:
 		if dead:
 			continue
 		var p := int(r.get("p", 11))
+		var is_self: bool = id == hero_id
 		var is_selected: bool = id in selected
 		var is_hovered: bool = id == hovered_id
 		if aiming_cast and is_hovered:
 			ring.material_override = _ring_material(Color("#7ae4f5"), 0.14)
 			ring.scale = Vector3.ONE * (0.82 if r.get("boss", false) else 0.72)
+		elif is_self:
+			ring.material_override = _ring_material(Color("#7ff5c8") if is_selected else Color("#ffe27a"), 0.14)
+			ring.scale = Vector3.ONE * 0.72
 		elif is_selected:
 			ring.material_override = _ring_material(Color("#82e9ba"), 0.09)
 			ring.scale = Vector3.ONE * 0.68
@@ -496,11 +601,14 @@ func _refresh_rings() -> void:
 			ring.material_override = _ring_material(Color(c.r, c.g, c.b, 0.85 if is_hovered else 0.65), 0.08)
 			ring.scale = Vector3.ONE * 0.60
 		elif r.get("boss", false):
-			ring.material_override = _ring_material(Color("#ff8b67") if not is_hovered else Color("#ffb288"), 0.09)
-			ring.scale = Vector3.ONE * 0.72
+			ring.material_override = _ring_material(Color("#ff9b42") if not is_hovered else Color("#ffd288"), 0.12)
+			ring.scale = Vector3.ONE * 0.78
+		elif r.get("ranged", false):
+			ring.material_override = _ring_material(Color("#6ae8ff") if is_hovered else Color("#52c6e8aa"), 0.10)
+			ring.scale = Vector3.ONE * (0.56 if is_hovered else 0.50)
 		else:
-			ring.material_override = _ring_material(Color("#e86c5a") if is_hovered else Color(0.75, 0.34, 0.30, 0.42), 0.08)
-			ring.scale = Vector3.ONE * (0.48 if is_hovered else 0.42)
+			ring.material_override = _ring_material(Color("#e86c5a") if is_hovered else Color(0.75, 0.34, 0.30, 0.36), 0.07)
+			ring.scale = Vector3.ONE * (0.48 if is_hovered else 0.40)
 
 func _actor(row: Dictionary, group: String) -> Node3D:
 	var holder := Node3D.new()
@@ -613,6 +721,14 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 				var ice_ring := _make_ring(holder, 0.85, Color("#64ffff"), 0.18)
 				ice_ring.visible = bool(row.get("locked", false))
 				holder.set_meta("ice_ring", ice_ring)
+		elif form == "textbook":
+			var cover := shape(holder, BoxMesh.new(), Color("#8c3b2b"), Vector3(0, 0.45, 0), Vector3(0.46, 0.12, 0.58), false)
+			cover.rotation.y = 0.4
+			var pages := shape(holder, BoxMesh.new(), Color("#f7edd2"), Vector3(0, 0.47, 0), Vector3(0.40, 0.08, 0.52), false)
+			pages.rotation.y = 0.4
+			var glow_ring := _make_ring(holder, 0.92, Color("#ffd870"), 0.14)
+			holder.set_meta("textbook_mesh", cover)
+			holder.set_meta("textbook_ring", glow_ring)
 		else:
 			shape(holder, cylinder("stone", 0.36, 0.62, 0.62, 6), Color("#70776d"), Vector3.UP * 0.31, Vector3.ONE)
 		return holder
@@ -625,7 +741,53 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 			var cspec: Array = CREATURE_MODELS[prefab_name]
 			var cglb := _spawn_cached_glb(cspec[0])
 			if cglb:
-				_attach_model(holder, cglb, row, {"scale": float(cspec[1])}, false)
+				var vis_scale := float(cspec[1])
+				var is_mage := bool(row.get("ranged", false)) or str(row.get("t", "")) == "n05J"
+				var is_leader := bool(row.get("boss", false)) or str(row.get("t", "")) == "n009"
+				if prefab_name == "arachnid":
+					if is_leader:
+						vis_scale *= 1.18
+					elif is_mage:
+						vis_scale *= 1.02
+					else:
+						vis_scale *= 0.88
+				_attach_model(holder, cglb, row, {"scale": vis_scale}, false)
+				if prefab_name == "arachnid":
+					if is_leader:
+						_tint_glb(cglb, Color("#6b2626"), 0.18)
+						# Wide crystalline dorsal crest matching the top boss bar
+						for ci in [-1, 0, 1]:
+							var sp := shape(holder, cylinder("boss_crest", 0.0, 0.14 if ci == 0 else 0.10, 0.72 if ci == 0 else 0.52, 5), Color("#ff8f4a") if ci == 0 else Color("#ffd478"), Vector3(ci * 0.24, 0.78 if ci == 0 else 0.64, -0.05), Vector3.ONE, false)
+							sp.rotation.z = -ci * 0.42
+							var sm := StandardMaterial3D.new()
+							sm.albedo_color = Color("#ff9447") if ci == 0 else Color("#ffd97d")
+							sm.emission_enabled = true
+							sm.emission = Color("#ff8a3d")
+							sm.emission_energy_multiplier = 1.1
+							sp.material_override = sm
+						holder.set_meta("head_height", 1.38)
+					elif is_mage:
+						_tint_glb(cglb, Color("#35395c"), 0.12)
+						# Two glowing crystal facets + floating cyan diamond marker
+						for side in [-1.0, 1.0]:
+							var facet := shape(holder, PrismMesh.new(), Color("#6be8ff"), Vector3(side * 0.22, 0.56, -0.04), Vector3(0.16, 0.34, 0.14), false)
+							facet.rotation.z = -side * 0.35
+							var fm := StandardMaterial3D.new()
+							fm.albedo_color = Color("#70e8ff")
+							fm.emission_enabled = true
+							fm.emission = Color("#58d6ff")
+							fm.emission_energy_multiplier = 1.4
+							facet.material_override = fm
+						var diam := shape(holder, PrismMesh.new(), Color("#9ef5ff"), Vector3(0.0, 1.08, 0.0), Vector3(0.22, 0.28, 0.22), false)
+						var dm := StandardMaterial3D.new()
+						dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+						dm.albedo_color = Color("#8ef2ff")
+						diam.material_override = dm
+						holder.set_meta("mage_diamond", diam)
+						holder.set_meta("head_height", 1.25)
+					else:
+						_tint_glb(cglb, Color("#2f343a"), 0.0)
+						holder.set_meta("head_height", 0.78)
 				if holder.has_meta("motion"):
 					holder.get_meta("motion").show_action("idle", 1.0, false)
 				actor_rings[int(row.id)] = _make_ring(holder, 0.55, Color("#e86c5a"))
@@ -648,23 +810,29 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 				model_cache[path] = load(path)
 			model = model_cache[path].instantiate()
 	if model:
-		var custom_rig: bool = team_skin and row.t in ["H018", "E00S", "H00R", "H00F", "H01I", "H024", "H017", "N0A3"]
+		var custom_rig: bool = team_skin and TEAM_MODELS.has(row.t)
 		_attach_model(holder, model, row, descriptor, models.get("heroes", {}).has(row.t) and not custom_rig)
 	elif descriptor.get("external", false):
 		_load_mod.call_deferred(weakref(holder), row, descriptor)
 	else:
 		shape(holder, CapsuleMesh.new(), color, Vector3.UP * 0.65, Vector3(0.65, 0.7, 0.65))
+	holder.set_meta("head_height", 1.78 if int(row.get("p", 11)) < 6 else (1.85 if row.get("boss", false) else 1.25))
 	if team_skin and model and row.t == "H00M":
 		var dress := model.find_child("maternity", true, false) as MeshInstance3D
 		if dress:
 			holder.set_meta("maternity", dress)
 	if team_skin and model and row.t == "H018":
-		var bus_root := model.find_child("BusRoot", true, false) as Node3D
-		var rider_root := model.find_child("RiderRoot", true, false) as Node3D
+		var bus_root := model.find_child("BusMesh", true, false) as Node3D
+		if not bus_root:
+			bus_root = model.find_child("BusRoot", true, false) as Node3D
+		var rider_root := model.find_child("RiderMesh", true, false) as Node3D
+		if not rider_root:
+			rider_root = model.find_child("RiderRoot", true, false) as Node3D
 		if bus_root and rider_root:
 			holder.set_meta("bus_root", bus_root)
 			holder.set_meta("rider_root", rider_root)
 			holder.set_meta("rider_rest_y", rider_root.position.y)
+			holder.set_meta("rider_drop_y", -1.18 if rider_root.name == "RiderMesh" else (0.72 - rider_root.position.y))
 	if int(row.get("p", 11)) < 6:
 		var look: Dictionary = descriptor.get("look", {})
 		if not look.is_empty() and not team_skin:
@@ -710,6 +878,10 @@ func _costume_anchor(holder: Node3D, model: Node3D, bone: String) -> Node3D:
 
 func screen_position(id: int) -> Vector2:
 	return camera.unproject_position(actors[id].position + Vector3.UP * 0.65)
+
+func head_screen_position(id: int) -> Vector2:
+	var h := float(actors[id].get_meta("head_height", 1.25)) * clampf(float(rows.get(id, {}).get("size", 1.0)), 0.7, 2.0)
+	return camera.unproject_position(actors[id].position + Vector3.UP * h)
 
 func _is_prop_row(r: Dictionary) -> bool:
 	if not r.has("form"):
@@ -834,6 +1006,18 @@ func _position_camera() -> void:
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	if preview_return_at > 0 and Time.get_ticks_msec() >= preview_return_at:
+		preview_return_at = 0
+		if is_instance_valid(preview_motion):
+			preview_motion.show_action("idle", 1.0, false)
+	if not ranged_shots.is_empty():
+		var expired_shots: Array = []
+		for sid in ranged_shots:
+			ranged_shots[sid].ttl = float(ranged_shots[sid].ttl) - delta
+			if float(ranged_shots[sid].ttl) <= 0.0:
+				expired_shots.append(sid)
+		for sid in expired_shots:
+			ranged_shots.erase(sid)
 	if shake_trauma > 0.0:
 		shake_trauma = maxf(0.0, shake_trauma - delta * 2.4)
 	if not hit_flashes.is_empty():
@@ -875,6 +1059,13 @@ func _process(delta: float) -> void:
 			var sp: Node3D = actors[id].get_meta("powder_spark")
 			var pulse := 0.82 + 0.32 * sin(Time.get_ticks_msec() * 0.018 + float(id % 7))
 			sp.scale = Vector3.ONE * pulse
+		if actors[id].has_meta("mage_diamond"):
+			var dm: Node3D = actors[id].get_meta("mage_diamond")
+			dm.rotation.y += delta * 2.4
+			dm.position.y = 1.08 + 0.08 * sin(Time.get_ticks_msec() * 0.006 + float(id % 7))
+		if actors[id].has_meta("textbook_mesh"):
+			var tb: Node3D = actors[id].get_meta("textbook_mesh")
+			tb.rotation.y += delta * 3.2
 	for f in flames:
 		var n: Node3D = f.node
 		var t := Time.get_ticks_msec() * 0.005 + float(f.phase)
@@ -931,29 +1122,59 @@ func _update_banner_occlusion(delta: float) -> void:
 			bmat.albedo_color = Color.WHITE
 			bmesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
-func set_preview(enabled: bool) -> void:
+func set_preview(enabled: bool, hero_id_to_show := "") -> void:
 	demo_mode = enabled
-	if has_node("Preview"):
-		get_node("Preview").visible = enabled
-		return
+	var target_hero := hero_id_to_show if not hero_id_to_show.is_empty() else (preview_hero_id if not preview_hero_id.is_empty() else "H00M")
 	if not enabled:
+		if has_node("Preview"):
+			get_node("Preview").visible = false
 		return
+	if has_node("Preview") and preview_hero_id == target_hero:
+		get_node("Preview").visible = true
+		return
+	if has_node("Preview"):
+		var old_p := get_node("Preview")
+		remove_child(old_p)
+		old_p.queue_free()
+	preview_motion = null
+	preview_return_at = 0
+	preview_hero_id = target_hero
 	var preview := Node3D.new()
 	preview.name = "Preview"
 	add_child(preview)
-	for spec in [["Knight", Vector3(-0.15, 0, -12.1), 0.6], ["Rogue_Hooded", Vector3(2.25, 0, -13.7), 0.28], ["Mage", Vector3(-2.75, 0, -13.8), 0.85], ["Barbarian", Vector3(1.75, 0, -15.8), 0.85]]:
-		var scene: PackedScene = load("res://content/models/%s.glb" % spec[0])
-		var actor: Node3D = scene.instantiate()
-		preview.add_child(actor)
-		actor.position = spec[1]
-		actor.position.y = floor_height(actor.position.x * SCALE, -actor.position.z * SCALE)
-		actor.rotation.y = spec[2]
-		actor.scale = Vector3.ONE * 1.15
-		for mesh in actor.find_children("*", "MeshInstance3D", true, false):
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var model_path: String = TEAM_MODELS.get(target_hero, "")
+	if model_path.is_empty() or not ResourceLoader.exists(model_path):
+		var descriptor: Dictionary = catalog.get("models", {}).get("heroes", {}).get(target_hero, {})
+		var fname := str(descriptor.get("file", "Knight.glb"))
+		model_path = "res://content/models/" + fname
+	if not ResourceLoader.exists(model_path):
+		model_path = TEAM_MODELS["H00M"]
+	if not model_cache.has(model_path):
+		model_cache[model_path] = load(model_path)
+	var holder := Node3D.new()
+	var actor: Node3D = model_cache[model_path].instantiate()
+	holder.add_child(actor)
+	preview.add_child(holder)
+	holder.position = Vector3(0.45, floor_height(0.45 * SCALE, 12.2 * SCALE), -12.2)
+	holder.rotation.y = 0.55
+	holder.scale = Vector3.ONE * 1.48
+	for mesh in actor.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var motion := preload("res://art/Motion.gd").new()
+	holder.add_child(motion)
+	if motion.setup(actor, target_hero + "-team", {}, false):
+		preview_motion = motion
+		motion.show_action("idle", 1.0, false)
+	else:
+		motion.queue_free()
 		for anim in actor.find_children("*", "AnimationPlayer", true, false):
 			if anim.has_animation("Idle"):
 				anim.play("Idle")
+
+func preview_action(action := "attack") -> void:
+	if is_instance_valid(preview_motion):
+		preview_motion.show_action(action, 1.0, true)
+		preview_return_at = Time.get_ticks_msec() + 1100
 
 func cylinder(key: String, top: float, bottom: float, height: float, sides: int) -> CylinderMesh:
 	if not prop_meshes.has(key):
@@ -974,6 +1195,9 @@ func reset_match() -> void:
 	starts.clear()
 	target_rotations.clear()
 	actor_rings.clear()
+	hero_chevron = null
+	hero_outer_ring = null
+	ranged_shots.clear()
 	rows.clear()
 	selected.clear()
 	hovered_id = -1
@@ -982,6 +1206,7 @@ func reset_match() -> void:
 	aiming_cast = false
 	initialized = false
 	effects.last_event = -1
+	effects.recent_skill_ms.clear()
 
 func _load_mod(ref: WeakRef, row: Dictionary, descriptor: Dictionary) -> void:
 	var model := await mod_models.fetch_model(descriptor)

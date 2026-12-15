@@ -286,6 +286,7 @@ function service({
     match?.e.dispose();
     match = null;
     lastState = fullState = null;
+    for (const s of sockets) s.stateRevision = -1;
     rosterSlots = [];
     for (let i = 0; i < cap; i++) {
       const p = slots[i];
@@ -302,6 +303,44 @@ function service({
       : (slots.find((p) => p?.ws)?.id ?? null);
     update();
   };
+  function rematch(ws, p) {
+    if (p.id !== ownerId) return error(ws, "Перезапустить матч может ведущий");
+    if (!match?.result) return;
+    clearTimeout(abandonTimer);
+    match.e.dispose();
+    match = null;
+    lastState = fullState = null;
+    for (const s of sockets) s.stateRevision = -1;
+    for (let i = 0; i < cap; i++) {
+      const seat = slots[i];
+      if (seat && !seat.ws && !seat.bot) slots[i] = null;
+    }
+    rosterSlots = slots.filter(Boolean).map((s) => s.id);
+    if (!rosterSlots.length) return reset();
+    if (settings.mode === 2 && rosterSlots.length < 2) {
+      reset();
+      return error(ws, "Для битвы кланов нужны хотя бы два участника");
+    }
+    if (settings.mode === 3 && ![4, 6].includes(rosterSlots.length)) {
+      reset();
+      return error(ws, "Для турнира кланов нужны четыре или шесть участников");
+    }
+    try {
+      match = new matchClass(
+        rosterSlots.map((i) => slots[i]),
+        { ...settings, heroSkins },
+        seed,
+      );
+    } catch (err) {
+      console.error(err);
+      reset();
+      error(ws, "Не удалось перезапустить сценарий карты");
+      return;
+    }
+    update();
+    broadcast({ t: "start", roster: rosterSlots });
+    publishState();
+  }
   const error = (ws, message) => own(ws, { t: "error", message });
   function start(ws, p) {
     if (p.id !== ownerId) return error(ws, "Начать может хозяин лобби");
@@ -421,6 +460,10 @@ function service({
         }
         if (m.t === "reset" && match?.result && player.id === ownerId) {
           reset();
+          return;
+        }
+        if (m.t === "rematch") {
+          rematch(ws, player);
           return;
         }
         if (match) {

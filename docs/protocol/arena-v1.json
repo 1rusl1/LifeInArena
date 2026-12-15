@@ -30,6 +30,11 @@
         "desc": {"type": "string"},
         "passive": {"type": "boolean"},
         "key": {"type": "string"},
+        "req": {"type": "number"},
+        "max": {"type": "number"},
+        "skip": {"type": "number"},
+        "mp": {"type": "number"},
+        "cooldown": {"type": "number"},
         "modIcon": {"anyOf": [{"type": "string"}, {"type": "null"}]}
       },
       "required": ["id", "name", "icon", "desc"],
@@ -89,7 +94,17 @@
         "order": {"type": "string"},
         "point": {"anyOf": [{"type": "number"}, {"type": "null"}]},
         "passive": {"type": "boolean"},
-        "direction": {"type": "boolean"}
+        "direction": {"type": "boolean"},
+        "shape": {"type": "string"},
+        "travel": {"type": "number"},
+        "speed": {"type": "number"},
+        "minTravel": {"type": "number"},
+        "defaultTravel": {"type": "number"},
+        "angle": {"type": "number"},
+        "closeRadius": {"type": "number"},
+        "behindDist": {"type": "number"},
+        "targetFilter": {"type": "string"},
+        "hpCostPct": {"type": "number"}
       },
       "required": ["id", "name", "l", "mp", "cd", "range", "point", "key", "order", "passive", "icon", "desc"],
       "additionalProperties": false
@@ -141,6 +156,61 @@
         "dead": {"type": "boolean"},
         "quick": {"type": "boolean"},
         "ready": {"type": "boolean"},
+        "hold": {"type": "boolean"},
+        "deathRecap": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "total": {"type": "number"},
+                "rangedPct": {"type": "number"},
+                "killer": {
+                  "type": "object",
+                  "properties": {
+                    "type": {"type": "string"},
+                    "ranged": {"type": "boolean"},
+                    "boss": {"type": "boolean"},
+                    "amount": {"type": "number"}
+                  },
+                  "required": ["type", "ranged", "boss", "amount"],
+                  "additionalProperties": false
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {"type": "string"},
+                      "ranged": {"type": "boolean"},
+                      "boss": {"type": "boolean"},
+                      "amount": {"type": "number"},
+                      "pct": {"type": "number"},
+                      "hits": {"type": "number"}
+                    },
+                    "required": ["type", "ranged", "boss", "amount", "pct", "hits"],
+                    "additionalProperties": false
+                  }
+                },
+                "consumables": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {"type": "string"},
+                      "charges": {"type": "number"},
+                      "ready": {"type": "boolean"}
+                    },
+                    "required": ["id", "charges", "ready"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["total", "rangedPct", "killer", "sources", "consumables"],
+              "additionalProperties": false
+            },
+            {"type": "null"}
+          ]
+        },
         "skills": {"type": "array", "items": {"$ref": "#/definitions/skill"}},
         "learn": {
           "type": "array",
@@ -151,7 +221,8 @@
               "level": {"type": "number"},
               "req": {"type": "number"},
               "max": {"type": "number"},
-              "passive": {"type": "boolean"}
+              "passive": {"type": "boolean"},
+              "key": {"type": "string"}
             },
             "required": ["id", "level", "req", "max"],
             "additionalProperties": false
@@ -235,12 +306,17 @@
         "h": {"type": "number"},
         "m": {"type": "number"},
         "size": {"type": "number"},
+        "r": {"type": "number"},
         "seq": {"type": "number"},
         "attackPeriod": {"type": "number", "exclusiveMinimum": 0},
         "z": {"type": "number"},
         "belly": {"type": "number"},
         "mark": {"type": "number"},
+        "ttl": {"type": "number"},
+        "honeyLeft": {"type": "number"},
         "boss": {"type": "boolean"},
+        "ranged": {"type": "boolean"},
+        "hold": {"type": "boolean"},
         "dead": {"type": "boolean"},
         "locked": {"type": "boolean"},
         "spinning": {"type": "boolean"},
@@ -334,6 +410,7 @@
         "x": {"type": "number"},
         "y": {"type": "number"},
         "target": {"type": "number"},
+        "source": {"type": "number"},
         "id": {"type": "number"},
         "color": {"type": ["number", "string"]},
         "tint": {"type": "string"},
@@ -470,11 +547,21 @@
             "properties": {
               "id": {"type": "string", "minLength": 4, "maxLength": 4},
               "name": {"type": "string"},
-              "items": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}}
+              "items": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 4}},
+              "restocks": {"type": "object", "additionalProperties": {"type": "number"}}
             },
             "required": ["id", "name", "items"],
             "additionalProperties": false
           }
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "mages": {"type": "boolean"},
+            "barrels": {"type": "integer"},
+            "altars": {"type": "boolean"}
+          },
+          "additionalProperties": false
         },
         "result": {"enum": [null, "victory", "defeat"]}
       },
@@ -559,7 +646,7 @@
         },
         {
           "type": "object",
-          "properties": {"t": {"enum": ["start", "bot", "reset", "syncState", "leave"]}},
+          "properties": {"t": {"enum": ["start", "bot", "reset", "rematch", "syncState", "leave"]}},
           "required": ["t"],
           "additionalProperties": false
         },

@@ -234,6 +234,143 @@ func run() -> void:
 		arena.world._process(0.1)
 	verify(float(arena.world.banners[3].alpha) < 0.35, "Center banner fades transparent when camera views hero through it (alpha=%s)" % arena.world.banners[3].alpha)
 
+	# 8. Verify Stage 1-3 HUD/Shop/Controls/Rematch/Icons/Preview regressions
+	# 8a. Unique per-ID icons across all 10 original heroes (41 skills)
+	var all_skill_ids := [
+		"A0JI", "TZ01", "TZ02", "TZ03",
+		"KH01", "KH02", "KH03", "KH04",
+		"A06I", "PS01", "PS02", "PS03",
+		"JN01", "JN02", "JN03", "JN04",
+		"SB01", "SB02", "SB03", "SB04",
+		"ZK01", "ZK02", "ZK03", "ZK04",
+		"SA01", "SA02", "SA03", "SA04",
+		"LN01", "LN02", "LN03", "LN04",
+		"SL01", "SL02", "SL03", "SL04",
+		"AV01", "AV02", "AV03", "AV04",
+		"A001",
+	]
+	var unique_icon_hashes := {}
+	for sid in all_skill_ids:
+		var tex: Texture2D = arena.icons.texture_for_id(sid, sid, true)
+		if tex != null and tex.get_image() != null:
+			unique_icon_hashes[tex.get_image().get_data().hex_encode().sha256_text()] = true
+	verify(unique_icon_hashes.size() == all_skill_ids.size(), "All 41 per-ID skill icons are unique (%d/%d distinct)" % [unique_icon_hashes.size(), all_skill_ids.size()])
+
+	arena._catalog({
+		"heroes": [
+			{"id": "H024", "name": "Латфуллин", "person": "Латфуллин", "attr": "INT", "range": 500, "str": 16, "agi": 14, "int": 24, "hp": 600, "mp": 300, "story": "Тест", "skills": [
+				{"id": "LN01", "name": "Чёрный пакет", "key": "Q", "desc": "Пакет"},
+				{"id": "LN02", "name": "Засветить вспышкой", "key": "W", "desc": "Вспышка"},
+				{"id": "LN03", "name": "Ускользнуть", "key": "E", "passive": true, "desc": "Спасение"},
+				{"id": "LN04", "name": "Компромат", "key": "R", "desc": "Ульта"},
+			]},
+			{"id": "H00M", "name": "Таня Забраева", "person": "Таня Забраева", "attr": "STR", "range": 128, "str": 22, "agi": 14, "int": 14, "hp": 600, "mp": 250, "story": "Тест", "skills": []},
+		],
+		"items": {
+			"I04W": {"id": "I04W", "name": "Сфера Огня (110)", "gold": 110, "souls": 0, "desc": "Урон по площади"},
+			"I04U": {"id": "I04U", "name": "Сапоги (90)", "gold": 90, "souls": 0, "desc": "Скорость +50"},
+			"I06F": {"id": "I06F", "name": "Зелье Здоровья (6)", "gold": 6, "souls": 0, "active": true, "desc": "Лечит 300 HP"},
+			"I04J": {"id": "I04J", "name": "Когти (65)", "gold": 65, "souls": 0, "desc": "+16 атака"},
+			"I04Q": {"id": "I04Q", "name": "Перчатки Скорости (55)", "gold": 55, "souls": 0, "desc": "+15% скорость боя"},
+			"I032": {"id": "I032", "name": "Рунные Перчатки (220)", "gold": 100, "recipePrice": 100, "totalPrice": 220, "souls": 0, "desc": "Рецепт сборки", "components": [{"id": "I04J", "name": "Когти", "gold": 65}, {"id": "I04Q", "name": "Перчатки Скорости", "gold": 55}]},
+		},
+		"unitNames": {"n05J": "Хрустальный маг", "n008": "Хрустальный паук"},
+		"models": {"heroes": {"H024": {"file": "Mage.glb"}, "H00M": {"file": "Barbarian.glb"}}, "creeps": {}, "bosses": {}, "items": {}},
+		"rules": [], "waveDescriptions": ["Волна 1"],
+	})
+
+	# 8b. Persistent Q/W/E/R bar from level 1 + Latfullin lv2 choice prompt + Hold indicator
+	arena._packet({"t": "state", "s": {
+		"wave": 1, "waveName": "Хрустальный арахнид", "phase": "prep", "left": 6, "remaining": 0, "altars": 0, "time": 3.0,
+		"rules": {"mages": true, "barrels": true, "altars": true},
+		"players": [{
+			"uid": 10, "hero": "H024", "name": "Латфуллин", "level": 2, "hp": 600, "hpMax": 600, "mp": 300, "mpMax": 300,
+			"atk": 45, "armor": 4, "range": 500, "gold": 130, "souls": 4, "points": 1, "ready": false, "quick": false, "hold": true,
+			"skills": [{"id": "LN01", "name": "Чёрный пакет", "l": 1, "mp": 55, "cd": 0, "cooldown": 9, "range": 700, "area": 280, "key": "Q", "order": "carrionswarm", "point": null, "passive": false, "icon": "", "desc": "Пакет"}],
+			"learn": [
+				{"id": "LN01", "level": 1, "req": 3, "max": 3, "passive": false, "key": "Q"},
+				{"id": "LN02", "level": 0, "req": 2, "max": 3, "passive": false, "key": "W"},
+				{"id": "LN03", "level": 0, "req": 2, "max": 3, "passive": true, "key": "E"},
+				{"id": "LN04", "level": 0, "req": 6, "max": 3, "passive": false, "key": "R"},
+			],
+			"research": [], "inv": [null, null, null, null, null, null], "bag": [null, null, null, null, null, null],
+		}],
+		"units": [{"id": 10, "t": "H024", "p": 0, "x": 0.0, "y": 1000.0, "f": 270.0, "h": 600, "m": 600, "a": "idle", "hold": true}],
+		"props": [], "loot": [], "fx": [], "logs": [],
+		"shops": [{"id": 1, "name": "Базовая лавка", "items": ["I04W", "I04U", "I06F", "I04J", "I04Q", "I032"], "restocks": {}}],
+		"portals": [], "beams": [],
+	}})
+	await process_frame
+	await process_frame
+	verify(arena.hud.skill_buttons.size() >= 4, "Persistent Q/W/E/R skill bar renders all 4 slots from early levels (%d)" % arena.hud.skill_buttons.size())
+	verify(arena.hud.level_choice_panel.visible, "Latfullin lv2 shows inline W/E choice prompt")
+	verify(arena.hud.hold_badge.visible, "Active H hold indicator badge is visible")
+
+	# 8c. Ctrl+W learns skill without opening menu or entering cast aim
+	var ctrl_w := InputEventKey.new()
+	ctrl_w.physical_keycode = KEY_W
+	ctrl_w.keycode = KEY_W
+	ctrl_w.ctrl_pressed = true
+	ctrl_w.pressed = true
+	arena._unhandled_input(ctrl_w)
+	await process_frame
+	verify(not arena.dialog.visible and arena.aim.is_empty(), "Ctrl+W learns skill without opening menu or entering aim")
+
+	# 8d. Out-of-range cast while holding H stays primed and shows hold notice
+	arena.choose_cast(arena.person().skills[0])
+	await process_frame
+	var keep_hold_aim: bool = arena.issue_at(Vector2(20.0, 20.0), "cast", false)
+	verify(keep_hold_aim and arena.status.text.contains("H удерживает позицию"), "Out-of-range cast under H preserves aim and warns player")
+	arena.cancel_aim()
+
+	# 8e. Shop Recommended tab + I032 recipe/components/total split
+	arena.open_panel("Лавки")
+	await process_frame
+	verify(arena.shop_cat == "recommended", "Shop opens on Рекомендуемое tab by default")
+	arena.shop_cat = "recipes"
+	arena.shop_selected = "I032"
+	arena._fill_shop_list()
+	await process_frame
+	var detail_text := ""
+	var dstack: Array[Node] = [arena.shop_detail_box]
+	while not dstack.is_empty():
+		var dn: Node = dstack.pop_back()
+		if dn is Label:
+			detail_text += " " + dn.text
+		for ch in dn.get_children():
+			dstack.append(ch)
+	verify(detail_text.contains("100") and detail_text.contains("220") and detail_text.contains("65") and detail_text.contains("55"), "I032 detail splits recipe (100), components (65+55), and total (220)")
+	arena._close_dialog()
+
+	# 8f. Solo defeat screen: smart spectate hidden, Death Recap + Rematch & Switch Hero buttons
+	arena._packet({"t": "state", "s": {
+		"wave": 1, "waveName": "Хрустальный арахнид", "phase": "battle", "left": 0, "remaining": 5, "altars": 0, "time": 45.0,
+		"result": "defeat",
+		"players": [{
+			"uid": 10, "hero": "H00M", "name": "Таня", "level": 1, "hp": 0, "hpMax": 600, "mp": 100, "mpMax": 300, "dead": true,
+			"atk": 45, "armor": 4, "gold": 14, "souls": 0, "points": 0, "ready": true, "quick": false,
+			"deathRecap": {
+				"total": 420, "rangedPct": 58,
+				"killer": {"type": "n05J", "ranged": true, "amount": 64},
+				"sources": [{"type": "n05J", "ranged": true, "dmg": 244, "pct": 58}, {"type": "n008", "ranged": false, "dmg": 176, "pct": 42}],
+				"consumables": ["I03L"],
+			},
+			"skills": [], "learn": [], "research": [], "inv": [null, null, null, null, null, null], "bag": [null, null, null, null, null, null],
+		}],
+		"units": [], "props": [], "loot": [], "fx": [], "logs": [], "shops": [], "portals": [], "beams": [],
+	}})
+	await process_frame
+	await process_frame
+	verify(not arena.hud.aim_hint_panel.visible, "Solo defeat without living allies/altars hides spectate banner")
+	var rematch_btn: Button = arena.dialog_body.find_child("RematchButton", true, false)
+	var switch_btn: Button = arena.dialog_body.find_child("SwitchHeroButton", true, false)
+	verify(rematch_btn != null and rematch_btn.text.contains("Ещё раз"), "Solo defeat exposes Rematch button")
+	verify(switch_btn != null and switch_btn.text.contains("Сменить героя"), "Solo defeat exposes Switch Hero button")
+	rematch_btn.pressed.emit()
+	await process_frame
+	verify(rematch_btn.disabled and arena.rematch_pending, "Rematch button disables immediately to block double-clicks")
+	arena._close_dialog()
+
 	arena.queue_free()
 	world.queue_free()
 	await process_frame

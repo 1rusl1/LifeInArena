@@ -325,11 +325,13 @@ module.exports = function natives(e) {
       return h;
     },
     CreateTimer: () => make("timer"),
-    TimerStart: (h, delay, repeat, cb) =>
+    TimerStart: (h, delay, repeat, cb) => {
+      if (cb && cb === e.f?.q0) e.defeatTimer = h;
       e.timer(h, delay, repeat, () => {
         e.withContext({ GetExpiredTimer: h }, () => run(cb));
         e.fire("expiry", h, { GetExpiredTimer: h });
-      }),
+      });
+    },
     DestroyTimer: (h) => {
       e.schedules.delete(h);
       e.handles.delete(h);

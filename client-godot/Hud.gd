@@ -18,7 +18,13 @@ var wave_info := Button.new()
 var tactic_button: Button
 var ready_button: Button
 var skill_button: Button
+var hold_button: Button
+var hold_badge: Label
+var summon_badge: Label
 var aim_hint_panel := PanelContainer.new()
+var level_choice_panel := PanelContainer.new()
+var level_choice_box := HBoxContainer.new()
+var level_choice_key := ""
 var skill_tip_panel := PanelContainer.new()
 var skill_tip_title := Label.new()
 var skill_tip_rank := Label.new()
@@ -29,7 +35,22 @@ var skill_tip_state := Label.new()
 var hovered_skill_id := ""
 var hovered_skill_btn: Button = null
 var skill_buttons := {}
+var skill_slot_data := {}
 var serif := preload("res://fonts/CormorantGaramond.ttf")
+
+func reset_match() -> void:
+	portrait_id = ""
+	spell_key = ""
+	item_key = ""
+	party_key = ""
+	level_choice_key = ""
+	hovered_skill_id = ""
+	hovered_skill_btn = null
+	skill_buttons.clear()
+	skill_slot_data.clear()
+	skill_tip_panel.hide()
+	aim_hint_panel.hide()
+	level_choice_panel.hide()
 
 static func style(fill: Color, edge: Color, radius := 4, border := 1) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -97,6 +118,14 @@ func _make_badge(parent: Control, txt: String, corner_bottom := true, right_alig
 		lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		lbl.offset_right = -2
 		lbl.offset_top = 2
+	elif corner_bottom and right_align:
+		lbl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		lbl.offset_right = -2
+		lbl.offset_bottom = -2
+	else:
+		lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		lbl.offset_left = 2
+		lbl.offset_top = 2
 	parent.add_child(lbl)
 	return lbl
 
@@ -149,6 +178,9 @@ func _ready() -> void:
 	cd_main.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var cd_sub := caption(cd_vbox, "countdown_sub", 12, Color("#c7d6cb"))
 	cd_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var cd_threat := caption(cd_vbox, "countdown_threat", 12, Color("#ffd18a"))
+	cd_threat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cd_threat.hide()
 
 	# Top-center Boss bar
 	var boss_panel := PanelContainer.new()
@@ -238,6 +270,19 @@ func _ready() -> void:
 	aim_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	aim_hint_panel.hide()
 	add_child(aim_hint_panel)
+
+	# Inline non-blocking level-up choice prompt (e.g. Latfullin level 2 W vs E)
+	level_choice_panel.add_theme_stylebox_override("panel", style(Color("#182b24f4"), Color("#e0c478cc"), 5, 1))
+	var lc_margin := MarginContainer.new()
+	for side in ["left", "right"]:
+		lc_margin.add_theme_constant_override("margin_" + side, 10)
+	for side in ["top", "bottom"]:
+		lc_margin.add_theme_constant_override("margin_" + side, 5)
+	level_choice_panel.add_child(lc_margin)
+	level_choice_box.add_theme_constant_override("separation", 8)
+	lc_margin.add_child(level_choice_box)
+	level_choice_panel.hide()
+	add_child(level_choice_panel)
 
 	# Rich hover tooltip card for learned skills
 	skill_tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -363,6 +408,11 @@ func _ready() -> void:
 	skill_button.flat = true
 	skill_button.add_theme_font_size_override("font_size", 11)
 	skill_button.add_theme_color_override("font_color", Color("#ddbc7a"))
+	hold_badge = caption(act_head, "hold_badge", 10, Color("#7ef5e2"))
+	hold_badge.text = "H · УДЕРЖАНИЕ"
+	hold_badge.hide()
+	summon_badge = caption(act_head, "summon_badge", 10, Color("#b6e6d8"))
+	summon_badge.hide()
 	var orders_row := HBoxContainer.new()
 	orders_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	orders_row.alignment = BoxContainer.ALIGNMENT_END
@@ -378,6 +428,8 @@ func _ready() -> void:
 		ost.content_margin_top = 1
 		ost.content_margin_bottom = 1
 		ob.add_theme_stylebox_override("normal", ost)
+		if ord_spec[0] == "H":
+			hold_button = ob
 	spells.add_theme_constant_override("separation", 4)
 	act_col.add_child(spells)
 
@@ -466,18 +518,35 @@ func layout() -> void:
 	hint_size.x = minf(hint_size.x, size.x - 32.0)
 	aim_hint_panel.size = hint_size
 	aim_hint_panel.position = Vector2((size.x - hint_size.x) * 0.5, parts.bottom.position.y - hint_size.y - 8.0)
+
+	# Level-up inline choice prompt above bottom bar (stacked above aim hint if both visible)
+	if level_choice_panel.visible:
+		level_choice_panel.custom_minimum_size = Vector2.ZERO
+		level_choice_panel.reset_size()
+		var lc_size := level_choice_panel.get_combined_minimum_size()
+		lc_size.x = minf(lc_size.x, size.x - 32.0)
+		level_choice_panel.size = lc_size
+		var lc_bottom: float = aim_hint_panel.position.y - 6.0 if aim_hint_panel.visible else parts.bottom.position.y - 8.0
+		level_choice_panel.position = Vector2((size.x - lc_size.x) * 0.5, lc_bottom - lc_size.y)
 	if skill_tip_panel.visible:
 		_position_skill_tooltip()
 
-func show_skill_tooltip(skill: Dictionary, anchor: Button, cur_mp: float) -> void:
+func show_skill_tooltip(skill: Dictionary, anchor: Button, cur_mp: float, cur_hp := 0.0) -> void:
 	hovered_skill_id = str(skill.get("id", ""))
 	hovered_skill_btn = anchor
 	var is_passive := bool(skill.get("passive", false))
+	var rank := int(skill.get("l", 0))
+	var max_lv := int(skill.get("max", 3))
+	var req_lv := int(skill.get("req", 1))
+	var can_learn := bool(skill.get("can_learn", false))
 	skill_tip_panel.add_theme_stylebox_override("panel", style(Color("#101b24f6") if is_passive else Color("#101d1af6"), Color("#7aa8cccc") if is_passive else Color("#d6bd7acc"), 5, 1))
 	skill_tip_title.text = str(skill.get("name", ""))
-	var rank := int(skill.get("l", 0))
-	skill_tip_rank.text = "Ранг %d" % rank if rank > 0 else ""
-	skill_tip_rank.visible = rank > 0
+	if rank > 0:
+		skill_tip_rank.text = "Ранг %d / %d" % [rank, max_lv] if max_lv > 0 else "Ранг %d" % rank
+		skill_tip_rank.show()
+	else:
+		skill_tip_rank.text = "Не изучено · ур. %d" % req_lv
+		skill_tip_rank.show()
 	if is_passive:
 		skill_tip_kind.text = "ПАССИВНАЯ СПОСОБНОСТЬ"
 		skill_tip_kind.add_theme_color_override("font_color", Color("#8ec5eb"))
@@ -487,32 +556,51 @@ func show_skill_tooltip(skill: Dictionary, anchor: Button, cur_mp: float) -> voi
 		skill_tip_kind.add_theme_color_override("font_color", Color("#e5c986"))
 	var desc_txt := str(skill.get("desc", "")).strip_edges()
 	skill_tip_desc.text = desc_txt if not desc_txt.is_empty() else "Описание отсутствует."
-	if is_passive:
-		skill_tip_meta.hide()
-		skill_tip_state.hide()
-	else:
-		var meta_parts := PackedStringArray()
-		var mp_cost := int(skill.get("mp", 0))
-		if mp_cost > 0:
-			meta_parts.append("Мана %d" % mp_cost)
-		var cool := float(skill.get("cooldown", 0))
-		if cool > 0.0:
-			meta_parts.append("Перезарядка %s с" % str(int(cool) if is_equal_approx(cool, roundf(cool)) else snappedf(cool, 0.1)))
+	var meta_parts := PackedStringArray()
+	var mp_cost := int(skill.get("mp", 0))
+	if not is_passive and mp_cost > 0:
+		meta_parts.append("Мана %d" % mp_cost)
+	var hp_pct := float(skill.get("hpCostPct", 0.0))
+	if hp_pct > 0.0 and cur_hp > 0.0:
+		meta_parts.append("Цена %d HP (10%% тек.)" % maxi(1, int(round(cur_hp * hp_pct))))
+	var cool := float(skill.get("cooldown", 0))
+	if cool > 0.0:
+		meta_parts.append("Перезарядка %s с" % str(int(cool) if is_equal_approx(cool, roundf(cool)) else snappedf(cool, 0.1)))
+	if not is_passive:
 		var rng := int(skill.get("range", 0))
 		meta_parts.append("Мгновенная" if rng <= 0 else "Дальность %d" % rng)
-		skill_tip_meta.text = "  ·  ".join(meta_parts)
-		skill_tip_meta.show()
-		var cd_left := float(skill.get("cd", 0))
-		if cd_left > 0.1:
-			skill_tip_state.text = "Перезарядка: ещё %d с" % ceili(cd_left)
-			skill_tip_state.add_theme_color_override("font_color", Color("#f09a7a"))
-			skill_tip_state.show()
-		elif cur_mp < float(mp_cost):
-			skill_tip_state.text = "Недостаточно маны (%d / %d)" % [int(cur_mp), mp_cost]
-			skill_tip_state.add_theme_color_override("font_color", Color("#7eb8e8"))
-			skill_tip_state.show()
+	skill_tip_meta.text = "  ·  ".join(meta_parts)
+	skill_tip_meta.visible = not meta_parts.is_empty()
+
+	var cd_left := float(skill.get("cd", 0))
+	if rank <= 0:
+		if can_learn:
+			var hk_l := str(skill.get("key", "")).strip_edges()
+			skill_tip_state.text = "Нажмите «+» или Ctrl+%s для изучения" % hk_l if not hk_l.is_empty() else "Нажмите «+» для изучения"
+			skill_tip_state.add_theme_color_override("font_color", Color("#ffe082"))
 		else:
-			skill_tip_state.hide()
+			skill_tip_state.text = "Откроется на %d уровне героя" % req_lv
+			skill_tip_state.add_theme_color_override("font_color", Color("#9aa8a0"))
+		skill_tip_state.show()
+	elif cd_left > 0.1:
+		skill_tip_state.text = "Перезарядка: ещё %d с" % ceili(cd_left)
+		skill_tip_state.add_theme_color_override("font_color", Color("#f09a7a"))
+		skill_tip_state.show()
+	elif is_passive and cool > 0.0:
+		skill_tip_state.text = "Готово к срабатыванию"
+		skill_tip_state.add_theme_color_override("font_color", Color("#79e8a4"))
+		skill_tip_state.show()
+	elif not is_passive and cur_mp < float(mp_cost):
+		skill_tip_state.text = "Недостаточно маны (%d / %d)" % [int(cur_mp), mp_cost]
+		skill_tip_state.add_theme_color_override("font_color", Color("#7eb8e8"))
+		skill_tip_state.show()
+	elif can_learn:
+		var hk_u := str(skill.get("key", "")).strip_edges()
+		skill_tip_state.text = "Доступно улучшение: «+» или Ctrl+%s" % hk_u if not hk_u.is_empty() else "Доступно улучшение («+»)"
+		skill_tip_state.add_theme_color_override("font_color", Color("#ffe082"))
+		skill_tip_state.show()
+	else:
+		skill_tip_state.hide()
 	skill_tip_panel.show()
 	_position_skill_tooltip()
 	_position_skill_tooltip.call_deferred()
@@ -565,10 +653,31 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 		var mins := left_sec / 60
 		var secs := left_sec % 60
 		text.countdown_main.text = "Волна %d через %d:%02d" % [int(state.wave), mins, secs]
-		text.countdown_main.add_theme_color_override("font_color", Color("#ff9c66") if left_sec <= 5 else Color("#f7e3a8"))
+		text.countdown_main.add_theme_color_override("font_color", Color("#ff9c66") if left_sec <= 8 else Color("#f7e3a8"))
 		text.countdown_sub.text = "Вы готовы — ожидание остальных" if p.ready else "Подготовка · Пробел — начать раньше"
+		var rmap: Dictionary = state.get("rules", {})
+		var has_mages := bool(rmap.get("mages", true))
+		var barrel_rule := int(rmap.get("barrels", 2))
+		var threat_msg := ""
+		if int(state.wave) == 1 and has_mages and barrel_rule != 3:
+			threat_msg = "Проход сдержит стаю. Маги достают через бочки"
+		elif left_sec <= 8:
+			var tags := PackedStringArray()
+			if has_mages:
+				tags.append("дальние маги")
+			if int(state.wave) % 5 == 0:
+				tags.append("мегабосс")
+			if barrel_rule == 3:
+				tags.append("без защитных бочек")
+			elif barrel_rule == 1:
+				tags.append("враги ломают бочки")
+			if not tags.is_empty():
+				threat_msg = "Скоро волна · " + ", ".join(tags)
+		text.countdown_threat.text = threat_msg
+		text.countdown_threat.visible = not threat_msg.is_empty()
 	else:
 		parts.countdown.hide()
+		text.countdown_threat.hide()
 
 	var goal := "%d с · Алтари %d" % [int(state.left), int(state.altars)] if state.phase == "prep" else "Врагов %d · Алтари %d" % [int(state.remaining), int(state.altars)]
 	if int(state.wave) == 26 and state.phase == "battle" and state.get("portals") is Array:
@@ -615,10 +724,152 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 
 	var actor: Dictionary = arena.world.rows.get(arena.world.selected.front(), {}) if not arena.world.selected.is_empty() else {}
 	var has_control := actor.get("control") is Dictionary
-	var skills: Array = actor.control.skills if has_control else p.skills
-	var cur_mp := float(actor.control.mp if has_control else p.mp)
+	var is_holding := bool(actor.get("hold", false)) if has_control else bool(p.get("hold", false))
+	if is_instance_valid(hold_button):
+		var h_st := style(Color("#1f4d43") if is_holding else Color("#1b2e26"), Color("#7ef5e2") if is_holding else Color("#7d8b6f55"), 2, 2 if is_holding else 1)
+		h_st.content_margin_left = 5
+		h_st.content_margin_right = 5
+		h_st.content_margin_top = 1
+		h_st.content_margin_bottom = 1
+		hold_button.add_theme_stylebox_override("normal", h_st)
+		hold_button.add_theme_color_override("font_color", Color("#9effef") if is_holding else Color("#eee9db"))
+		hold_button.tooltip_text = "Удержание позиции АКТИВНО (H) · атака без погони, навыки без подхода" if is_holding else "Держать позицию (H)"
+	hold_badge.visible = is_holding
 
-	# Aim / unit status banner
+	# Sibagat (H00R) active summons counter + remaining TTL
+	if hero_id_str == "H00R" and not has_control:
+		var pigeons := 0
+		var pigeon_ttl := 0
+		var orderlies := 0
+		var orderly_ttl := 0
+		for u in state.get("units", []):
+			if int(u.get("p", -1)) == arena.me and not u.get("dead", false):
+				var f := str(u.get("form", ""))
+				if f == "bio_pigeon":
+					pigeons += 1
+					pigeon_ttl = maxi(pigeon_ttl, ceili(float(u.get("ttl", 0))))
+				elif f == "sanitar":
+					orderlies += 1
+					orderly_ttl = maxi(orderly_ttl, ceili(float(u.get("ttl", 0))))
+		var sparts := PackedStringArray()
+		if pigeons > 0:
+			sparts.append("Голуби %d (%dс)" % [pigeons, pigeon_ttl])
+		if orderlies > 0:
+			sparts.append("Санитары %d (%dс)" % [orderlies, orderly_ttl])
+		summon_badge.text = " · ".join(sparts)
+		summon_badge.visible = not sparts.is_empty()
+	else:
+		summon_badge.hide()
+
+	var cur_mp := float(actor.control.mp if has_control else p.mp)
+	var cur_hp := float(p.get("hp", 0))
+	var display_slots: Array = []
+	if has_control:
+		for s in actor.control.skills:
+			var sc: Dictionary = s.duplicate()
+			sc["learned"] = true
+			sc["can_learn"] = false
+			display_slots.append(sc)
+	else:
+		var learned_map := {}
+		for s in p.get("skills", []):
+			learned_map[str(s.id)] = s
+		var learn_map := {}
+		var learn_order: Array = []
+		for lrow in p.get("learn", []):
+			var lid := str(lrow.id)
+			learn_map[lid] = lrow
+			learn_order.append(lid)
+		var cat_map := {}
+		var cat_order: Array = []
+		for cs in arena.hero_by_id.get(hero_id_str, {}).get("skills", []):
+			var cid := str(cs.id)
+			cat_map[cid] = cs
+			cat_order.append(cid)
+		var slot_ids: Array = []
+		var primary_order: Array = learn_order if not learn_order.is_empty() else cat_order
+		for lid in primary_order:
+			if lid not in slot_ids:
+				slot_ids.append(lid)
+		for s in p.get("skills", []):
+			var sid := str(s.id)
+			if sid not in slot_ids:
+				slot_ids.append(sid)
+		var fallback_keys := ["Q", "W", "E", "R", "D"]
+		var hero_points := int(p.get("points", 0))
+		var hero_lv := int(p.get("level", 1))
+		for idx in slot_ids.size():
+			var sid: String = slot_ids[idx]
+			var ls: Dictionary = learned_map.get(sid, {})
+			var lr: Dictionary = learn_map.get(sid, {})
+			var cs: Dictionary = cat_map.get(sid, {})
+			var is_attr_bonus := sid == "A001"
+			var is_learned := not ls.is_empty()
+			var lv := int(ls.get("l", lr.get("level", 0)))
+			var req := int(lr.get("req", cs.get("req", 1)))
+			var max_lv := int(lr.get("max", cs.get("max", 3)))
+			var is_passive := bool(ls.get("passive", lr.get("passive", cs.get("passive", false))))
+			var hk := str(ls.get("key", lr.get("key", cs.get("key", "")))).strip_edges()
+			if hk.is_empty() and idx < 4 and not is_attr_bonus:
+				hk = fallback_keys[idx]
+			var can_learn := hero_points > 0 and hero_lv >= req and lv < max_lv and not lr.is_empty()
+			var merged := {
+				"id": sid,
+				"name": str(ls.get("name", cs.get("name", "+ Характеристики" if is_attr_bonus else sid))),
+				"desc": str(ls.get("desc", cs.get("desc", "+2 ко всем характеристикам" if is_attr_bonus else ""))),
+				"l": lv,
+				"req": req,
+				"max": max_lv,
+				"passive": is_passive or is_attr_bonus,
+				"attr_bonus": is_attr_bonus,
+				"key": hk,
+				"mp": int(ls.get("mp", cs.get("mp", 0))),
+				"cooldown": float(ls.get("cooldown", cs.get("cooldown", 0))),
+				"cd": float(ls.get("cd", 0)),
+				"range": float(ls.get("range", 0)),
+				"area": float(ls.get("area", 0)),
+				"order": str(ls.get("order", "")),
+				"direction": bool(ls.get("direction", false)),
+				"point": ls.get("point", null),
+				"modIcon": ls.get("modIcon", cs.get("modIcon", null)),
+				"hpCostPct": float(ls.get("hpCostPct", 0.1 if sid == "A06I" else 0.0)),
+				"learned": is_learned,
+				"can_learn": can_learn,
+				"raw": ls,
+			}
+			display_slots.append(merged)
+
+	# Latfullin (H024) Level 2 non-blocking choice prompt: W (blind) vs E (cheat death)
+	var show_ln_choice := false
+	if hero_id_str == "H024" and not has_control and int(p.get("level", 1)) >= 2 and int(p.get("points", 0)) > 0 and not p.get("dead", false):
+		var ln2_lv := 0
+		var ln3_lv := 0
+		for lr in p.get("learn", []):
+			if str(lr.id) == "LN02":
+				ln2_lv = int(lr.level)
+			elif str(lr.id) == "LN03":
+				ln3_lv = int(lr.level)
+		if ln2_lv == 0 and ln3_lv == 0:
+			show_ln_choice = true
+	var next_lc_key := "LN23" if show_ln_choice else ""
+	if next_lc_key != level_choice_key:
+		level_choice_key = next_lc_key
+		arena.clear(level_choice_box)
+		if show_ln_choice:
+			var lcap := Label.new()
+			lcap.text = "Очко навыка (ур. 2):"
+			lcap.add_theme_font_size_override("font_size", 11)
+			lcap.add_theme_color_override("font_color", Color("#e5c986"))
+			level_choice_box.add_child(lcap)
+			var bw: Button = arena.button(level_choice_box, "W · ослепить группу", func(): arena.order("learn", {"id": "LN02"}))
+			bw.add_theme_font_size_override("font_size", 11)
+			bw.add_theme_stylebox_override("normal", style(Color("#243d32"), Color("#c9b378"), 3, 1))
+			var be: Button = arena.button(level_choice_box, "E · пережить смертельный удар", func(): arena.order("learn", {"id": "LN03"}))
+			be.add_theme_font_size_override("font_size", 11)
+			be.add_theme_stylebox_override("normal", style(Color("#1b3440"), Color("#78e39e"), 3, 1))
+	level_choice_panel.visible = show_ln_choice
+
+	# Aim / unit status banner (spectate ONLY when someone is alive to watch!)
 	var hint_msg := ""
 	if arena.aim == "attackMove":
 		hint_msg = "A · Атака с движением   ·   ЛКМ — цель   ·   ПКМ / Esc — отмена"
@@ -629,41 +880,92 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 	elif arena.aim == "cast":
 		var sk: Dictionary = arena.aimed_skill()
 		var sk_prefix := ("%s · %s" % [str(sk.get("key", "")), str(sk.get("name", "Способность"))]).strip_edges() if not sk.is_empty() else "Способность"
-		var sk_action := "ЛКМ — направление" if sk.get("direction", false) else ("ЛКМ по цели" if sk.get("point") != null and int(sk.get("point")) == 1 else "ЛКМ — применить")
-		hint_msg = "%s   ·   %s   ·   ПКМ / Esc — отмена" % [sk_prefix, sk_action]
+		var sk_action := "ЛКМ — направление" if sk.get("direction", false) else ("ЛКМ по союзнику" if str(sk.get("targetFilter", "")) == "ally" else ("ЛКМ по цели" if sk.get("point") != null and int(sk.get("point")) == 1 else "ЛКМ — применить"))
+		var hp_note := "  ·  -10% тек. HP" if float(sk.get("hpCostPct", 0.0)) > 0.0 else ""
+		hint_msg = "%s%s   ·   %s   ·   ПКМ / Esc — отмена" % [sk_prefix, hp_note, sk_action]
 	elif arena.aim == "use":
 		var item_name := "Предмет"
 		if arena.aimed_slot >= 0 and arena.aimed_slot < p.inv.size() and p.inv[arena.aimed_slot] is Dictionary:
 			item_name = str(arena.catalog.get("items", {}).get(p.inv[arena.aimed_slot].id, {}).get("name", "Предмет"))
 		hint_msg = "%d · %s   ·   ЛКМ — применить   ·   ПКМ / Esc — отмена" % [arena.aimed_slot + 1, item_name]
-	elif p.get("dead", false):
-		hint_msg = "Герой пал · наблюдение за отрядом"
+	elif p.get("dead", false) and not state.get("result"):
+		var has_living_ally := false
+		for seat in state.get("players", []):
+			if int(seat.get("uid", -1)) != int(p.get("uid", -2)) and not seat.get("dead", false):
+				has_living_ally = true
+				break
+		if has_living_ally:
+			hint_msg = "Герой пал · наблюдение за отрядом"
+		elif int(state.get("altars", 0)) > 0:
+			hint_msg = "Герой пал · возрождение у алтаря…"
 	elif has_control:
-		hint_msg = "%s · F1 — вернуться к герою" % str(actor.control.name)
+		var ttl_s := ceili(float(actor.get("ttl", 0.0)))
+		hint_msg = "%s%s · F1 — вернуться к герою" % [str(actor.control.name), (" (%d с)" % ttl_s) if ttl_s > 0 else ""]
 	aim_hint_panel.visible = not hint_msg.is_empty()
 	if not hint_msg.is_empty():
 		text.aimhint.text = hint_msg
 
 	var sq_size := Vector2(44, 44) if size.y <= 720 or size.x <= 1040 else Vector2(50, 50)
-	var key: String = str(sq_size.x) + "|" + str(arena.aim) + "|" + str(arena.cast_id) + "|"
-	for skill in skills:
-		key += str([skill.id, skill.l, skill.get("passive", false), ceili(skill.cd), cur_mp >= skill.mp])
+	var key: String = str(sq_size.x) + "|" + str(arena.aim) + "|" + str(arena.cast_id) + "|" + str(has_control) + "|"
+	for skill in display_slots:
+		key += str([skill.id, skill.l, skill.learned, skill.can_learn, skill.passive, ceili(skill.cd), cur_mp >= skill.mp, int(cur_hp * skill.get("hpCostPct", 0.0))])
 	if key != spell_key or spells.get_child_count() == 0:
 		spell_key = key
 		skill_buttons.clear()
+		skill_slot_data.clear()
 		arena.clear(spells)
-		for skill in skills:
+		for skill in display_slots:
+			var sid := str(skill.id)
 			var is_passive := bool(skill.get("passive", false))
-			var b: Button = arena.button(spells, "", func():
-				if not is_passive:
-					arena.choose_cast(skill))
-			b.custom_minimum_size = sq_size
+			var is_learned := bool(skill.get("learned", false))
+			var can_learn := bool(skill.get("can_learn", false))
+			var is_attr_bonus := bool(skill.get("attr_bonus", false))
+			var raw_skill: Dictionary = skill.get("raw", skill)
+			var slot_col := VBoxContainer.new()
+			slot_col.add_theme_constant_override("separation", 2)
+			slot_col.alignment = BoxContainer.ALIGNMENT_END
+			spells.add_child(slot_col)
+			if can_learn:
+				var up_btn: Button = arena.button(slot_col, "+", func(): arena.order("learn", {"id": sid}))
+				up_btn.custom_minimum_size = Vector2(sq_size.x if not is_attr_bonus else 34.0, 18.0)
+				up_btn.add_theme_font_size_override("font_size", 12)
+				up_btn.add_theme_color_override("font_color", Color("#172419"))
+				var up_st := style(Color("#f0cd67"), Color("#fff3bd"), 3, 1)
+				up_st.content_margin_left = 2
+				up_st.content_margin_right = 2
+				up_st.content_margin_top = 0
+				up_st.content_margin_bottom = 0
+				up_btn.add_theme_stylebox_override("normal", up_st)
+				var up_hov := style(Color("#ffe285"), Color("#ffffff"), 3, 1)
+				up_hov.content_margin_left = 2
+				up_hov.content_margin_right = 2
+				up_hov.content_margin_top = 0
+				up_hov.content_margin_bottom = 0
+				up_btn.add_theme_stylebox_override("hover", up_hov)
+				var hk_s := str(skill.get("key", ""))
+				up_btn.tooltip_text = "Изучить %s%s" % [skill.name, (" (Ctrl+%s)" % hk_s) if not hk_s.is_empty() else ""]
+			var b: Button = arena.button(slot_col, "", func():
+				if is_learned and not is_passive and not is_attr_bonus:
+					arena.choose_cast(raw_skill)
+				elif can_learn:
+					arena.order("learn", {"id": sid}))
+			b.custom_minimum_size = Vector2(34.0, sq_size.y) if is_attr_bonus else sq_size
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			b.tooltip_text = ""
-			var is_primed: bool = not is_passive and arena.aim == "cast" and arena.cast_id == skill.id
-			if is_passive:
-				var p_norm := style(Color("#182430"), Color("#6e93b0cc"), 10, 2)
+			var is_primed: bool = is_learned and not is_passive and arena.aim == "cast" and arena.cast_id == sid
+			var oom: bool = is_learned and not is_passive and cur_mp < float(skill.mp)
+			if not is_learned:
+				var u_norm := style(Color("#121d1a"), Color("#d6bd7a88") if can_learn else Color("#4a574c55"), 6 if is_passive else 3, 1)
+				b.add_theme_stylebox_override("normal", u_norm)
+				b.add_theme_stylebox_override("hover", style(Color("#1c2b26"), Color("#f0d382cc"), 6 if is_passive else 3, 1))
+				b.add_theme_stylebox_override("disabled", u_norm)
+				b.disabled = false
+				b.modulate = Color(0.72, 0.76, 0.74, 0.85) if not can_learn else Color(0.92, 0.94, 0.90, 1.0)
+				b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_learn else Control.CURSOR_ARROW
+			elif is_passive:
+				var p_cd := float(skill.cd) > 0.4
+				var p_norm := style(Color("#141e28") if p_cd else Color("#182430"), Color("#56708588") if p_cd else Color("#6e93b0cc"), 10, 2)
 				var p_hov := style(Color("#203142"), Color("#8ec5ebee"), 10, 2)
 				b.add_theme_stylebox_override("normal", p_norm)
 				b.add_theme_stylebox_override("hover", p_hov)
@@ -671,30 +973,52 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 				b.disabled = false
 				b.mouse_default_cursor_shape = Control.CURSOR_ARROW
 			else:
-				var a_norm := style(Color("#2f4e45") if is_primed else Color("#243d32"), Color("#7ae4f5") if is_primed else Color("#c9b37899"), 3, 2 if is_primed else 1)
+				var a_norm := style(Color("#2f4e45") if is_primed else (Color("#172638") if oom else Color("#243d32")), Color("#7ae4f5") if is_primed else (Color("#558cc288") if oom else Color("#c9b37899")), 3, 2 if is_primed else 1)
 				var a_hov := style(Color("#34594d") if is_primed else Color("#315444"), Color("#99f0ff") if is_primed else Color("#e5cb85cc"), 3, 2 if is_primed else 1)
-				var a_dis := style(Color("#16241f"), Color("#63705e55"), 3, 1)
+				var a_dis := style(Color("#152332") if oom else Color("#16241f"), Color("#4b7aa866") if oom else Color("#63705e55"), 3, 1)
 				b.add_theme_stylebox_override("normal", a_norm)
 				b.add_theme_stylebox_override("hover", a_hov)
 				b.add_theme_stylebox_override("disabled", a_dis)
-				b.disabled = skill.cd > 0 or cur_mp < skill.mp
+				b.disabled = float(skill.cd) > 0.1 or oom
 				b.mouse_default_cursor_shape = Control.CURSOR_ARROW if b.disabled else Control.CURSOR_POINTING_HAND
 			if skill.get("modIcon"):
 				arena.media.set_icon(b, skill.modIcon)
 			else:
-				b.icon = arena.icons.texture_for(skill.name, true)
-			var sid := str(skill.id)
+				b.icon = arena.icons.texture_for_id(sid, str(skill.name), true)
 			skill_buttons[sid] = b
+			skill_slot_data[sid] = skill
 			b.mouse_entered.connect(func():
-				show_skill_tooltip(skill, b, cur_mp))
+				show_skill_tooltip(skill, b, cur_mp, cur_hp))
 			b.mouse_exited.connect(func():
 				if hovered_skill_btn == b:
 					hide_skill_tooltip())
-			if is_passive:
+			# Bottom-left badge: hotkey or ПАСС
+			if is_attr_bonus:
+				_make_badge(b, "+", true, false, Color("#e5d07a"), Color("#0c1714e6"))
+			elif is_passive:
 				_make_badge(b, "ПАСС", true, false, Color("#9bc4e2"), Color("#0c1722eb"))
-			else:
+			elif not str(skill.key).is_empty():
 				_make_badge(b, str(skill.key), true, false, Color("#7ae4f5") if is_primed else Color("#f0d78c"), Color("#0c1714e6"))
-			if not is_passive and float(skill.cd) > 0.4:
+			# Bottom-right badge: mana cost (or HP cost for Pono Q, or ready dot for passive CD like LN03)
+			if is_learned and not is_passive and int(skill.mp) > 0:
+				_make_badge(b, str(int(skill.mp)), true, true, Color("#ff8a7a") if oom else Color("#8ad0ff"), Color("#0a1622e6"))
+			elif is_learned and float(skill.get("hpCostPct", 0.0)) > 0.0:
+				_make_badge(b, "-10%", true, true, Color("#a8f052"), Color("#0c1c12e6"))
+			elif is_learned and is_passive and float(skill.cooldown) > 0.0 and float(skill.cd) <= 0.1:
+				_make_badge(b, "✓", true, true, Color("#79f0a4"), Color("#0c2016e6"))
+			# Center overlay: cooldown (for BOTH active and passive skills!) or required level if unlearned
+			if not is_learned and not can_learn and int(skill.req) > 1:
+				var req_lbl := Label.new()
+				req_lbl.text = "Ур.%d" % int(skill.req)
+				req_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				req_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				req_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				req_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				req_lbl.add_theme_font_size_override("font_size", 10)
+				req_lbl.add_theme_color_override("font_color", Color("#c2ccc4"))
+				req_lbl.add_theme_stylebox_override("normal", style(Color("#0c1614a8"), Color.TRANSPARENT, 2, 0))
+				b.add_child(req_lbl)
+			elif is_learned and float(skill.cd) > 0.4:
 				var cd_lbl := Label.new()
 				cd_lbl.text = str(ceili(skill.cd))
 				cd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -702,25 +1026,21 @@ func update_snapshot(state: Dictionary, p: Dictionary) -> void:
 				cd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				cd_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				cd_lbl.add_theme_font_size_override("font_size", 14)
-				cd_lbl.add_theme_stylebox_override("normal", style(Color("#0c1a17b8"), Color.TRANSPARENT, 2, 0))
+				cd_lbl.add_theme_stylebox_override("normal", style(Color("#0c1a17c4"), Color.TRANSPARENT, 2, 0))
 				b.add_child(cd_lbl)
-			elif int(skill.l) > 0:
+			# Top-right badge: current rank
+			if int(skill.l) > 0:
 				_make_badge(b, str(int(skill.l)), false, true, Color("#9bc4e2") if is_passive else Color("#ddbc7a"))
-		if skills.is_empty():
+		if display_slots.is_empty():
 			var b: Button = arena.button(spells, "+ Навык", func(): arena.open_panel("Навыки"))
 			b.custom_minimum_size = Vector2(76, sq_size.y)
 			hide_skill_tooltip()
 
 	if not hovered_skill_id.is_empty():
-		var matched_skill: Dictionary = {}
-		for skill in skills:
-			if str(skill.id) == hovered_skill_id:
-				matched_skill = skill
-				break
-		if matched_skill.is_empty() or not skill_buttons.has(hovered_skill_id):
+		if not skill_slot_data.has(hovered_skill_id) or not skill_buttons.has(hovered_skill_id):
 			hide_skill_tooltip()
 		else:
-			show_skill_tooltip(matched_skill, skill_buttons[hovered_skill_id], cur_mp)
+			show_skill_tooltip(skill_slot_data[hovered_skill_id], skill_buttons[hovered_skill_id], cur_mp, cur_hp)
 
 	var next_items: String = str(sq_size.x) + "|" + str(arena.aim) + "|" + str(arena.aimed_slot) + "|" + str(p.inv.map(func(item): return [item.id, item.count, ceili(item.cd)] if item is Dictionary else null))
 	if next_items != item_key:

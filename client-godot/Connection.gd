@@ -234,6 +234,9 @@ func _process(_delta: float) -> void:
 							config.save(session_store)
 					elif data.t == "start":
 						roster = data.roster
+						state_revision = -1
+						waiting_full = false
+						snapshot = {}
 					elif data.t == "error":
 						notice.emit(data.message)
 					if data.t in ["state","stateDelta"]: state_bytes.emit(bytes.size())

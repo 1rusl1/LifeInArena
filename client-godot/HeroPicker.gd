@@ -1,6 +1,18 @@
 extends VBoxContainer
 
 const ATTRIBUTES := {"STR": "Сила", "AGI": "Ловкость", "INT": "Разум"}
+const HERO_GUIDES := {
+	"H00M": {"strength": "Контроль и выживаемость в узком проходе", "tip": "Волна 1: выбей 1 бочку, встань на H, оглушай Q и подбирай отскочивший учебник."},
+	"H018": {"strength": "Мощный рывок по линии, отбрасывание и оглушение", "tip": "Волна 1: собери стаю в кучу и проедь сквозь неё на Q, целясь в дальних магов."},
+	"E00C": {"strength": "Кислотный урон по площади и ослепление конусом", "tip": "Волна 1: плевок Q тратит 10% текущего HP — не забывай зелье, на 2 ур. бери ауру или ослепление."},
+	"E00S": {"strength": "Мгновенный прыжок за спину и высокий урон в цель", "tip": "Волна 1: прыгай на Q прямо к дальним магам, чтобы снять их раньше стаи."},
+	"H00R": {"strength": "Призывы принимают урон, сильный конус на 2 ур.", "tip": "Волна 1: призови био-голубей заранее и держись за их спинами или за бочками."},
+	"H00F": {"strength": "Защита отряда аурой, буксир и дымовое ослепление", "tip": "Волна 1: держись в проходе под бронёй и уклонением Q; на 2 ур. бери дым E для слепоты."},
+	"H01I": {"strength": "Взрывной ближний бой, отбрасывание и срез брони", "tip": "Волна 1: прожми Q перед контактом для запаса HP и урона, затем кайть магов."},
+	"H024": {"strength": "Дальний AoE-урон, ослепление и спасение от смерти", "tip": "Волна 1: сбрасывай чёрный пакет Q по скоплению и на 2 ур. выбери E («Запасной пакет») или W."},
+	"H017": {"strength": "Обездвиживание мёдом, прыжок и сильная регенерация", "tip": "Волна 1: заливай стаю мёдом Q в проходе и держи дистанцию, пока враги в корнях."},
+	"N0A3": {"strength": "Гиря по площади и круговой урон в ближнем бою", "tip": "Волна 1: кидай гирю Q в плотную группу или в магов; на 2 ур. бери круговой размах W."},
+}
 var arena
 var query := LineEdit.new()
 var attr := OptionButton.new()
@@ -94,6 +106,7 @@ func draw_card() -> void:
 		arena.label(card, "Герои не найдены")
 		return
 	var hero: Dictionary = arena.hero_by_id[selected]
+	arena.world.set_preview(true, selected)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
 	card.add_child(header)
@@ -115,16 +128,31 @@ func draw_card() -> void:
 	role_lbl.add_theme_color_override("font_color", Color("#ddbc7a"))
 	arena.label(stats, "Сила %d   Ловкость %d   Разум %d" % [hero.str, hero.agi, hero.int], 13)
 	arena.label(stats, "Здоровье %d   Мана %d   Дальность %d" % [hero.hp, hero.mp, hero.range], 13)
-	var story: String = hero.get("story", "").get_slice("\n", 0)
-	if not story.is_empty():
-		var lore: Label = arena.label(card, story, 13)
-		lore.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lore.add_theme_color_override("font_color", Color("#c1cabd"))
-	var confirm: Button = arena.button(card, "Выбрать героя", func():
+	var guide: Dictionary = HERO_GUIDES.get(selected, {})
+	if not guide.is_empty():
+		var str_lbl: Label = arena.label(card, "Сильная сторона: " + str(guide.strength), 12)
+		str_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		str_lbl.add_theme_color_override("font_color", Color("#82e9ba"))
+		var tip_lbl: Label = arena.label(card, str(guide.tip), 12)
+		tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tip_lbl.add_theme_color_override("font_color", Color("#e5cf94"))
+	var act_btns := HBoxContainer.new()
+	act_btns.add_theme_constant_override("separation", 8)
+	card.add_child(act_btns)
+	var confirm: Button = arena.button(act_btns, "Выбрать героя", func():
 		arena.speak("select", 3, selected)
 		arena.net.send({"t": "hero", "hero": selected})
 		arena._close_dialog())
+	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm.add_theme_stylebox_override("normal", arena.hud.style(Color("#394d3b"), Color("#d6bd7a")))
+	var preview_btn: Button = arena.button(act_btns, "Показать действие", func():
+		arena.world.preview_action("attack"))
+	preview_btn.tooltip_text = "Проиграть боевую анимацию героя на арене"
+	var story: String = hero.get("story", "").get_slice("\n", 0)
+	if not story.is_empty():
+		var lore: Label = arena.label(card, story, 12)
+		lore.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lore.add_theme_color_override("font_color", Color("#c1cabd"))
 	if arena.lobby.settings.get("options", {}).get("pick", 1) != 3:
 		for seat in arena.lobby.slots:
 			if seat is Dictionary and int(seat.id) != arena.net.slot and seat.hero == selected:
@@ -144,7 +172,7 @@ func draw_card() -> void:
 		if skill.get("modIcon"):
 			arena.media.set_portrait(icon_rect, skill.modIcon)
 		else:
-			icon_rect.texture = arena.icons.texture_for(skill.name, true)
+			icon_rect.texture = arena.icons.texture_for_id(str(skill.get("id", "")), str(skill.name), true)
 		row.add_child(icon_rect)
 		var badge_txt: String = "ПАСС." if is_passive else (str(skill.get("key", "")) if not str(skill.get("key", "")).is_empty() else (str(keys[i]) if i < keys.size() else "АКТ."))
 		var k_lbl: Label = arena.label(row, badge_txt, 10)

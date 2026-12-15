@@ -9,6 +9,7 @@ var ring_mesh: QuadMesh
 var shockwave_shader := preload("res://art/effects/Shockwave.gdshader")
 var cursor := 0
 var last_event := -1
+var recent_skill_ms := {}
 
 const ELEMENT_COLORS := {
 	"fire": Color("#ff6a33"),
@@ -18,7 +19,7 @@ const ELEMENT_COLORS := {
 	"lightning": Color("#8ce4ff"),
 	"wave": Color("#f5c26b"),
 	"poison": Color("#8be04a"),
-	"dark": Color("#a86be8"),
+	"dark": Color("#7b5c9e"),
 	"dash": Color("#7ae8d4"),
 	"shield": Color("#f0c869"),
 	"ponoAura": Color("#9bc53d"),
@@ -26,6 +27,7 @@ const ELEMENT_COLORS := {
 	"busCharge": Color("#f2a944"),
 	"busHit": Color("#e8743b"),
 	"busSlam": Color("#f5c258"),
+	"cleave": Color("#ff6b7d"),
 	"arcane": Color("#7fa6ff"),
 }
 
@@ -113,7 +115,52 @@ func emit_pillar(where: Vector3, color: Color, height := 2.4, radius := 0.42, du
 	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
 	tw.chain().tween_callback(pillar.queue_free)
 
+func emit_hit_tick(where: Vector3, color: Color) -> void:
+	var ground := Vector3(where.x, where.y - 0.35, where.z)
+	emit_ring(ground, color, 0.14, 0.62, 0.22, 0.72)
+
+func emit_dash_trail(where: Vector3, heading: float, color: Color, length := 6.5) -> void:
+	var ground := Vector3(where.x, where.y - 0.30, where.z)
+	var forward := Vector3(cos(heading), 0.0, -sin(heading))
+	var strip := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.15, 0.04, length)
+	strip.mesh = box
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.44)
+	strip.material_override = mat
+	add_child(strip)
+	strip.position = ground + forward * (length * 0.45) + Vector3.UP * 0.05
+	strip.rotation.y = heading - PI * 0.5
+	var tw := strip.create_tween()
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.52)
+	tw.tween_callback(strip.queue_free)
+
 func emit_skill(id: String, where: Vector3, tint := "", heading := 0.0, color_key := "") -> void:
+	var col := _effect_color(id, color_key, tint)
+	var ground := Vector3(where.x, where.y - 0.35, where.z)
+	# Crisp circular cleave for Antokha W (radius 220 -> 2.75 units), no particle spam
+	if color_key == "cleave" or id == "AV02":
+		emit_ring(ground, col, 0.45, 2.75, 0.26, 0.80)
+		return
+	# Latfullin Q: distinct one-shot dark splash of radius 280 (3.5 units), not a lingering zone
+	if id == "LN01":
+		emit_ring(ground, Color("#57416e"), 0.35, 3.5, 0.42, 0.62)
+		emit_ring(ground, Color("#291f30"), 0.20, 2.6, 0.34, 0.45)
+		_emit_rising_motes(ground, Color("#735a8c"), 5)
+		return
+	# Khalyapov Q/R dash trail & compact hit marks (eliminates blinding white cloud)
+	if color_key == "busHit" and id in ["KH01", "KH04"]:
+		emit_hit_tick(where, col)
+		return
+	if color_key == "busCharge":
+		emit_ring(ground, col, 0.32, 1.85, 0.34, 0.76)
+		emit_dash_trail(where, heading, col, 6.2 if id == "KH01" else 8.2)
+		return
 	if not templates.has(id):
 		return
 	var preset: Array = templates[id]
@@ -134,34 +181,35 @@ func emit_skill(id: String, where: Vector3, tint := "", heading := 0.0, color_ke
 			tinted[key] = copy
 		mesh = tinted[key]
 	emitter.draw_pass_1 = mesh
-	emitter.amount = preset[2]
-	emitter.lifetime = preset[3]
+	emitter.amount = mini(int(preset[2]), 24)
+	emitter.lifetime = minf(float(preset[3]), 0.75)
 	emitter.scale = Vector3.ONE
 	emitter.restart()
 
-	var col := _effect_color(id, color_key, tint)
-	var ground := Vector3(where.x, where.y - 0.35, where.z)
 	if id == "KH03" or color_key == "busSlam":
-		emit_ring(ground, col, 0.45, 4.4, 0.62, 0.66)
-		emit_ring(ground, Color("#ffe39a"), 0.25, 2.8, 0.48, 0.78)
+		emit_ring(ground, col, 0.45, 4.2, 0.52, 0.70)
+		emit_ring(ground, Color("#ffe39a"), 0.25, 2.6, 0.40, 0.80)
+	elif id == "SL04":
+		emit_ring(ground, Color("#ffd470"), 0.35, 5.25, 0.58, 0.82)
+		emit_ring(ground, Color("#7ae4f5"), 0.20, 3.2, 0.42, 0.86)
 	elif color_key == "lightning":
 		_emit_lightning(ground, col)
 	elif color_key == "ice":
 		_emit_ice_burst(ground, col)
 	elif color_key == "fire":
-		emit_ring(ground, col, 0.35, 2.5, 0.52, 0.64)
-		emit_pillar(ground, Color("#ffae4a"), 2.4, 0.55, 0.42)
+		emit_ring(ground, col, 0.35, 2.3, 0.45, 0.68)
+		emit_pillar(ground, Color("#ffae4a"), 2.0, 0.45, 0.36)
 	elif color_key == "wave":
 		_emit_wave(ground, heading, col)
 	elif color_key in ["poison", "dark"]:
-		emit_ring(ground, col, 0.25, 2.2, 0.58, 0.62)
-		_emit_rising_motes(ground, col, 7)
-	elif color_key in ["dash", "busCharge"]:
-		emit_ring(ground, col, 0.30, 1.9, 0.36, 0.74)
+		emit_ring(ground, col, 0.25, 2.2, 0.52, 0.64)
+		_emit_rising_motes(ground, col, 6)
+	elif color_key == "dash":
+		emit_ring(ground, col, 0.30, 1.8, 0.34, 0.76)
 	else:
-		emit_ring(ground, col, 0.28, 1.85 if id in ["KH01", "KH04"] else 1.45, 0.48, 0.76)
-	if color_key in ["heal", "motherHeal", "shield"] or id in ["A01G", "A0G4", "A02I", "TZ02", "TZ03", "PS02", "PS03", "A01J", "KH02"]:
-		emit_pillar(ground, col, 1.9, 0.38, 0.45)
+		emit_ring(ground, col, 0.28, 1.45, 0.42, 0.78)
+	if color_key in ["heal", "motherHeal", "shield"] or id in ["A01G", "A0G4", "A02I", "TZ02", "TZ03", "PS02", "PS03", "A01J", "KH02", "LN03"]:
+		emit_pillar(ground, col, 1.8, 0.36, 0.42)
 
 func _emit_lightning(ground: Vector3, col: Color) -> void:
 	emit_ring(ground, col, 0.22, 1.9, 0.36, 0.72)
@@ -352,6 +400,9 @@ func apply(events: Array, world: Node3D) -> void:
 	var initial := last_event < 0
 	var start_idx := maxi(0, events.size() - 3) if initial else 0
 	var bursts := 0
+	var hit_ticks := 0
+	var batch_skills := {}
+	var now_ms := Time.get_ticks_msec()
 	for idx in range(start_idx, events.size()):
 		var fx: Dictionary = events[idx]
 		if int(fx.id) <= last_event:
@@ -373,20 +424,39 @@ func apply(events: Array, world: Node3D) -> void:
 			continue
 		if fx.kind != "spell":
 			continue
-		if bursts >= 5:
+		var col_key: String = str(fx.get("color", ""))
+		var skill_id: String = str(fx.get("skill", ""))
+		# Multi-target per-hit ticks from AoE/cones/dashes: deduplicate heavy particles!
+		if col_key == "busHit" and skill_id in ["KH01", "KH04"]:
+			if hit_ticks < 4:
+				hit_ticks += 1
+				emit_hit_tick(Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y) + 0.45, -fx.y / 80.0), _effect_color(skill_id, col_key, str(fx.get("tint", ""))))
+			continue
+		var dedupe_key := skill_id + "|" + col_key
+		var seen_count: int = int(batch_skills.get(dedupe_key, 0))
+		batch_skills[dedupe_key] = seen_count + 1
+		if seen_count >= 1:
+			if hit_ticks < 4:
+				hit_ticks += 1
+				emit_hit_tick(Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y) + 0.45, -fx.y / 80.0), _effect_color(skill_id, col_key, str(fx.get("tint", ""))))
+			continue
+		if int(recent_skill_ms.get(dedupe_key, 0)) > now_ms - 180 and skill_id in ["SB02", "SL02", "SA01", "KH01", "KH04", "PS03", "AV02"]:
+			continue
+		recent_skill_ms[dedupe_key] = now_ms
+		if bursts >= 4:
 			continue
 		bursts += 1
-		if fx.color == "motherHeal":
+		if col_key == "motherHeal":
 			emit_skill("A01G", Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y) + 0.45, -fx.y / 80.0), "#66e997", 0.0, "motherHeal")
 			continue
-		var fallback: String = {"fire": "A02I", "heal": "A01G", "ice": "A0NQ", "shield": "A0G4"}.get(fx.color, "A0GD")
-		var skill: String = fx.get("skill", fallback)
+		var fallback: String = {"fire": "A02I", "heal": "A01G", "ice": "A0NQ", "shield": "A0G4"}.get(col_key, "A0GD")
+		var skill: String = skill_id if not skill_id.is_empty() else fallback
 		emit_skill(
-			skill if templates.has(skill) else fallback,
+			skill if templates.has(skill) or skill in ["LN01", "AV02"] else fallback,
 			Vector3(fx.x / 80.0, world.floor_height(fx.x, fx.y) + 0.45, -fx.y / 80.0),
-			fx.get("tint", ""),
-			fx.get("heading", 0.0),
-			fx.get("color", ""),
+			str(fx.get("tint", "")),
+			float(fx.get("heading", 0.0)),
+			col_key,
 		)
 
 const PROJECTILE_STYLES := {
@@ -447,6 +517,11 @@ func draw_projectile(fx: Dictionary, world: Node3D) -> void:
 	var delta := target - origin
 	if delta.length_squared() < 0.001:
 		return
+	var src_id := int(fx.get("source", 0))
+	if src_id > 0 and world.rows.has(src_id) and int(world.rows[src_id].get("p", 0)) >= 6:
+		emit_ring(Vector3(origin.x, origin.y - 0.86, origin.z), Color("#6be8ff"), 0.18, 0.92, 0.32, 0.72)
+		if world.has_method("mark_ranged_shot"):
+			world.mark_ranged_shot(src_id, int(fx.target))
 	var style_key := str(fx.get("color", "bolt"))
 	var spec: Array = PROJECTILE_STYLES.get(style_key, PROJECTILE_STYLES["bolt"])
 	var main_col: Color = spec[0]

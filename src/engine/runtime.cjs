@@ -355,7 +355,7 @@ class Runtime {
   fx(kind, x, y, target = 0, color = "", source = 0, skill, heading, extra) {
     if (Number.isFinite(x + y) && this.events.length < 450) {
       const tint = this.heroSkins[this.units.get(source)?.type]?.vfxTint;
-      this.events.push({ kind, x, y, target, color, ...(skill && { skill }), ...(Number.isFinite(heading) && {heading}), ...(tint ? { tint } : {}), ...(extra || {}), id: ++this.revision });
+      this.events.push({ kind, x, y, target, color, ...(source && { source }), ...(skill && { skill }), ...(Number.isFinite(heading) && {heading}), ...(tint ? { tint } : {}), ...(extra || {}), id: ++this.revision });
     }
   }
   dispose() {

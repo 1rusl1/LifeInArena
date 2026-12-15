@@ -627,13 +627,20 @@ module.exports = function actors(e) {
       key = raw(id),
       a = data.abilities[key],
       lv = u.abilities?.[key] || 0;
+    const req =
+      e.soloExperiments?.zakirovSoloLevel1E &&
+      u.type === "H00F" &&
+      key === "ZK03" &&
+      lv === 0
+        ? 1
+        : (Number(a?.reqLevel) || 1) + lv * (a?.levelSkip || 2);
     if (
       !u.hero ||
       !a ||
       !list(u.def.heroAbilList).includes(key) ||
       u.skillPoints < 1 ||
       lv >= (a.levels || 1) ||
-      u.level < (Number(a.reqLevel) || 1) + lv * (a.levelSkip || 2)
+      u.level < req
     )
       return false;
     u.skillPoints--;
@@ -646,6 +653,8 @@ module.exports = function actors(e) {
     if (!u.hero) return false;
     u.dead = false;
     u.hidden = false;
+    u.deathRecap = null;
+    u.damageLog = [];
     u.hp = calc(u).hp;
     u.mp = calc(u).mp;
     u.animation = "idle";
@@ -692,7 +701,11 @@ module.exports = function actors(e) {
     CreateBlightedGoldmine: unit,
     RemoveUnit: remove,
     GetUnitTypeId: (h) => four(obj(h).type || ""),
-    GetUnitName: (h) => clean(obj(h).def?.Name),
+    GetUnitName: (h) => {
+      const u = obj(h);
+      const skin = u.hero ? e.heroSkins?.[u.type] : null;
+      return clean(skin?.name || u.def?.Name);
+    },
     GetOwningPlayer: (h) => obj(h).owner || 0,
     SetUnitOwner: (h, p) => {
       obj(h).owner = p;
@@ -766,7 +779,9 @@ module.exports = function actors(e) {
       }
     },
     UnitApplyTimedLife: (h, buff, ttl) => {
-      obj(h).summoned = true;
+      const u = obj(h);
+      u.summoned = true;
+      u.timedLifeUntil = e.time + (Number(ttl) || 0);
       e.after(ttl, () => kill(h));
     },
     GetUnitX: (h) => obj(h).x || 0,

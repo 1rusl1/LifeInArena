@@ -1,7 +1,7 @@
 "use strict";
 const { Runtime } = require("../engine/runtime.cjs");
 const { data, four, raw, list, field, tooltip } = require("../engine/data.cjs");
-const { isPassive } = require("../engine/combat.cjs");
+const { isPassive, displacementCodes, SPELL_CAST_TOLERANCE } = require("../engine/combat.cjs");
 const { abilityAppearance } = require("./hero-skins.cjs");
 const { ru, desc, icon } = require("./catalog.cjs");
 const mainRoster = require("../content/roster.json");
@@ -22,6 +22,7 @@ const scenery = {
   h04R: "chargeWarning",
   h016: "charge",
   n07E: "whirlwind",
+  h02P: "textbook",
 };
 const visibleSupport = new Set(["u00H", "n01V", "ohwd"]);
 const propForms = {
@@ -55,6 +56,18 @@ class Match {
     this.orders = new Map();
     this.e = new Runtime(this.roster, seed, settings.heroSkins);
     const e = this.e;
+    const expOpt = settings.soloExperiments || {};
+    e.soloExperiments = {
+      wave1MageTelegraph: !!(
+        (expOpt.wave1MageTelegraph ?? true) &&
+        this.roster.length === 1 &&
+        (settings.difficulty || 2) === 2
+      ),
+      zakirovSoloLevel1E: !!(
+        (expOpt.zakirovSoloLevel1E ?? true) &&
+        this.roster.length === 1
+      ),
+    };
     this.frame = 0;
     this.result = null;
     for (let i = 0; i < 60; i++) e.tick(DT);
@@ -166,7 +179,48 @@ class Match {
         .toUpperCase();
       const passive = isPassive(a);
       if (!hotkey && !passive) continue;
-      const area = field(a, "Area", level);
+      let area = Number(field(a, "Area", level)) || 0;
+      let range = Number(field(a, "Rng", level)) || 0;
+      let point = a.code === "ANcl" ? field(a, "DataB", level) : null;
+      const geo = {};
+      if (a.code === "KHgs") {
+        const travel = Number(field(a, "DataC", level)) || 700;
+        range = travel;
+        area = area || 165;
+        Object.assign(geo, { direction: true, shape: "dash", travel, speed: 1250 });
+      } else if (a.code === "KHul") {
+        const travel = Number(field(a, "DataC", level)) || 950;
+        range = travel;
+        area = area || 220;
+        Object.assign(geo, {
+          direction: true,
+          shape: "boomerang",
+          travel,
+          minTravel: 520,
+          defaultTravel: Math.round(travel * 0.85),
+        });
+      } else if (["SBbk", "SLdf", "LNsp", "SAhn", "PSbl"].includes(a.code)) {
+        const coneSpecs = {
+          SBbk: [320, 130, 40],
+          SLdf: [300, 140, 40],
+          LNsp: [420, 100, 40],
+          SAhn: [360, 110, 40],
+          PSbl: [300, Number(field(a, "DataB", level)) || 140, 0],
+        };
+        const [defArea, angle, closeRadius] = coneSpecs[a.code];
+        area = area || defArea;
+        range = area;
+        Object.assign(geo, { direction: true, shape: "cone", angle, closeRadius });
+      } else if (a.code === "JNfb") {
+        point = 1;
+        Object.assign(geo, { shape: "blinkBehind", behindDist: 75 });
+      } else if (a.code === "KHrd" || a.code === "ZKtw") {
+        point = 1;
+        Object.assign(geo, { targetFilter: "ally" });
+      } else if (a.code === "SAul") {
+        Object.assign(geo, { targetFilter: "allyOrSelf" });
+      }
+      if (id === "A06I") geo.hpCostPct = 0.1;
       result.push(abilityAppearance({
         id,
         l: level,
@@ -178,11 +232,11 @@ class Match {
         mp: field(a, "Cost", level),
         cooldown: field(a, "Cool", level),
         cd: Math.max(0, (u.cooldowns[id] || 0) - e.time),
-        range: field(a, "Rng", level),
+        range,
         ...(area > 0 && { area }),
         order: a.Order || "",
-        ...(["PSbl", "KHgs", "KHul", "SBbk", "SLdf", "LNsp", "SAhn"].includes(a.code) && { direction: true }),
-        point: a.code === "ANcl" ? field(a, "DataB", level) : null,
+        ...geo,
+        point,
       }, e.heroSkins[u.type]));
     }
     return result;
@@ -387,18 +441,24 @@ class Match {
     if (m.kind === "cast") {
       const a = this.abilityInfo(u).find((a) => a.id === m.id && !a.passive);
       if (!a) return "Способность недоступна";
+      const def = data.abilities[a.id];
       const instant = a.point === 0 || !a.range;
       const t = instant ? null : e.units.get(m.target);
-      if (!t && a.point === 1) return "Выберите цель для способности";
+      if (!t && a.point === 1 && !["KHrd", "ZKtw", "JNfb"].includes(def?.code))
+        return "Выберите цель для способности";
       const x = instant ? u.x : (t?.x ?? (Number.isFinite(m.x) ? m.x : u.x)),
         y = instant ? u.y : (t?.y ?? (Number.isFinite(m.y) ? m.y : u.y));
-      if (
-        !a.cd &&
-        u.mp >= a.mp &&
-        !u.paused &&
-        a.range > 0 && !a.direction &&
-        Math.hypot(x - u.x, y - u.y) > a.range + 65
-      ) {
+      const outOfRange =
+        !instant &&
+        a.range > 0 &&
+        !a.direction &&
+        Math.hypot(x - u.x, y - u.y) > a.range + SPELL_CAST_TOLERANCE;
+      if (u.manualHold && outOfRange) {
+        if (a.cd) return "Способность перезаряжается";
+        if (u.mp < a.mp) return "Не хватает маны";
+        return "Вне дальности · H удерживает позицию";
+      }
+      if (!a.cd && u.mp >= a.mp && !u.paused && outOfRange) {
         this.orders.delete(u.id);
         u.pendingCast = { id: a.id, target: t?.id || 0, x, y, range: a.range };
         u.target = 0;
@@ -407,20 +467,28 @@ class Match {
         return;
       }
       u.pendingCast = null;
-      if (!e.api.cast(u.id, a.id, t?.id || 0, x, y))
-        return a.cd
-          ? "Способность перезаряжается"
-          : u.mp < a.mp
-            ? "Не хватает маны"
-            : "Цель вне радиуса или герой обездвижен";
-      this.orders.delete(u.id);
+      if (!e.api.cast(u.id, a.id, t?.id || 0, x, y)) {
+        if (a.cd) return "Способность перезаряжается";
+        if (u.mp < a.mp) return "Не хватает маны";
+        if (def?.code === "KHrd") return "Рядом нет подходящего союзника для посадки";
+        if (def?.code === "ZKtw") return "Рядом нет подходящего союзника для буксира";
+        return "Цель вне радиуса или герой обездвижен";
+      }
       u.goal = null;
       u.route = null;
       u.target = 0;
-      u.order = 0;
-      u.manualHold = false;
       u.manualTarget = false;
       u.goalStuck = 0;
+      if (displacementCodes.has(def?.code)) {
+        this.orders.delete(u.id);
+        u.manualHold = false;
+        u.order = 0;
+      } else if (u.manualHold) {
+        u.order = data.orders.holdposition;
+      } else {
+        this.orders.delete(u.id);
+        u.order = 0;
+      }
       return;
     }
   }
@@ -499,7 +567,7 @@ class Match {
       }
       if (u.paused) continue;
       const { order, queue, origin } = active;
-      if (order.kind === "hold" || u.goal || (order.target && u.target === order.target)) continue;
+      if ((order.kind === "hold" && !queue.length) || u.goal || (order.target && u.target === order.target)) continue;
       this.orders.delete(id);
       while (queue.length) {
         if (this.issueMovement(u, queue.shift(), queue)) break;
@@ -612,6 +680,20 @@ class Match {
       this.ready.clear();
       this.prevWave = e.g.Vr;
     }
+    if (
+      !this.result &&
+      e.g.Dr &&
+      !e.g.Wa &&
+      e.defeatTimer &&
+      e.schedules.has(e.defeatTimer) &&
+      !e.results
+    ) {
+      e.defeatPendingAt ??= e.time;
+      if (e.time - e.defeatPendingAt >= 0.25) {
+        e.schedules.delete(e.defeatTimer);
+        e.invoke(e.f.q0);
+      }
+    }
     const results = e.results || {};
     if (this.roster.every((p, i) => results[i] !== undefined))
       this.result = Object.values(results).some((r) => r === 0)
@@ -683,20 +765,32 @@ class Match {
         range: n(s.attackRange || u.def.rangeN1 || 100),
         speed: n(s.speed),
         skills: this.abilityInfo(u),
-        learn: list(u.def.heroAbilList).map((id) => ({
-          id,
-          level: u.abilities[id] || 0,
-          req:
-            (Number(data.abilities[id]?.reqLevel) || 1) +
-            (u.abilities[id] || 0) * (data.abilities[id]?.levelSkip || 2),
-          max: data.abilities[id]?.levels || 1,
-          passive: isPassive(data.abilities[id]),
-        })),
+        learn: list(u.def.heroAbilList).map((id) => {
+          const lv = u.abilities[id] || 0;
+          const soloEarlyE =
+            e.soloExperiments?.zakirovSoloLevel1E &&
+            u.type === "H00F" &&
+            id === "ZK03" &&
+            lv === 0;
+          return {
+            id,
+            level: lv,
+            req: soloEarlyE
+              ? 1
+              : (Number(data.abilities[id]?.reqLevel) || 1) +
+                lv * (data.abilities[id]?.levelSkip || 2),
+            max: data.abilities[id]?.levels || 1,
+            passive: isPassive(data.abilities[id]),
+            key: String(data.abilities[id]?.Hotkey || "").split(",")[0].toUpperCase(),
+          };
+        }),
         inv: inventory(u),
         bag: inventory(panel),
         research: this.upgrades(i),
         quick: !!e.g.Ix[i + 1],
         ready: this.ready.has(i),
+        hold: !!u.manualHold,
+        ...(u.dead && u.deathRecap ? { deathRecap: u.deathRecap } : {}),
         bet:
           e.obj(e.g.Te).enabled && !e.g.HH[i + 1]
             ? { side: e.g.FH[i + 1], gold: e.g.fH[i + 1] }
@@ -749,6 +843,7 @@ class Match {
               ? "echo"
               : scenery[u.type],
           ...(u.type === "n02S" ? { locked: u.tint === 0x64ffff } : {}),
+          ...(u.type === "h02P" ? { ttl: Math.max(0, Math.round((15 - (e.time - u.spawned)) * 10) / 10) } : {}),
           size: u.scale,
           dead: false,
         });
@@ -799,7 +894,12 @@ class Match {
             u.user === 2 ||
             ((e.g.Vr || 0) % 5 === 0 && s.hp > 2000)),
         size: u.scale,
+        r: Number(u.def?.collision) || 16,
         dead: u.dead,
+        ...(u.manualHold && { hold: true }),
+        ...(player === 11 && u.def?.weapTp1 && u.def.weapTp1 !== "normal" && { ranged: true }),
+        ...(u.timedLifeUntil > e.time && { ttl: Math.max(0, Math.round((u.timedLifeUntil - e.time) * 10) / 10) }),
+        ...(u.buffs?.honeyDot?.until > e.time && { honeyLeft: Math.round((u.buffs.honeyDot.until - e.time) * 10) / 10 }),
         ...(u.abilities.TZ02 && { belly: 1 + 0.4 * (u.level - 1) / 49 }),
         ...(u.abilities.TZ01 && { friendAura: true }),
         ...(u.buffs.motherGuard && { motherGuard: true }),
@@ -939,11 +1039,26 @@ class Match {
       units,
       loot,
       fx: e.events.splice(0, 450).slice(-75),
-      shops: this.shops().map((s) => ({
-        id: s.type,
-        name: ru(s.def.Name),
-        items: [...s.stockItems],
-      })),
+      shops: this.shops().map((s) => {
+        const restocks = {};
+        for (const [id, times] of s.restocks || []) {
+          const active = times.filter((t) => t > e.time + 1e-8);
+          const max = Number(data.items[id]?.stockMax) || 1;
+          if (active.length >= max)
+            restocks[id] = Math.max(1, Math.ceil(active[0] - e.time));
+        }
+        return {
+          id: s.type,
+          name: ru(s.def.Name),
+          items: [...s.stockItems],
+          ...(Object.keys(restocks).length && { restocks }),
+        };
+      }),
+      rules: {
+        mages: (e.g.tc || 1) === 1,
+        barrels: e.g.Uc || 2,
+        altars: (e.g.Yc || 1) === 1,
+      },
       logs: e.logs.slice(-14),
       result: this.result,
     };

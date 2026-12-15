@@ -105,6 +105,8 @@ const targetedSpells = new Set([
   "Aclf",
   "AHbn",
 ]);
+const displacementCodes = new Set(["KHgs", "SAlp", "JNfb", "AEbl"]);
+const SPELL_CAST_TOLERANCE = 45;
 function isPassive(a) {
   if (!a) return true;
   const ord = a.Order || a.order || "";
@@ -249,7 +251,20 @@ module.exports = function combat(e) {
       e.depth--;
     }
     if (!v.dead) {
-      if (e.onDamage && amount > 0) e.onDamage(u, v, Math.min(v.hp, amount));
+      const dealt = amount > 0 ? Math.min(v.hp, amount) : 0;
+      if (e.onDamage && dealt > 0) e.onDamage(u, v, dealt);
+      if (v.hero && dealt > 0) {
+        v.damageLog ||= [];
+        v.damageLog.push({
+          t: e.time,
+          type: u.type || "",
+          ranged: !!ranged || (!!u.def?.weapTp1 && u.def.weapTp1 !== "normal"),
+          boss: !!(u.user === 1 || u.user === 2),
+          amount: dealt,
+        });
+        while (v.damageLog.length > 64 || (v.damageLog.length && e.time - v.damageLog[0].t > 6))
+          v.damageLog.shift();
+      }
       v.hp = Math.min(e.api.calc(v).hp, v.hp - amount);
       if (v.hp <= 0.405) {
         if (v.abilities?.LN03 && !(v.cooldowns.LN03 > e.time)) {
@@ -260,6 +275,55 @@ module.exports = function combat(e) {
           v.cooldowns.LN03 = e.time + cool;
           e.fx("spell", v.x, v.y, v.id, "heal", v.id, "LN03");
           return true;
+        }
+        if (v.hero) {
+          const recent = (v.damageLog || []).filter((r) => e.time - r.t <= 5.05);
+          const byType = new Map();
+          let totalRecent = 0;
+          let rangedRecent = 0;
+          for (const r of recent) {
+            totalRecent += r.amount;
+            if (r.ranged) rangedRecent += r.amount;
+            const prev = byType.get(r.type) || { type: r.type, ranged: r.ranged, boss: r.boss, amount: 0, hits: 0 };
+            prev.amount += r.amount;
+            prev.hits += 1;
+            byType.set(r.type, prev);
+          }
+          const sources = [...byType.values()]
+            .sort((a, b) => b.amount - a.amount)
+            .slice(0, 4)
+            .map((s) => ({
+              type: s.type,
+              ranged: s.ranged,
+              boss: s.boss,
+              amount: Math.round(s.amount),
+              pct: totalRecent > 0 ? Math.round((100 * s.amount) / totalRecent) : 0,
+              hits: s.hits,
+            }));
+          const consumables = [];
+          for (const h of v.inventory || []) {
+            const it = obj(h);
+            if (it.id && it.def?.usable) {
+              const cdKey = "item-" + (it.def.cooldownID || it.type);
+              consumables.push({
+                id: it.type,
+                charges: it.charges || 1,
+                ready: !((v.cooldowns[cdKey] || 0) > e.time),
+              });
+            }
+          }
+          v.deathRecap = {
+            total: Math.round(totalRecent),
+            rangedPct: totalRecent > 0 ? Math.round((100 * rangedRecent) / totalRecent) : 0,
+            killer: {
+              type: u.type || "",
+              ranged: !!ranged || (!!u.def?.weapTp1 && u.def.weapTp1 !== "normal"),
+              boss: !!(u.user === 1 || u.user === 2),
+              amount: Math.round(dealt),
+            },
+            sources,
+            consumables,
+          };
         }
         if (u.owner && obj(v.owner).state?.[7]) {
           const n =
@@ -294,6 +358,28 @@ module.exports = function combat(e) {
       disabledWeapons & (ranged ? 2 : 1)
     )
       return;
+    if (
+      e.soloExperiments?.wave1MageTelegraph &&
+      ranged &&
+      (e.g?.Vr || 0) === 1 &&
+      obj(u.owner).index === 11 &&
+      !u.firstShotDone
+    ) {
+      if (!u.firstShotTelegraphUntil) {
+        u.firstShotTelegraphUntil = e.time + 0.7;
+        u.facing = (Math.atan2(v.y - u.y, v.x - u.x) * 180) / Math.PI;
+        u.animation = "cast";
+        u.animUntil = e.time + 0.7;
+        e.fx("spell", u.x, u.y, u.id, "arcane", u.id);
+        return;
+      }
+      if (e.time < u.firstShotTelegraphUntil) {
+        u.facing = (Math.atan2(v.y - u.y, v.x - u.x) * 180) / Math.PI;
+        return;
+      }
+      u.firstShotDone = true;
+      u.firstShotTelegraphUntil = 0;
+    }
     const s = e.api.calc(u),
       vs = e.api.calc(v);
     u.attackPeriod = Math.max(
@@ -475,10 +561,16 @@ module.exports = function combat(e) {
             );
         }
       }
-      if (s.cleave)
+      if (s.cleave) {
+        let cleaved = 0;
         for (const other of enemies(u, 220))
-          if (other !== v)
+          if (other !== v) {
             damage(u.id, other.id, amount * s.cleave, false, false, 6, 4);
+            cleaved++;
+          }
+        if (cleaved > 0 && u.type === "N0A3" && u.abilities?.AV02)
+          e.fx("spell", u.x, u.y, u.id, "cleave", u.id, "AV02");
+      }
     };
     e.after(
       (Number(u.def.dmgpt1) || 0) / Math.max(0.2, Math.min(5, 1 + s.haste)) +
@@ -892,7 +984,7 @@ module.exports = function combat(e) {
             buff(other, "slow", duration || 4, C || 0.35);
           }
         }
-        e.fx("spell", x, y, 0, "arcane", u.id, "LN01");
+        e.fx("spell", x, y, 0, "dark", u.id, "LN01");
         break;
       }
       case "LNsp": {
@@ -1647,7 +1739,7 @@ module.exports = function combat(e) {
     if (
       !options.script && !["PSbl", "KHgs", "KHul", "SBbk", "SLdf", "LNsp", "SAhn"].includes(a.code) &&
       range > 0 &&
-      Math.hypot(x - u.x, y - u.y) > range + 65
+      Math.hypot(x - u.x, y - u.y) > range + SPELL_CAST_TOLERANCE
     )
       return false;
     if (u.buffs.windwalk && a.code !== "JNin") {
@@ -2044,6 +2136,7 @@ module.exports = function combat(e) {
         if (u.abilities.PS01) u.ponoAuraAt = undefined;
         continue;
       }
+      if (u.buffs.stun && u.firstShotTelegraphUntil) u.firstShotTelegraphUntil = 0;
       const auraLevel = u.abilities.PS01;
       if (auraLevel && (u.ponoAuraAt ??= e.time + 1) <= e.time) {
         u.ponoAuraAt += 1;
@@ -2182,7 +2275,7 @@ module.exports = function combat(e) {
         const command = u.pendingCast,
           dest = command.target ? e.units.get(command.target) : command;
         if (!dest || dest.dead || dest.hidden) u.pendingCast = null;
-        else if (distance(u, dest) > command.range + 45) {
+        else if (distance(u, dest) > command.range + SPELL_CAST_TOLERANCE) {
           walk(u, dest, dt, command.range);
           continue;
         } else {
@@ -2191,8 +2284,9 @@ module.exports = function combat(e) {
             u.goal = null;
             u.route = null;
             u.target = 0;
-            u.order = 0;
-            u.manualHold = false;
+            if (displacementCodes.has(data.abilities[command.id]?.code))
+              u.manualHold = false;
+            u.order = u.manualHold ? data.orders.holdposition : 0;
             u.manualTarget = false;
             u.goalStuck = 0;
           }
@@ -2251,7 +2345,7 @@ module.exports = function combat(e) {
             }
           }
           if (distance(u, t) > reach) {
-            if (u.order !== data.orders.holdposition)
+            if (!u.manualHold && u.order !== data.orders.holdposition)
               walk(u, t, dt, reach * 0.93);
           } else if (e.time >= u.nextAttack) beginAttack(u, t);
         } else if (e.time >= u.nextAttack) beginAttack(u, t);
@@ -2463,3 +2557,5 @@ module.exports = function combat(e) {
   };
 };
 module.exports.isPassive = isPassive;
+module.exports.displacementCodes = displacementCodes;
+module.exports.SPELL_CAST_TOLERANCE = SPELL_CAST_TOLERANCE;
