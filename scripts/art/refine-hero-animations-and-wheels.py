@@ -221,8 +221,51 @@ def patch_humanoid(filename, H, attack_style):
             overwrite_accessor_floats(gltf, blob, smp["output"], vals)
             updated_tracks += 1
 
+    # Clean arm <-> leg/hip weight contamination (prevents finger/hand stretching during walk)
+    prim = gltf["meshes"][0]["primitives"][0]
+    pos_acc = prim["attributes"]["POSITION"]
+    j_acc = prim["attributes"]["JOINTS_0"]
+    w_acc = prim["attributes"]["WEIGHTS_0"]
+    positions = read_accessor(gltf, blob, pos_acc)
+    j_rows = read_accessor(gltf, blob, j_acc)
+    w_rows = read_accessor(gltf, blob, w_acc)
+    ARM_BONES = {4, 5, 6, 7}
+    FOREARM_BONES = {5, 7}
+    LEG_HIP_BONES = {0, 8, 9, 10, 11}
+    fixed_verts = 0
+    new_j = []
+    new_w = []
+    for (x, y, z), jr, wr in zip(positions, j_rows, w_rows):
+        arm_w = sum(w for j, w in zip(jr, wr) if j in ARM_BONES and w > 1e-4)
+        fore_w = sum(w for j, w in zip(jr, wr) if j in FOREARM_BONES and w > 1e-4)
+        leg_w = sum(w for j, w in zip(jr, wr) if j in LEG_HIP_BONES and w > 1e-4)
+        if fore_w > 1e-4 and leg_w > 1e-4:
+            fixed_verts += 1
+            if arm_w >= leg_w:
+                # Hand/forearm vertex: strip leg & hip weights so legs never pull fingers
+                pairs = [(j, w) for j, w in zip(jr, wr) if j not in LEG_HIP_BONES and w > 1e-4]
+                if not pairs:
+                    pairs = [(5 if x >= 0 else 7, 1.0)]
+            else:
+                # Leg/hip vertex: strip forearm/hand weights so arms never pull thighs/hips
+                pairs = [(j, w) for j, w in zip(jr, wr) if j not in FOREARM_BONES and not (j in (4, 6) and y < 0.55 * H) and w > 1e-4]
+                if not pairs:
+                    pairs = [(0, 1.0)]
+            tot = sum(w for _, w in pairs) or 1.0
+            pairs = sorted([(j, w / tot) for j, w in pairs], key=lambda t: -t[1])[:4]
+            while len(pairs) < 4:
+                pairs.append((0, 0.0))
+            new_j.append(tuple(p[0] for p in pairs))
+            new_w.extend(p[1] for p in pairs)
+        else:
+            new_j.append(jr)
+            new_w.extend(wr)
+    if fixed_verts:
+        overwrite_accessor_joints_vec4(gltf, blob, j_acc, new_j)
+        overwrite_accessor_floats(gltf, blob, w_acc, new_w)
+
     write_glb(path, gltf, blob)
-    print(f"OK humanoid {filename}: updated {updated_tracks} animation tracks")
+    print(f"OK humanoid {filename}: updated {updated_tracks} animation tracks, separated {fixed_verts} arm/leg mixed verts")
 
 
 def patch_khalyapov_wheels():
