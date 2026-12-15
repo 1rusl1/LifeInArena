@@ -312,32 +312,32 @@ func _build_arena_props() -> void:
 		flames.append({"node": flame, "y": by + 1.62, "phase": rng.randf() * TAU})
 
 	# North & south walls (aligned 1:1 with staticCells in src/engine/pathing.cjs)
-	for wz in [-34.6, 11.2]:
-		for ix in range(-25, 26, 2):
+	for wz in [-35.2, 11.2]:
+		for ix in range(-27, 26, 2):
 			var wx := float(ix)
 			if absf(wx) < 3.5:
 				continue
 			var by := _floor_at_3d(wx, wz)
 			for row in 3:
 				_append_static(surface, box, Vector3(wx + (row % 2) * 0.07, by + row * 0.51 + 0.27, wz), Vector3(1.97, 0.49, 1.15), stone_cols[rng.randi() % stone_cols.size()])
-			if ((ix + 25) / 2) % 3 == 0:
+			if ((ix + 27) / 2) % 3 == 0:
 				add_pillar.call(wx, wz, 2.8 + rng.randf() * 0.4)
 			else:
 				_append_static(surface, box, Vector3(wx, by + 1.68, wz), Vector3(2.04, 0.23, 1.26), Color("#8a9386"))
 
 	# West & east walls (aligned 1:1 with staticCells in src/engine/pathing.cjs)
-	for wx in [-25.4, 25.4]:
-		for iz in range(-34, 12, 2):
+	for wx in [-27.2, 25.4]:
+		for iz in range(-35, 12, 2):
 			var wz := float(iz)
 			if absf(wz + 12.0) < 5.0:
 				continue
 			var by := _floor_at_3d(wx, wz)
 			_append_static(surface, box, Vector3(wx, by + 0.79, wz), Vector3(1.15, 1.58, 1.97), stone_cols[rng.randi() % stone_cols.size()])
-			if (iz + 34) % 6 == 0:
+			if (iz + 35) % 6 == 0:
 				add_pillar.call(wx, wz, 2.9)
 
 	# 4 Gates + Torches
-	for gspec in [[0.0, -34.0, 0.0], [0.0, 11.0, 0.0], [-24.0, -12.0, PI * 0.5], [24.0, -12.0, PI * 0.5]]:
+	for gspec in [[0.0, -34.8, 0.0], [0.0, 11.0, 0.0], [-26.2, -12.0, PI * 0.5], [24.0, -12.0, PI * 0.5]]:
 		var gx: float = gspec[0]
 		var gz: float = gspec[1]
 		var rot: float = gspec[2]
@@ -392,7 +392,7 @@ func _build_arena_props() -> void:
 	# Outer trees & perimeter boulders
 	for sign: float in [-1.0, 1.0]:
 		for i in 6:
-			var tx := sign * (24.5 + rng.randf() * 5.0)
+			var tx := sign * (28.5 + rng.randf() * 4.5)
 			var tz := -25.0 + i * 5.7
 			var by := _floor_at_3d(tx, tz)
 			_append_static(surface, cyl, Vector3(tx, by + 2.8, tz), Vector3(0.43, 5.6, 0.43), Color("#514432"))

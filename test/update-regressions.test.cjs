@@ -368,15 +368,33 @@ test("Arena perimeter stone walls block hero movement while all 4 gates remain o
   const m = new Match([{ name: "Tanya", hero: "H00M" }], { difficulty: 2, heroSkins: loadHeroSkins() }, 11);
   const { nav } = m.e;
   // All 4 stone wall segments must be non-walkable
-  assert.equal(nav.walkable(800, 2768, 0), false, "North stone wall must block");
+  assert.equal(nav.walkable(800, 2816, 0), false, "North stone wall must block");
   assert.equal(nav.walkable(800, -896, 0), false, "South stone wall must block");
-  assert.equal(nav.walkable(-2032, 2000, 0), false, "West stone wall must block");
+  assert.equal(nav.walkable(-2176, 2000, 0), false, "West stone wall must block");
   assert.equal(nav.walkable(2032, 2000, 0), false, "East stone wall must block");
   // All 4 arena gates must stay open
-  assert.equal(nav.walkable(0, 2768, 0), true, "North gate must remain open");
+  assert.equal(nav.walkable(0, 2816, 0), true, "North gate must remain open");
   assert.equal(nav.walkable(0, -896, 0), true, "South gate must remain open");
-  assert.equal(nav.walkable(-2032, 960, 0), true, "West gate must remain open");
+  assert.equal(nav.walkable(-2176, 960, 0), true, "West gate must remain open");
   assert.equal(nav.walkable(2032, 960, 0), true, "East gate must remain open");
+
+  // All 3 wave creep spawn boxes must be completely clear of perimeter walls
+  for (const [name, x1, x2, y1, y2] of [
+    ["North spawn", -186, 314, 2499, 2749],
+    ["West spawn", -2109, -1859, 324, 824],
+    ["East spawn", 1609, 1859, 974, 1474],
+  ]) {
+    for (let x = x1; x <= x2; x += 32) {
+      for (let y = y1; y <= y2; y += 32) {
+        assert.equal(nav.walkable(x, y, 0), true, `${name} must not overlap walls at (${x},${y})`);
+      }
+    }
+  }
+
+  // CreateUnit pushes ground combat units out of blocked wall cells
+  const pushedId = m.e.api.CreateUnit(m.e.players[11], four("n008"), 800, 2816, 0);
+  const pushed = m.e.units.get(pushedId);
+  assert.equal(nav.walkable(pushed.x, pushed.y, 0), true, "Spawned creep must be nudged to a walkable cell");
 
   // Hero cannot walk through the east stone wall
   const h = m.hero(0);

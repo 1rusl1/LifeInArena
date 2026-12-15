@@ -2016,8 +2016,13 @@ module.exports = function combat(e) {
     if (v === u.goal) {
       const moved = Math.hypot(u.x - prevX, u.y - prevY);
       if (moved < Math.max(0.25, pace * dt * 0.15)) {
-        u.goalStuck = (u.goalStuck || 0) + dt;
-        if (u.goalStuck >= 0.35) {
+        const prevStuck = u.goalStuck || 0;
+        u.goalStuck = prevStuck + dt;
+        const limit = !u.hero && Math.hypot(v.x - u.x, v.y - u.y) > 160 ? 1.2 : 0.35;
+        if (!u.hero && prevStuck < 0.4 && u.goalStuck >= 0.4) {
+          u.route = null;
+        }
+        if (u.goalStuck >= limit) {
           u.goalStuck = 0;
           return true;
         }

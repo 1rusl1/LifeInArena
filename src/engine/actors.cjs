@@ -23,6 +23,23 @@ module.exports = function actors(e) {
       : base;
     const hero = !!def.Primary && def.Primary !== "_" && /^[A-Z]/.test(type);
     const abilities = Object.fromEntries(list(def.abilList).map((a) => [a, 1]));
+    const groundActor =
+      !def.isbldg &&
+      !abilities.Aloc &&
+      def.movetp !== "fly" &&
+      def.movetp !== "hover" &&
+      Number(def.collision) > 0 &&
+      def.weapsOn;
+    if (groundActor && e.nav) {
+      const obsR = Math.min(20, Math.max(8, Number(def.collision) * 0.45));
+      if (!e.nav.walkable(x, y, obsR)) {
+        const free = e.nav.nearest(x, y, obsR) || e.nav.nearest(x, y, 0);
+        if (free) {
+          x = free.x;
+          y = free.y;
+        }
+      }
+    }
     const h = e.make("unit", {
       owner,
       type,

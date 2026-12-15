@@ -8,16 +8,17 @@ const originX = data.terrain.x,
   cellSize = 32;
 
 // Bake the 4 arena perimeter stone walls (matching World.gd 3D walls) into static pathing,
-// leaving the 4 arena gates open (north/south |x|<280, west/east |y-960|<400).
+// leaving the 4 arena gates open (north/south |x|<280, west/east |y-960|<400) and keeping all
+// 3 creep spawn zones (N: y<=2749, W: x>=-2109, E: x<=1859) strictly inside the arena.
 const staticCells = Buffer.from(baseCells);
 for (let cy = 0; cy < height; cy++) {
   const wy = originY + (cy + 0.5) * cellSize;
   for (let cx = 0; cx < width; cx++) {
     const wx = originX + (cx + 0.5) * cellSize;
-    const inNorth = wy >= 2720 && wy <= 2816 && wx >= -2080 && wx <= 2080 && Math.abs(wx) >= 280;
-    const inSouth = wy >= -944 && wy <= -848 && wx >= -2080 && wx <= 2080 && Math.abs(wx) >= 280;
-    const inWest = wx >= -2080 && wx <= -1984 && wy >= -944 && wy <= 2816 && Math.abs(wy - 960) >= 400;
-    const inEast = wx >= 1984 && wx <= 2080 && wy >= -944 && wy <= 2816 && Math.abs(wy - 960) >= 400;
+    const inNorth = wy >= 2768 && wy <= 2864 && wx >= -2224 && wx <= 2080 && Math.abs(wx) >= 280;
+    const inSouth = wy >= -944 && wy <= -848 && wx >= -2224 && wx <= 2080 && Math.abs(wx) >= 280;
+    const inWest = wx >= -2224 && wx <= -2128 && wy >= -944 && wy <= 2864 && Math.abs(wy - 960) >= 400;
+    const inEast = wx >= 1984 && wx <= 2080 && wy >= -944 && wy <= 2864 && Math.abs(wy - 960) >= 400;
     if (inNorth || inSouth || inWest || inEast) {
       staticCells[cy * width + cx] |= 2;
     }
@@ -141,9 +142,25 @@ function createPathing() {
 
   function resolve(ox, oy, nx, ny, radius = 0) {
     if (walkable(nx, ny, radius)) return { x: nx, y: ny };
-    // If already starting inside a blocked cell, allow moving toward open space so units can unstick.
-    if (!open(...grid(ox, oy))) {
-      if (open(...grid(nx, ny))) return { x: nx, y: ny };
+    // If already starting inside a blocked cell or overlapping an obstacle,
+    // allow stepping closer to the nearest open space so units can always unstick.
+    if (!walkable(ox, oy, radius)) {
+      if (open(...grid(nx, ny)) && walkable(nx, ny, radius)) return { x: nx, y: ny };
+      const esc = nearest(ox, oy, radius) || nearest(ox, oy, 0);
+      if (esc) {
+        const dOld = Math.hypot(ox - esc.x, oy - esc.y);
+        const dNew = Math.hypot(nx - esc.x, ny - esc.y);
+        if (dNew < dOld - 1e-4) return { x: nx, y: ny };
+        const stepLen = Math.hypot(nx - ox, ny - oy);
+        if (dOld > 1e-4 && stepLen > 1e-4) {
+          const move = Math.min(dOld, stepLen);
+          return {
+            x: ox + ((esc.x - ox) / dOld) * move,
+            y: oy + ((esc.y - oy) / dOld) * move,
+          };
+        }
+      }
+      if (!open(...grid(ox, oy)) && open(...grid(nx, ny))) return { x: nx, y: ny };
       return { x: ox, y: oy };
     }
     if (radius <= 0) {
@@ -191,18 +208,22 @@ function createPathing() {
     return { x: ox, y: oy };
   }
 
-  function nearest(x, y) {
+  function nearest(x, y, radius = 0) {
+    if (walkable(x, y, radius)) return { x, y };
     const [cx, cy] = grid(x, y);
-    if (open(cx, cy)) return { x, y };
-    for (let k = 1; k <= 12; k++)
+    if (radius <= 0 && open(cx, cy)) return { x, y };
+    for (let k = 1; k <= 16; k++)
       for (let d = -k; d <= k; d++)
         for (const [a, b] of [
           [cx + d, cy - k],
           [cx + d, cy + k],
           [cx - k, cy + d],
           [cx + k, cy + d],
-        ])
-          if (open(a, b)) return point(a, b);
+        ]) {
+          if (!open(a, b)) continue;
+          const pt = point(a, b);
+          if (radius <= 0 || walkable(pt.x, pt.y, radius)) return pt;
+        }
     return null;
   }
 
