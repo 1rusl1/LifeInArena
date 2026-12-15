@@ -2,7 +2,7 @@ extends AnimationTree
 
 const DEFAULTS := {
 	"idle": ["Idle", "stand", "SpiderArmature|Spider_Idle", "AnimalArmature|Idle", "SnakeArmature|Snake_Idle", "Armature|TRex_Idle"],
-	"walk": ["Running_A", "Walking_A", "walk", "run", "SpiderArmature|Spider_Walk", "AnimalArmature|Gallop", "SnakeArmature|Snake_Walk", "Armature|TRex_Walk", "Armature|TRex_Run"],
+	"walk": ["Running_A", "Walking_A", "walk", "run", "SpiderArmature|Spider_Walk", "AnimalArmature|Walk", "AnimalArmature|Gallop", "SnakeArmature|Snake_Walk", "Armature|TRex_Walk", "Armature|TRex_Run"],
 	"attack": ["1H_Melee_Attack_Chop", "attack", "SpiderArmature|Spider_Attack", "AnimalArmature|Attack", "SnakeArmature|Snake_Attack", "Armature|TRex_Attack"],
 	"cast": ["Spellcast_Shoot", "Spellcast_Raise", "cast", "SpiderArmature|Spider_Jump", "SnakeArmature|Snake_Jump"],
 	"death": ["Death_A", "death", "SpiderArmature|Spider_Death", "AnimalArmature|Death", "Armature|TRex_Death"]
@@ -13,6 +13,7 @@ var lengths := {}
 var player: AnimationPlayer
 var playing := ""
 var cast_hold_until := 0
+var attack_hold_until := 0
 
 func setup(model: Node3D, id: String, custom: Dictionary, use_baked: bool) -> bool:
 	var available := model.find_children("*", "AnimationPlayer", true, false)
@@ -38,7 +39,7 @@ func setup(model: Node3D, id: String, custom: Dictionary, use_baked: bool) -> bo
 		if action in ["idle", "walk"] and res.loop_mode == Animation.LOOP_NONE:
 			res.loop_mode = Animation.LOOP_LINEAR
 		lengths[action] = res.length
-		if action == "attack":
+		if action in ["attack", "walk"]:
 			var blend := AnimationNodeBlendTree.new()
 			blend.add_node("Clip", anim)
 			blend.add_node("Rate", AnimationNodeTimeScale.new())
@@ -47,6 +48,10 @@ func setup(model: Node3D, id: String, custom: Dictionary, use_baked: bool) -> bo
 			machine.add_node(action, blend)
 		else:
 			machine.add_node(action, anim)
+	if clips.has("idle"):
+		var start_tr := AnimationNodeStateMachineTransition.new()
+		start_tr.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+		machine.add_transition("Start", "idle", start_tr)
 	for a in clips:
 		for b in clips:
 			if a == b:
@@ -62,6 +67,10 @@ func setup(model: Node3D, id: String, custom: Dictionary, use_baked: bool) -> bo
 	active = true
 	return true
 
+func set_walk_rate(rate: float) -> void:
+	if active and clips.has("walk"):
+		set("parameters/walk/Rate/scale", clampf(rate, 0.65, 3.5))
+
 func show_action(action: String, attack_period: float, restart: bool) -> void:
 	if not active or not clips.has(action):
 		return
@@ -70,14 +79,20 @@ func show_action(action: String, attack_period: float, restart: bool) -> void:
 		return
 	var now := Time.get_ticks_msec()
 	if action == "cast":
-		cast_hold_until = now + 450
-	elif action == "idle" and now < cast_hold_until:
+		cast_hold_until = now + 480
+		attack_hold_until = 0
+	elif action == "attack":
+		var rate := clampf(float(lengths.attack) / minf(0.52, maxf(0.18, attack_period * 0.52)), 0.95, 3.0)
+		set("parameters/attack/Rate/scale", rate)
+		if restart or playing != "attack":
+			attack_hold_until = now + int(clampf(float(lengths.attack) / rate * 920.0, 340.0, 560.0))
+	elif action == "idle" and (now < cast_hold_until or now < attack_hold_until):
 		return
 	elif action in ["walk", "death"]:
 		cast_hold_until = 0
-	if action == "attack":
-		set("parameters/attack/Rate/scale", clampf(float(lengths.attack) / maxf(0.15, attack_period), 0.3, 4.0))
-	if playing != action:
+		attack_hold_until = 0
+	var current := String(playback.get_current_node())
+	if playing != action or (current != action and not playback.is_playing()):
 		playback.travel(action)
 	elif restart:
 		playback.start(action, true)

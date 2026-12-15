@@ -430,6 +430,8 @@ module.exports = function actors(e) {
           break;
       }
     }
+    const isWaveCreep = !u.hero && obj(u.owner).index === 11;
+    const creepSpeedScale = isWaveCreep ? 0.85 : 1;
     return (u.stats = {
       hp: Math.max(1, hp),
       mp: Math.max(0, mp),
@@ -443,7 +445,7 @@ module.exports = function actors(e) {
       manaRegen: manaRegen * manaMult * regenMult,
       speed: Math.min(
         constant("MaxUnitSpeed", 400),
-        Math.max(0, (u.moveSpeed + speed) * (1 + movePercent)),
+        Math.max(0, (u.moveSpeed + speed) * (1 + movePercent) * creepSpeedScale),
       ),
       steal,
       evasion,

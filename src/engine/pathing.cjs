@@ -6,6 +6,23 @@ const baseCells = Buffer.from(data.pathing.cells, "hex"),
 const originX = data.terrain.x,
   originY = data.terrain.y,
   cellSize = 32;
+
+// Bake the 4 arena perimeter stone walls (matching World.gd 3D walls) into static pathing,
+// leaving the 4 arena gates open (north/south |x|<280, west/east |y-960|<400).
+const staticCells = Buffer.from(baseCells);
+for (let cy = 0; cy < height; cy++) {
+  const wy = originY + (cy + 0.5) * cellSize;
+  for (let cx = 0; cx < width; cx++) {
+    const wx = originX + (cx + 0.5) * cellSize;
+    const inNorth = wy >= 2720 && wy <= 2816 && wx >= -2080 && wx <= 2080 && Math.abs(wx) >= 280;
+    const inSouth = wy >= -944 && wy <= -848 && wx >= -2080 && wx <= 2080 && Math.abs(wx) >= 280;
+    const inWest = wx >= -2080 && wx <= -1984 && wy >= -944 && wy <= 2816 && Math.abs(wy - 960) >= 400;
+    const inEast = wx >= 1984 && wx <= 2080 && wy >= -944 && wy <= 2816 && Math.abs(wy - 960) >= 400;
+    if (inNorth || inSouth || inWest || inEast) {
+      staticCells[cy * width + cx] |= 2;
+    }
+  }
+}
 const footprintCache = new Map();
 function destructibleFootprint(type) {
   if (footprintCache.has(type)) return footprintCache.get(type);
@@ -53,7 +70,7 @@ function createPathing() {
       cy >= 0 &&
       cx < width &&
       cy < height &&
-      (baseCells[cy * width + cx] & 2) === 0 &&
+      (staticCells[cy * width + cx] & 2) === 0 &&
       dyn[cy * width + cx] === 0
     );
   }
@@ -266,6 +283,7 @@ function createPathing() {
 const staticNav = createPathing();
 module.exports = {
   createPathing,
+  staticCells,
   walkable: staticNav.walkable,
   nearest: staticNav.nearest,
   clear: staticNav.clear,

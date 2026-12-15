@@ -363,3 +363,31 @@ test("Stage 4: Solo Experiments A (mage 0.7s first-shot telegraph interrupted by
   assert(mBCoop.command(0, { kind: "learn", id: "ZK03" }), "Co-op must NOT allow Zakirov ZK03 at lv1");
   mBCoop.e.dispose();
 });
+
+test("Arena perimeter stone walls block hero movement while all 4 gates remain open; wave creeps move at 0.85x", () => {
+  const m = new Match([{ name: "Tanya", hero: "H00M" }], { difficulty: 2, heroSkins: loadHeroSkins() }, 11);
+  const { nav } = m.e;
+  // All 4 stone wall segments must be non-walkable
+  assert.equal(nav.walkable(800, 2768, 0), false, "North stone wall must block");
+  assert.equal(nav.walkable(800, -896, 0), false, "South stone wall must block");
+  assert.equal(nav.walkable(-2032, 2000, 0), false, "West stone wall must block");
+  assert.equal(nav.walkable(2032, 2000, 0), false, "East stone wall must block");
+  // All 4 arena gates must stay open
+  assert.equal(nav.walkable(0, 2768, 0), true, "North gate must remain open");
+  assert.equal(nav.walkable(0, -896, 0), true, "South gate must remain open");
+  assert.equal(nav.walkable(-2032, 960, 0), true, "West gate must remain open");
+  assert.equal(nav.walkable(2032, 960, 0), true, "East gate must remain open");
+
+  // Hero cannot walk through the east stone wall
+  const h = m.hero(0);
+  m.e.move(h.id, 1880, 2000);
+  m.command(0, { kind: "moveOnly", x: 2200, y: 2000 });
+  for (let i = 0; i < 60; i++) m.tick();
+  assert(h.x < 1984, `Hero should stop before east stone wall, got x=${h.x}`);
+
+  // Wave creep speed is 0.85x (300 -> 255), hero speed stays 250
+  assert.equal(m.e.api.calc(h).speed, 250);
+  const spiderId = m.e.api.CreateUnit(m.e.players[11], four("n008"), 0, 960, 0);
+  assert.equal(m.e.api.calc(m.e.units.get(spiderId)).speed, 255);
+  m.e.dispose();
+});

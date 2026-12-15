@@ -311,29 +311,29 @@ func _build_arena_props() -> void:
 		add_child(flame)
 		flames.append({"node": flame, "y": by + 1.62, "phase": rng.randf() * TAU})
 
-	# North & south walls
-	for wz in [-34.0, 11.0]:
-		for ix in range(-23, 24, 2):
+	# North & south walls (aligned 1:1 with staticCells in src/engine/pathing.cjs)
+	for wz in [-34.6, 11.2]:
+		for ix in range(-25, 26, 2):
 			var wx := float(ix)
-			if absf(wx) < 3.0:
+			if absf(wx) < 3.5:
 				continue
 			var by := _floor_at_3d(wx, wz)
 			for row in 3:
-				_append_static(surface, box, Vector3(wx + (row % 2) * 0.07, by + row * 0.51 + 0.27, wz), Vector3(1.97, 0.49, 1.07), stone_cols[rng.randi() % stone_cols.size()])
-			if ((ix + 23) / 2) % 3 == 0:
+				_append_static(surface, box, Vector3(wx + (row % 2) * 0.07, by + row * 0.51 + 0.27, wz), Vector3(1.97, 0.49, 1.15), stone_cols[rng.randi() % stone_cols.size()])
+			if ((ix + 25) / 2) % 3 == 0:
 				add_pillar.call(wx, wz, 2.8 + rng.randf() * 0.4)
 			else:
-				_append_static(surface, box, Vector3(wx, by + 1.68, wz), Vector3(2.04, 0.23, 1.22), Color("#8a9386"))
+				_append_static(surface, box, Vector3(wx, by + 1.68, wz), Vector3(2.04, 0.23, 1.26), Color("#8a9386"))
 
-	# West & east walls
-	for wx in [-24.0, 24.0]:
-		for iz in range(-33, 12, 2):
+	# West & east walls (aligned 1:1 with staticCells in src/engine/pathing.cjs)
+	for wx in [-25.4, 25.4]:
+		for iz in range(-34, 12, 2):
 			var wz := float(iz)
-			if absf(wz + 12.0) < 3.0:
+			if absf(wz + 12.0) < 5.0:
 				continue
 			var by := _floor_at_3d(wx, wz)
-			_append_static(surface, box, Vector3(wx, by + 0.79, wz), Vector3(1.0, 1.58, 1.97), stone_cols[rng.randi() % stone_cols.size()])
-			if (iz + 33) % 6 == 0:
+			_append_static(surface, box, Vector3(wx, by + 0.79, wz), Vector3(1.15, 1.58, 1.97), stone_cols[rng.randi() % stone_cols.size()])
+			if (iz + 34) % 6 == 0:
 				add_pillar.call(wx, wz, 2.9)
 
 	# 4 Gates + Torches
@@ -752,6 +752,10 @@ func _actor(row: Dictionary, group: String) -> Node3D:
 					else:
 						vis_scale *= 0.88
 				_attach_model(holder, cglb, row, {"scale": vis_scale}, false)
+				var stride_map := {"arachnid": 1.05, "beast": 1.65, "hydra": 1.55, "golem": 1.95}
+				holder.set_meta("stride_ref", float(stride_map.get(prefab_name, 1.5)))
+				holder.set_meta("walk_body", cglb)
+				holder.set_meta("walk_body_base_y", cglb.position.y)
 				if prefab_name == "arachnid":
 					if is_leader:
 						_tint_glb(cglb, Color("#6b2626"), 0.18)
@@ -902,20 +906,24 @@ func is_enemy_row(r: Dictionary, owner: int) -> bool:
 func _hitbox_distance(id: int, point: Vector2, r: Dictionary, is_prop: bool, is_loot: bool) -> float:
 	var base: Vector3 = actors[id].position
 	var unit_scale: float = clampf(float(r.get("size", 1.0)), 0.6, 2.2)
-	var top_h: float = 0.55 if is_loot else (1.15 if is_prop else (1.85 if r.get("boss", false) else 1.55)) * unit_scale
-	var p_bot_3d := base + Vector3.UP * 0.12
+	var default_h: float = 0.55 if is_loot else (1.15 if is_prop else (1.55 if r.get("boss", false) else 1.20))
+	var top_h: float = float(actors[id].get_meta("head_height", default_h)) * unit_scale
+	var p_bot_3d := base + Vector3.UP * 0.10
 	var p_top_3d := base + Vector3.UP * top_h
 	if camera.is_position_behind(p_bot_3d) and camera.is_position_behind(p_top_3d):
 		return 999999.0
 	var p_bot := camera.unproject_position(p_bot_3d)
 	var p_top := camera.unproject_position(p_top_3d)
+	var p_mid := (p_bot + p_top) * 0.5
 	var closest := Geometry2D.get_closest_point_to_segment(point, p_bot, p_top)
-	return point.distance_to(closest)
+	# Blend capsule segment distance with body center so hovering directly over a mob in a crowd wins cleanly
+	return point.distance_to(closest) * 0.72 + point.distance_to(p_mid) * 0.28
 
 func nearest(point: Vector2, own_only := false, owner := -1, skip_allies := false, units_only := false) -> int:
 	var best_score := 999999.0
 	var best := -1
-	var zoom_scale := clampf(19.0 / clampf(zoom, 8.0, 32.0), 0.6, 1.8)
+	var zoom_scale := clampf(19.0 / clampf(zoom, 8.0, 32.0), 0.65, 1.6)
+	var cam_pos := camera.global_position
 	for id in actors:
 		var r: Dictionary = rows.get(id, {})
 		if r.get("dead", false):
@@ -929,20 +937,22 @@ func nearest(point: Vector2, own_only := false, owner := -1, skip_allies := fals
 		if skip_allies and owner >= 0 and r.has("p") and not is_enemy_row(r, owner) and r.get("form", "") != "tactician":
 			continue
 		var unit_scale: float = clampf(float(r.get("size", 1.0)), 0.7, 2.0)
-		var base_rad := 44.0 if r.get("boss", false) else (26.0 if (is_prop or is_loot) else 30.0)
+		var is_hero := int(r.get("p", 11)) < 6 and not is_prop and not is_loot
+		var base_rad := 34.0 if r.get("boss", false) else (20.0 if (is_prop or is_loot) else (26.0 if is_hero else 22.0))
 		var max_dist := base_rad * unit_scale * zoom_scale
 		var d := _hitbox_distance(id, point, r, is_prop, is_loot)
 		if d >= max_dist:
 			continue
-		var score := d
+		var cam_depth: float = (actors[id] as Node3D).position.distance_to(cam_pos)
+		var score: float = d + cam_depth * 0.14
 		if skip_allies:
 			if is_enemy_row(r, owner):
-				score -= 14.0
-			elif is_loot or r.get("form", "") == "tactician":
 				score -= 8.0
+			elif is_loot or r.get("form", "") == "tactician":
+				score -= 5.0
 		elif units_only:
 			if is_enemy_row(r, owner):
-				score -= 8.0
+				score -= 6.0
 			elif id == hero_id:
 				score += 10.0
 		if score < best_score:
@@ -1042,19 +1052,45 @@ func _process(delta: float) -> void:
 	for id in targets:
 		if not actors.has(id):
 			continue
-		actors[id].position = actors[id].position.lerp(targets[id], smooth)
-		if rows.get(id, {}).has("loot"):
-			actors[id].rotation.y += delta * 0.9
+		var holder: Node3D = actors[id]
+		var prev_pos := holder.position
+		holder.position = prev_pos.lerp(targets[id], smooth)
+		var horiz_speed := Vector2(holder.position.x - prev_pos.x, holder.position.z - prev_pos.z).length() / maxf(delta, 0.001)
+		var row: Dictionary = rows.get(id, {})
+		if row.has("loot"):
+			holder.rotation.y += delta * 0.9
 		elif target_rotations.has(id):
-			actors[id].rotation.y = lerp_angle(actors[id].rotation.y, target_rotations[id], rot_smooth)
-		if actors[id].has_meta("creature"):
-			var body: Node3D = actors[id].get_meta("creature")
-			var action: String = rows[id].get("a", "idle")
-			var phase := Time.get_ticks_msec() * 0.008 + float(id % 11)
-			body.position.y = absf(sin(phase)) * 0.11 if action == "walk" else 0.025 * sin(phase * 0.35)
+			holder.rotation.y = lerp_angle(holder.rotation.y, target_rotations[id], rot_smooth)
+		if holder.has_meta("motion"):
+			var motion = holder.get_meta("motion")
+			var srv_action: String = str(row.get("a", "idle"))
+			var is_dead := bool(row.get("dead", false)) or srv_action == "death"
+			if not is_dead and srv_action == "idle" and horiz_speed > 0.45:
+				motion.show_action("walk", 1.0, false)
+			elif not is_dead and srv_action == "walk" and horiz_speed < 0.08:
+				motion.show_action("idle", 1.0, false)
+			if motion.playing == "walk":
+				var stride_ref := float(holder.get_meta("stride_ref", 2.15))
+				motion.set_walk_rate(clampf(horiz_speed / maxf(0.4, stride_ref), 0.75, 3.2))
+				if holder.has_meta("walk_body"):
+					var wb: Node3D = holder.get_meta("walk_body")
+					var base_y := float(holder.get_meta("walk_body_base_y", 0.0))
+					var cadence := clampf(horiz_speed / maxf(0.4, stride_ref), 0.8, 3.0) * 11.0
+					var phase := Time.get_ticks_msec() * 0.001 * cadence + float(id % 13)
+					wb.position.y = base_y + absf(sin(phase)) * 0.045
+			elif holder.has_meta("walk_body"):
+				var wb: Node3D = holder.get_meta("walk_body")
+				wb.position.y = lerpf(wb.position.y, float(holder.get_meta("walk_body_base_y", 0.0)), smooth)
+		if holder.has_meta("creature"):
+			var body: Node3D = holder.get_meta("creature")
+			var action: String = row.get("a", "idle")
+			if action == "idle" and horiz_speed > 0.45:
+				action = "walk"
+			var phase := Time.get_ticks_msec() * 0.011 + float(id % 11)
+			body.position.y = absf(sin(phase)) * 0.13 if action == "walk" else 0.025 * sin(phase * 0.35)
 			body.position.z = sin(phase * 1.4) * 0.14 if action in ["attack", "cast"] else 0.0
-			body.rotation.x = sin(phase) * 0.22 if action in ["attack", "cast"] else (0.06 if action == "walk" else 0.0)
-			body.rotation.z = 1.38 if action == "death" else (sin(phase) * 0.08 if action == "walk" else 0.0)
+			body.rotation.x = sin(phase) * 0.22 if action in ["attack", "cast"] else (0.08 if action == "walk" else 0.0)
+			body.rotation.z = 1.38 if action == "death" else (sin(phase) * 0.11 if action == "walk" else 0.0)
 		if actors[id].has_meta("powder_spark"):
 			var sp: Node3D = actors[id].get_meta("powder_spark")
 			var pulse := 0.82 + 0.32 * sin(Time.get_ticks_msec() * 0.018 + float(id % 7))
@@ -1231,5 +1267,9 @@ func _attach_model(holder: Node3D, model: Node3D, row: Dictionary, descriptor: D
 	var rig_id: String = row.t + "-team" if skins.has(row.t) else row.t
 	if motion.setup(model, rig_id, descriptor.get("animations", {}), use_baked):
 		holder.set_meta("motion", motion)
+		if not holder.has_meta("stride_ref"):
+			var is_hero := int(row.get("p", 11)) < 6
+			var is_vehicle := str(row.get("t", "")) in ["H00F", "H018"]
+			holder.set_meta("stride_ref", 2.4 if is_vehicle else (2.65 if is_hero else 1.85))
 	else:
 		motion.queue_free()
